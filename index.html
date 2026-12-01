@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AppLab randevu uygulaması — iki bölümlü, yerel mobil prototip">
+  <title>AppLab — Randevu uygulaması</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell" id="app">
+    <header class="topbar">
+      <span class="brand">AppLab</span>
+      <span class="progress" id="progress" aria-live="polite">Başlangıç</span>
+    </header>
+
+    <section class="screen active" id="start" aria-labelledby="start-title">
+      <p class="eyebrow">Bölüm 1 · yaklaşık 10 dakika</p>
+      <h1 id="start-title">İlk müşterin</h1>
+      <p class="lead">Küçük bir işletmenin randevu uygulaması hazır. İlk randevuyu oluştur, gerçekten işe yarayıp yaramadığını gör.</p>
+      <div class="brief">
+        <span aria-hidden="true">09:30</span>
+        <div><strong>Bugünün ilk boşluğu</strong><small>Deneme işletmesi · örnek kayıtlar</small></div>
+      </div>
+      <button class="primary" type="button" data-next="booking">Başla</button>
+    </section>
+
+    <section class="screen" id="booking" aria-labelledby="booking-title">
+      <p class="eyebrow">1 · Uygulamayı kullan</p>
+      <h1 id="booking-title">İlk randevuyu oluştur</h1>
+      <p>Deneme müşterisi için bir saat seç.</p>
+      <div class="phone-card">
+        <div class="business-row"><span class="avatar" aria-hidden="true">DK</span><div><strong>Duru Kuaför</strong><small>Bugün</small></div></div>
+        <form id="booking-form">
+          <label for="time">Randevu saati</label>
+          <select id="time" name="time">
+            <option value="10:30">10:30</option>
+            <option value="11:00">11:00</option>
+            <option value="14:30">14:30</option>
+          </select>
+          <button class="primary" type="submit">Randevuyu oluştur</button>
+        </form>
+        <div class="appointment hidden" id="appointment" aria-live="polite"></div>
+      </div>
+      <div class="success hidden" id="booking-success" role="status">
+        <strong>Randevu hazır.</strong>
+        <span>İlk müşterin takvimde.</span>
+      </div>
+      <button class="primary hidden" id="to-refresh" type="button" data-next="problem">Devam et</button>
+    </section>
+
+    <section class="screen" id="problem" aria-labelledby="problem-title">
+      <p class="eyebrow">2 · Sorunu fark et</p>
+      <h1 id="problem-title">Gerçekten kalıyor mu?</h1>
+      <p>Müşterin gelmeden önce sayfayı yenilediğini düşün.</p>
+      <div class="phone-card">
+        <div class="mini-bar"><strong>Bugünkü randevular</strong><button class="secondary compact" id="refresh-once" type="button">↻ Yenile</button></div>
+        <div id="refresh-content"><div class="appointment"><strong>Deneme müşterisi</strong><span id="saved-time">10:30 · Onaylandı</span></div></div>
+      </div>
+      <div class="alert hidden" id="lost-message" role="alert"><strong>Randevu kayboldu.</strong><span>Yenilemeden sonra listede kayıt yok.</span></div>
+      <div class="investigate hidden" id="investigate">
+        <h2>Ne olmuş olabilir?</h2>
+        <p>Cevabı tahmin etmek yerine iki izi incele.</p>
+        <button class="evidence" type="button" data-evidence="save"><span>Kayıt anı</span><strong>“Randevu hazır” denmişti</strong></button>
+        <button class="evidence" type="button" data-evidence="reload"><span>Yenileme sonrası</span><strong>Liste boş geldi</strong></button>
+        <p class="hint" id="evidence-status" aria-live="polite">0 / 2 kanıt incelendi</p>
+      </div>
+      <button class="primary hidden" id="open-discovery" type="button" data-next="discovery">Arka planı incele</button>
+    </section>
+
+    <section class="screen" id="discovery" aria-labelledby="discovery-title">
+      <p class="eyebrow">3 · Kanıt topla</p>
+      <h1 id="discovery-title">Kayıt nereye gidiyor?</h1>
+      <p>Teknik görünüm yalnız istediğinde açılır.</p>
+      <button class="xray-toggle" id="xray-toggle" type="button" aria-expanded="false" aria-controls="xray-panel"><span aria-hidden="true">◎</span> X-Ray Mode'u aç</button>
+      <div class="xray hidden" id="xray-panel">
+        <p class="xray-label">Randevu oluşturulduğunda</p>
+        <ol class="flow" aria-label="Arka plan akışı">
+          <li><span>1</span><div><strong>Arayüz</strong><small>Saat seçildi</small></div></li>
+          <li><span>2</span><div><strong>İstek</strong><small>Kayıt istendi</small></div></li>
+          <li class="weak"><span>3</span><div><strong>Depolama</strong><small>Yalnız geçici belleğe yazıldı</small></div></li>
+        </ol>
+        <div class="finding"><strong>Bulgu</strong><p>Randevu geçici bir değişkende tutuluyor. Yenileme bu geçici belleği sıfırlıyor.</p></div>
+      </div>
+      <div class="hidden" id="storage-area">
+        <h2>Seçeneklerin etkisini karşılaştır</h2>
+        <p class="subtle">Bir seçeneğe dokun; iki gerçek kullanım durumundaki sonucu gör.</p>
+        <div class="storage-options" role="group" aria-label="Depolama seçenekleri">
+          <button type="button" data-storage="memory"><strong>Geçici bellek</strong><span>Oturum sürerken</span></button>
+          <button type="button" data-storage="browser"><strong>Bu tarayıcıda sakla</strong><span>Bu cihazda kalıcı</span></button>
+          <button type="button" data-storage="shared"><strong>Paylaşılan işletme kaydı</strong><span>Yetkili cihazlar için ortak</span></button>
+        </div>
+        <div class="impact hidden" id="impact" aria-live="polite"></div>
+        <p class="note">Tarayıcıda saklamak yanlış değildir: yalnız aynı cihazda kullanım için yeterli olabilir. Seçim ihtiyaca bağlıdır.</p>
+        <button class="primary hidden" id="to-request" type="button" data-next="request">Değişiklik talebini hazırla</button>
+      </div>
+    </section>
+
+    <section class="screen" id="request" aria-labelledby="request-title">
+      <p class="eyebrow">4 · Değişiklik talebi oluştur</p>
+      <h1 id="request-title">Ne değişmeli?</h1>
+      <p>Bulduğun kanıtı açık ve test edilebilir bir talebe dönüştür.</p>
+      <form id="request-form" class="builder">
+        <label for="need">İhtiyaç</label>
+        <textarea id="need" required>Randevular sayfa yenilense de kalmalı ve farklı cihazlardan aynı işletme kaydına erişilebilmeli.</textarea>
+        <label for="behavior">Beklenen davranış</label>
+        <textarea id="behavior" required>Oluşturulan randevu kalıcı olarak kaydedilir ve yetkili cihazlarda aynı işletme takviminde görünür.</textarea>
+        <label for="test-one">Kabul testi 1</label>
+        <input id="test-one" required value="Aynı cihazda yenile: randevu listede kalır.">
+        <label for="test-two">Kabul testi 2</label>
+        <input id="test-two" required value="Farklı cihazdan aç: aynı randevu görünür.">
+        <button class="primary" type="submit">Talebi kullan</button>
+      </form>
+    </section>
+
+    <section class="screen" id="solution" aria-labelledby="solution-title">
+      <p class="eyebrow">5 · Önce tahmin et</p>
+      <h1 id="solution-title">İki testi hangisi geçer?</h1>
+      <p>Talebine göre bir yaklaşım seç. Etkisini uygulamadan önce göreceksin.</p>
+      <div class="decision" role="group" aria-label="Uygulanacak depolama yaklaşımı">
+        <button type="button" data-solution="browser"><strong>Bu tarayıcıda sakla</strong><span>Yenilemede kalır; başka cihazda görünmez.</span></button>
+        <button type="button" data-solution="shared"><strong>Paylaşılan işletme kaydı</strong><span>Yenilemede kalır; yetkili cihazlarda görünür.</span></button>
+      </div>
+      <div class="prediction hidden" id="prediction" aria-live="polite"></div>
+      <button class="primary hidden" id="apply-solution" type="button">Çözümü uygula</button>
+    </section>
+
+    <section class="screen" id="test" aria-labelledby="test-title">
+      <p class="eyebrow">6 · Test et</p>
+      <h1 id="test-title">Talebi kanıtla</h1>
+      <div class="phone-card">
+        <div class="mini-bar"><strong>Duru Kuaför</strong><button class="secondary compact" id="test-refresh" type="button">↻ Yenile</button></div>
+        <div class="appointment" id="test-appointment"><strong>Deneme müşterisi</strong><span id="test-time">10:30 · Onaylandı</span></div>
+      </div>
+      <div class="checks" aria-live="polite">
+        <div id="check-refresh"><span>○</span><p><strong>Aynı cihazda yenile</strong><small>Henüz test edilmedi</small></p></div>
+        <div id="check-device"><span>○</span><p><strong>Farklı cihazdan eriş</strong><small>Önce yenileme testini yap</small></p></div>
+      </div>
+      <button class="secondary hidden" id="other-device" type="button">Farklı cihaz görünümünü aç</button>
+      <button class="primary hidden" id="to-transfer" type="button" data-next="transfer">Yeni duruma uygula</button>
+    </section>
+
+    <section class="screen" id="transfer" aria-labelledby="transfer-title">
+      <p class="eyebrow">7 · Farklı bağlama aktar</p>
+      <h1 id="transfer-title">Alışveriş listesi</h1>
+      <p>Evdeki liste hem telefondan hem tabletten açılacak. Uygulama yeniden açıldığında öğeler kalmalı.</p>
+      <div class="list-preview"><span>Alışveriş listesi</span><div>Yulaf <b>1 paket</b></div><div>Kahve <b>250 g</b></div></div>
+      <h2>Bu ihtiyaç için yaklaşımı uygula</h2>
+      <div class="decision" role="group" aria-label="Alışveriş listesi depolama yaklaşımı">
+        <button type="button" data-transfer="browser"><strong>Bu tarayıcıda sakla</strong><span>Yalnız bu cihazda kalır</span></button>
+        <button type="button" data-transfer="shared"><strong>Paylaşılan liste kaydı</strong><span>Telefon ve tablet ortak listeyi görür</span></button>
+      </div>
+      <div class="prediction hidden" id="transfer-result" aria-live="polite"></div>
+      <button class="primary hidden" id="reopen-list" type="button">Uygulamayı yeniden aç ve test et</button>
+      <div class="success hidden" id="transfer-check" role="status"><strong>Yeniden açma testi geçti.</strong><span>Yulaf ve kahve listede kaldı; aynı liste telefon ve tablette görünüyor.</span></div>
+      <button class="primary hidden" id="finish" type="button" data-next="complete">Bölümü tamamla</button>
+    </section>
+
+    <section class="screen" id="complete" aria-labelledby="complete-title">
+      <p class="eyebrow">Bölüm tamamlandı</p>
+      <div class="complete-mark" aria-hidden="true">✓</div>
+      <h1 id="complete-title">İlk müşterin güvende.</h1>
+      <p class="lead">Bir özelliği kullanmakla kalmadın; sorunu gördün, kanıt topladın, test edilebilir bir değişiklik istedin ve yeni bir duruma uyguladın.</p>
+      <div class="summary"><strong>Çıkardığın ilke</strong><p>Depolama seçimi “hangisi en iyi?” sorusuyla değil, verinin ne kadar süre ve kimler için kalması gerektiğiyle yapılır.</p></div>
+      <button class="primary" type="button" data-next="b2-start">Bölüm 2'ye geç</button>
+      <button class="secondary" id="restart" type="button">Bölümü yeniden başlat</button>
+    </section>
+
+    <section class="screen" id="b2-start" aria-labelledby="b2-start-title">
+      <p class="eyebrow">Bölüm 2 · Randevu uygulaması</p>
+      <h1 id="b2-start-title">Kaybolan kayıtlar</h1>
+      <p class="lead">Takvimi geçen bölümde güvenilir hâle getirdin. Şimdi bazı randevular yine eksiliyor. Neler olduğunu araştır, düzelt ve test et.</p>
+      <div class="brief"><span aria-hidden="true">02</span><div><strong>Takvimde eksik var</strong><small>Deneme işletmesi · örnek kayıtlar</small></div></div>
+      <button class="primary" type="button" data-next="b2-problem">Bölüme başla</button>
+      <button class="secondary section-link" type="button" data-next="start">Bölüm 1'e dön</button>
+    </section>
+
+    <section class="screen" id="b2-problem" aria-labelledby="b2-problem-title">
+      <p class="eyebrow">1 · Sorunu gör</p>
+      <h1 id="b2-problem-title">Bir kayıt eksik</h1>
+      <p>İşletme, bugünkü takvimde iki randevu olduğunu bildirdi. Şimdi yalnız biri görünüyor.</p>
+      <div class="phone-card">
+        <div class="mini-bar"><strong>Bugünkü randevular</strong><span class="record-count">1 kayıt</span></div>
+        <div class="appointment"><strong>Deneme müşterisi B</strong><span>14:30 · Onaylandı</span></div>
+      </div>
+      <h2>Önce gözlenebilen kanıtı topla</h2>
+      <button class="evidence" type="button" data-b2-evidence="before"><span>Önceki takvim</span><strong>10:30 ve 14:30 kayıtlıydı</strong></button>
+      <button class="evidence" type="button" data-b2-evidence="now"><span>Şimdiki takvim</span><strong>Yalnız 14:30 görünüyor</strong></button>
+      <p class="hint" id="b2-evidence-status" aria-live="polite">0 / 2 kanıt incelendi</p>
+      <button class="primary hidden" id="b2-to-xray" type="button" data-next="b2-discovery">Kaydın izini sür</button>
+    </section>
+
+    <section class="screen" id="b2-discovery" aria-labelledby="b2-discovery-title">
+      <p class="eyebrow">2 · Araştır</p>
+      <h1 id="b2-discovery-title">Kayıt nerede eksiliyor?</h1>
+      <p>Önce görünen sonuç var. Teknik görünümü yalnız gerektiğinde aç.</p>
+      <button class="xray-toggle" id="b2-xray-toggle" type="button" aria-expanded="false" aria-controls="b2-xray-panel"><span aria-hidden="true">◎</span> X-Ray Mode'u aç</button>
+      <div class="xray hidden" id="b2-xray-panel">
+        <p class="xray-label">Takvim açıldığında</p>
+        <ol class="flow" aria-label="Kayıt kontrol akışı">
+          <li><span>1</span><div><strong>Arayüz</strong><small>Bugünkü kayıtları istedi</small></div></li>
+          <li><span>2</span><div><strong>İstek</strong><small>İşletme takvimi sorgulandı</small></div></li>
+          <li class="weak"><span>3</span><div><strong>Depolama</strong><small>10:30 kaydı bulunamadı</small></div></li>
+        </ol>
+        <div class="finding"><strong>Bulgu</strong><p>Kayıt yalnız arayüzde saklanmıyor: depolamada da bulunmuyor. Kaynak, kaydı hangi işlemin sildiğini belirtmiyor; kesin neden bilinmiyor.</p></div>
+      </div>
+      <div class="hidden" id="b2-finding-actions">
+        <div class="impact"><strong>Kanıtın sınırı</strong><p>Kaydın eksik olduğunu doğruladın. Silinmeyi başlatan işlem ve teknik düzeltmenin türü teyitsiz.</p></div>
+        <button class="primary" type="button" data-next="b2-request">Düzeltme talebini hazırla</button>
+      </div>
+    </section>
+
+    <section class="screen" id="b2-request" aria-labelledby="b2-request-title">
+      <p class="eyebrow">3 · Talebi oluştur</p>
+      <h1 id="b2-request-title">Neyi doğrulayacaksın?</h1>
+      <p>Bilinmeyen nedeni varsaymadan, gözlediğin sorun ve geçmesi gereken kontrollerle ilerle.</p>
+      <form id="b2-request-form" class="builder">
+        <label for="b2-need">İhtiyaç</label>
+        <textarea id="b2-need" required>Mevcut randevuların silinmesini engelle.</textarea>
+        <label for="b2-behavior">Beklenen davranış</label>
+        <textarea id="b2-behavior" required>İşletme takvimindeki mevcut randevular depolamada kalır ve arayüzde görünür.</textarea>
+        <label for="b2-test-one">Kabul testi 1</label>
+        <input id="b2-test-one" required value="Depolamayı kontrol et: 10:30 ve 14:30 kayıtları bulunur.">
+        <label for="b2-test-two">Kabul testi 2</label>
+        <input id="b2-test-two" required value="Takvimi kontrol et: iki randevu da görünür.">
+        <button class="primary" type="submit">Talebi kullan</button>
+      </form>
+    </section>
+
+    <section class="screen" id="b2-test" aria-labelledby="b2-test-title">
+      <p class="eyebrow">4 · Düzelt ve test et</p>
+      <h1 id="b2-test-title">Kayıtları koru</h1>
+      <p>Kaynakta düzeltmenin teknik türü verilmediği için simülasyon yalnız beklenen sonucu uygular.</p>
+      <button class="primary" id="b2-apply" type="button">Hazır düzeltmeyi uygula</button>
+      <div class="hidden" id="b2-tests">
+        <div class="checks" aria-live="polite">
+          <div id="b2-check-storage"><span>○</span><p><strong>Depolamadaki kayıtlar</strong><small>Henüz kontrol edilmedi</small></p></div>
+          <div id="b2-check-ui"><span>○</span><p><strong>Takvimdeki kayıtlar</strong><small>Önce depolamayı kontrol et</small></p></div>
+        </div>
+        <button class="secondary" id="b2-test-storage" type="button">Depolamayı kontrol et</button>
+        <button class="secondary hidden" id="b2-test-ui" type="button">Takvimi kontrol et</button>
+        <div class="phone-card hidden" id="b2-restored">
+          <div class="mini-bar"><strong>Bugünkü randevular</strong><span class="record-count">2 kayıt</span></div>
+          <div class="appointment"><strong>Deneme müşterisi A</strong><span>10:30 · Onaylandı</span></div>
+          <div class="appointment"><strong>Deneme müşterisi B</strong><span>14:30 · Onaylandı</span></div>
+        </div>
+        <button class="primary hidden" id="b2-finish" type="button" data-next="b2-complete">Bölümü tamamla</button>
+      </div>
+    </section>
+
+    <section class="screen" id="b2-complete" aria-labelledby="b2-complete-title">
+      <p class="eyebrow">Bölüm 2 tamamlandı</p>
+      <div class="complete-mark" aria-hidden="true">✓</div>
+      <h1 id="b2-complete-title">Kayıtlar yerinde.</h1>
+      <p class="lead">Eksik kaydı gözledin, arayüz ile depolama kanıtını ayırdın, bilmediğin nedeni uydurmadan test edilebilir bir düzeltme istedin.</p>
+      <div class="summary"><strong>Çıkardığın ilke</strong><p>Bir kayıt görünmediğinde önce nerede eksildiğini kanıtla; düzeltmeyi depolama ve arayüz kontrolleriyle doğrula.</p></div>
+      <button class="primary" type="button" data-next="b2-start">Bölüm 2 başlangıcına dön</button>
+      <button class="secondary section-link" type="button" data-next="start">Bölüm 1'e dön</button>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
