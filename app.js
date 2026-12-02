@@ -6,7 +6,9 @@
     start: "Başlangıç", booking: "1 / 7", problem: "2 / 7", discovery: "3 / 7",
     request: "4 / 7", solution: "5 / 7", test: "6 / 7", transfer: "7 / 7", complete: "Bölüm 1 tamamlandı",
     "b2-start": "Bölüm 2", "b2-problem": "1 / 4", "b2-discovery": "2 / 4",
-    "b2-request": "3 / 4", "b2-test": "4 / 4", "b2-complete": "Bölüm 2 tamamlandı"
+    "b2-request": "3 / 4", "b2-test": "4 / 4", "b2-complete": "Bölüm 2 tamamlandı",
+    "b3-start": "Bölüm 3", "b3-problem": "1 / 4", "b3-discovery": "2 / 4",
+    "b3-request": "3 / 4", "b3-test": "4 / 4", "b3-complete": "Bölüm 3 tamamlandı"
   };
   const state = { time: "10:30", evidence: new Set(), storageSeen: new Set(), solution: "", transfer: "" };
 
@@ -181,5 +183,53 @@
     event.currentTarget.disabled = true;
     document.getElementById("b2-restored").classList.remove("hidden");
     document.getElementById("b2-finish").classList.remove("hidden");
+  });
+
+  const b3Evidence = new Set();
+  document.querySelectorAll("[data-b3-evidence]").forEach((button) => {
+    button.addEventListener("click", () => {
+      b3Evidence.add(button.dataset.b3Evidence);
+      button.classList.add("seen");
+      button.setAttribute("aria-pressed", "true");
+      document.getElementById("b3-evidence-status").textContent = `${b3Evidence.size} / 2 istek incelendi`;
+      if (b3Evidence.size === 2) document.getElementById("b3-to-discovery").classList.remove("hidden");
+    });
+  });
+
+  document.getElementById("b3-xray-toggle").addEventListener("click", (event) => {
+    const open = event.currentTarget.getAttribute("aria-expanded") === "true";
+    event.currentTarget.setAttribute("aria-expanded", String(!open));
+    event.currentTarget.innerHTML = `<span aria-hidden="true">◎</span> X-Ray Mode'u ${open ? "aç" : "kapat"}`;
+    document.getElementById("b3-xray-panel").classList.toggle("hidden", open);
+    document.getElementById("b3-finding-actions").classList.toggle("hidden", open);
+  });
+
+  document.getElementById("b3-request-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (event.currentTarget.reportValidity()) show("b3-test");
+  });
+
+  document.getElementById("b3-apply-rule").addEventListener("click", (event) => {
+    event.currentTarget.disabled = true;
+    event.currentTarget.textContent = "Kural uygulandı";
+    document.getElementById("b3-tests").classList.remove("hidden");
+  });
+
+  document.getElementById("b3-test-same-time").addEventListener("click", (event) => {
+    const check = document.getElementById("b3-check-same");
+    check.classList.add("passed");
+    check.innerHTML = "<span>✓</span><p><strong>10:30 için ikinci istek reddedildi</strong><small>Bu saat dolu. Başka bir saat seç.</small></p>";
+    event.currentTarget.disabled = true;
+    document.getElementById("b3-test-other-time").classList.remove("hidden");
+    document.querySelector("#b3-check-other small").textContent = "Test edilmeye hazır";
+  });
+
+  document.getElementById("b3-test-other-time").addEventListener("click", (event) => {
+    const check = document.getElementById("b3-check-other");
+    check.classList.add("passed");
+    check.innerHTML = "<span>✓</span><p><strong>11:00 isteği kabul edildi</strong><small>Farklı saat için randevu oluşturuldu.</small></p>";
+    event.currentTarget.disabled = true;
+    document.getElementById("b3-final-calendar").classList.remove("hidden");
+    document.getElementById("b3-finish").classList.remove("hidden");
   });
 })();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="AppLab randevu uygulaması — iki bölümlü, yerel mobil prototip">
+  <meta name="description" content="AppLab randevu uygulaması — üç bölümlü, yerel mobil prototip">
   <title>AppLab — Randevu uygulaması</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -254,8 +254,110 @@
       <h1 id="b2-complete-title">Kayıtlar yerinde.</h1>
       <p class="lead">Eksik kaydı gözledin, arayüz ile depolama kanıtını ayırdın, bilmediğin nedeni uydurmadan test edilebilir bir düzeltme istedin.</p>
       <div class="summary"><strong>Çıkardığın ilke</strong><p>Bir kayıt görünmediğinde önce nerede eksildiğini kanıtla; düzeltmeyi depolama ve arayüz kontrolleriyle doğrula.</p></div>
+      <button class="primary" type="button" data-next="b3-start">Bölüm 3'e geç</button>
       <button class="primary" type="button" data-next="b2-start">Bölüm 2 başlangıcına dön</button>
       <button class="secondary section-link" type="button" data-next="start">Bölüm 1'e dön</button>
+    </section>
+
+    <section class="screen" id="b3-start" aria-labelledby="b3-start-title">
+      <p class="eyebrow">Bölüm 3 · Randevu uygulaması</p>
+      <h1 id="b3-start-title">Çifte rezervasyon</h1>
+      <p class="lead">Takvimde 10:30 ve 14:30 randevuları yerinde. Şimdi iki müşteri aynı saati seçti. Çakışmayı bul, bir kural koy ve test et.</p>
+      <div class="brief"><span aria-hidden="true">03</span><div><strong>Aynı saatte iki müşteri</strong><small>Deneme işletmesi · örnek kayıtlar</small></div></div>
+      <div class="b3-actions">
+        <button class="primary" type="button" data-next="b3-problem">Bölüme başla</button>
+        <button class="secondary section-link" type="button" data-next="b2-start">Bölüm 2'ye dön</button>
+      </div>
+    </section>
+
+    <section class="screen" id="b3-problem" aria-labelledby="b3-problem-title">
+      <p class="eyebrow">1 · Sorunu gör</p>
+      <h1 id="b3-problem-title">10:30 iki kez dolu</h1>
+      <p>İki ayrı müşteri 10:30'u seçti. Takvim ikisini de aynı saate kaydetti.</p>
+      <div class="phone-card b3-calendar">
+        <div class="mini-bar"><strong>Bugünkü randevular</strong><span class="record-count">3 kayıt</span></div>
+        <div class="appointment clash"><strong>Deneme müşterisi A</strong><span>10:30 · Onaylandı</span></div>
+        <div class="appointment clash"><strong>Deneme müşterisi C</strong><span>10:30 · Onaylandı</span></div>
+        <div class="appointment"><strong>Deneme müşterisi B</strong><span>14:30 · Onaylandı</span></div>
+      </div>
+      <h2>İki isteği incele</h2>
+      <button class="evidence" type="button" data-b3-evidence="first"><span>Birinci istek</span><strong>Müşteri A · 10:30</strong></button>
+      <button class="evidence" type="button" data-b3-evidence="second"><span>İkinci istek</span><strong>Müşteri C · 10:30</strong></button>
+      <p class="hint" id="b3-evidence-status" aria-live="polite">0 / 2 istek incelendi</p>
+      <button class="primary hidden b3-fixed-action" id="b3-to-discovery" type="button" data-next="b3-discovery">Kontrolü incele</button>
+    </section>
+
+    <section class="screen" id="b3-discovery" aria-labelledby="b3-discovery-title">
+      <p class="eyebrow">2 · Kanıt topla</p>
+      <h1 id="b3-discovery-title">Saat kontrol ediliyor mu?</h1>
+      <p>Teknik görünüm, iki isteğin arka planda izlediği yolu gösterir.</p>
+      <button class="xray-toggle" id="b3-xray-toggle" type="button" aria-expanded="false" aria-controls="b3-xray-panel"><span aria-hidden="true">◎</span> X-Ray Mode'u aç</button>
+      <div class="xray hidden" id="b3-xray-panel">
+        <p class="xray-label">Her iki 10:30 isteğinde</p>
+        <ol class="flow" aria-label="Çakışma kontrol akışı">
+          <li><span>1</span><div><strong>Arayüz</strong><small>Müşteri 10:30'u seçti</small></div></li>
+          <li><span>2</span><div><strong>İstek</strong><small>Randevu kaydı istendi</small></div></li>
+          <li class="weak"><span>3</span><div><strong>Depolama</strong><small>Saat için kontrol olmadan iki kayıt yazıldı</small></div></li>
+        </ol>
+        <div class="finding"><strong>Bulgu</strong><p>İkinci istekte 10:30'un dolu olup olmadığı doğrulanmıyor. Belirli teknik uygulama mekanizması kaynakta yok.</p></div>
+      </div>
+      <div class="hidden" id="b3-finding-actions">
+        <div class="impact"><strong>Gerekli iş kuralı</strong><p>Bir saat dilimi yalnız bir müşteriye ayrılabilir.</p></div>
+        <button class="primary b3-fixed-action" type="button" data-next="b3-request">Değişiklik talebini hazırla</button>
+      </div>
+    </section>
+
+    <section class="screen" id="b3-request" aria-labelledby="b3-request-title">
+      <p class="eyebrow">3 · Talebi oluştur</p>
+      <h1 id="b3-request-title">Kuralı somutlaştır</h1>
+      <p>İş kuralı: <strong>bir saat dilimi, bir müşteri.</strong> Bunu gözlenebilir iki sonuçla doğrula.</p>
+      <form id="b3-request-form" class="builder">
+        <label for="b3-need">İhtiyaç</label>
+        <textarea id="b3-need" required>Çakışan randevuları önle.</textarea>
+        <label for="b3-behavior">Beklenen davranış</label>
+        <textarea id="b3-behavior" required>Dolu bir saate ikinci randevu kaydedilmez ve müşteriye anlaşılır bir mesaj gösterilir; boş bir saat seçilebilir.</textarea>
+        <label for="b3-test-one">Kabul testi 1</label>
+        <input id="b3-test-one" required value="10:30 doluyken ikinci isteği gönder: istek reddedilir.">
+        <label for="b3-test-two">Kabul testi 2</label>
+        <input id="b3-test-two" required value="Farklı bir boş saati seç: randevu kabul edilir.">
+        <button class="primary b3-fixed-action" type="submit">Talebi kullan</button>
+      </form>
+    </section>
+
+    <section class="screen" id="b3-test" aria-labelledby="b3-test-title">
+      <p class="eyebrow">4 · Kuralı uygula ve test et</p>
+      <h1 id="b3-test-title">İki sonucu doğrula</h1>
+      <p>Kaynakta teknik mekanizma verilmediği için simülasyon yalnız iş kuralının gözlenebilir sonucunu uygular.</p>
+      <button class="primary" id="b3-apply-rule" type="button">Kuralı uygula</button>
+      <div class="hidden" id="b3-tests">
+        <div class="checks" aria-live="polite">
+          <div id="b3-check-same"><span>○</span><p><strong>Aynı saate ikinci istek</strong><small>Henüz test edilmedi</small></p></div>
+          <div id="b3-check-other"><span>○</span><p><strong>Farklı saat isteği</strong><small>Önce çakışma testini çalıştır</small></p></div>
+        </div>
+        <button class="secondary" id="b3-test-same-time" type="button">10:30 için ikinci isteği gönder</button>
+        <button class="secondary hidden" id="b3-test-other-time" type="button">Farklı saat isteğini gönder</button>
+        <div class="phone-card hidden" id="b3-final-calendar">
+          <div class="mini-bar"><strong>Bugünkü randevular</strong><span class="record-count">3 kayıt</span></div>
+          <div class="appointment"><strong>Deneme müşterisi A</strong><span>10:30 · Onaylandı</span></div>
+          <div class="appointment"><strong>Deneme müşterisi C</strong><span>11:00 · Onaylandı</span></div>
+          <div class="appointment"><strong>Deneme müşterisi B</strong><span>14:30 · Onaylandı</span></div>
+        </div>
+        <button class="primary hidden b3-fixed-action" id="b3-finish" type="button" data-next="b3-complete">Bölümü tamamla</button>
+      </div>
+    </section>
+
+    <section class="screen" id="b3-complete" aria-labelledby="b3-complete-title">
+      <p class="eyebrow">Bölüm 3 tamamlandı</p>
+      <div class="complete-mark" aria-hidden="true">✓</div>
+      <h1 id="b3-complete-title">Çakışma önlendi.</h1>
+      <p class="lead">İki isteğin aynı saati alabildiğini kanıtladın, iş kuralını açıkça tanımladın ve iki ayrı sonuçla doğruladın.</p>
+      <div class="summary"><strong>Çıkardığın ilke</strong><p>Bir iş kuralı, kabul edilen ve reddedilen durumlar ayrı ayrı test edildiğinde doğrulanabilir.</p></div>
+      <div id="b3-sahte-kapi-yeri">Burada #30 ölçümü için sahte kapı yeri ayrılmıştır (yer tutucu; henüz işlevsiz)</div>
+      <div class="b3-actions">
+        <button class="primary" type="button" data-next="b3-start">Bölüm 3'ü yeniden başlat</button>
+        <button class="secondary" type="button" data-next="b2-start">Bölüm 2'ye dön</button>
+        <button class="secondary" type="button" data-next="start">Bölüm 1'e dön</button>
+      </div>
     </section>
   </main>
   <script src="app.js"></script>
