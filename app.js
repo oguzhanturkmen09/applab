@@ -1,235 +1,54 @@
-(() => {
-  "use strict";
-
-  const screens = [...document.querySelectorAll(".screen")];
-  const progressNames = {
-    start: "Başlangıç", booking: "1 / 7", problem: "2 / 7", discovery: "3 / 7",
-    request: "4 / 7", solution: "5 / 7", test: "6 / 7", transfer: "7 / 7", complete: "Bölüm 1 tamamlandı",
-    "b2-start": "Bölüm 2", "b2-problem": "1 / 4", "b2-discovery": "2 / 4",
-    "b2-request": "3 / 4", "b2-test": "4 / 4", "b2-complete": "Bölüm 2 tamamlandı",
-    "b3-start": "Bölüm 3", "b3-problem": "1 / 4", "b3-discovery": "2 / 4",
-    "b3-request": "3 / 4", "b3-test": "4 / 4", "b3-complete": "Bölüm 3 tamamlandı"
-  };
-  const state = { time: "10:30", evidence: new Set(), storageSeen: new Set(), solution: "", transfer: "" };
-
-  function show(id) {
-    screens.forEach((screen) => screen.classList.toggle("active", screen.id === id));
-    document.getElementById("progress").textContent = progressNames[id];
-    window.scrollTo(0, 0);
-    const heading = document.querySelector(`#${id} h1`);
-    if (heading) { heading.setAttribute("tabindex", "-1"); heading.focus(); }
-  }
-
-  document.querySelectorAll("[data-next]").forEach((button) => {
-    button.addEventListener("click", () => show(button.dataset.next));
-  });
-
-  document.getElementById("booking-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    state.time = document.getElementById("time").value;
-    document.getElementById("appointment").innerHTML = `<strong>Deneme müşterisi</strong><span>${state.time} · Onaylandı</span>`;
-    document.getElementById("appointment").classList.remove("hidden");
-    document.getElementById("booking-success").classList.remove("hidden");
-    document.getElementById("to-refresh").classList.remove("hidden");
-    document.getElementById("saved-time").textContent = `${state.time} · Onaylandı`;
-    document.getElementById("test-time").textContent = `${state.time} · Onaylandı`;
-  });
-
-  document.getElementById("refresh-once").addEventListener("click", () => {
-    document.getElementById("refresh-content").innerHTML = "<p class='subtle'>Bugün için kayıt bulunamadı.</p>";
-    document.getElementById("lost-message").classList.remove("hidden");
-    document.getElementById("investigate").classList.remove("hidden");
-  });
-
-  document.querySelectorAll("[data-evidence]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.evidence.add(button.dataset.evidence);
-      button.classList.add("seen");
-      button.setAttribute("aria-pressed", "true");
-      document.getElementById("evidence-status").textContent = `${state.evidence.size} / 2 kanıt incelendi`;
-      if (state.evidence.size === 2) document.getElementById("open-discovery").classList.remove("hidden");
-    });
-  });
-
-  document.getElementById("xray-toggle").addEventListener("click", (event) => {
-    const open = event.currentTarget.getAttribute("aria-expanded") === "true";
-    event.currentTarget.setAttribute("aria-expanded", String(!open));
-    event.currentTarget.innerHTML = `<span aria-hidden="true">◎</span> X-Ray Mode'u ${open ? "aç" : "kapat"}`;
-    document.getElementById("xray-panel").classList.toggle("hidden", open);
-    document.getElementById("storage-area").classList.toggle("hidden", open);
-  });
-
-  const impacts = {
-    memory: ["Geçici bellek", false, false, "Yenilemeyle sıfırlanır."],
-    browser: ["Bu tarayıcıda sakla", true, false, "Aynı cihaz için geçerli bir seçimdir."],
-    shared: ["Paylaşılan işletme kaydı", true, true, "İki kabul testini de karşılar."]
-  };
-  document.querySelectorAll("[data-storage]").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelectorAll("[data-storage]").forEach((item) => item.classList.remove("selected"));
-      button.classList.add("selected");
-      const value = button.dataset.storage;
-      state.storageSeen.add(value);
-      const info = impacts[value];
-      const mark = (pass) => `<span class="${pass ? "pass" : "fail"}">${pass ? "Geçer" : "Geçmez"}</span>`;
-      const impact = document.getElementById("impact");
-      impact.innerHTML = `<strong>${info[0]}</strong><div><span>Aynı cihazda yenileme</span>${mark(info[1])}</div><div><span>Farklı cihazdan erişim</span>${mark(info[2])}</div><small>${info[3]}</small>`;
-      impact.classList.remove("hidden");
-      if (state.storageSeen.size === 3) document.getElementById("to-request").classList.remove("hidden");
-    });
-  });
-
-  document.getElementById("request-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (event.currentTarget.reportValidity()) show("solution");
-  });
-
-  document.querySelectorAll("[data-solution]").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelectorAll("[data-solution]").forEach((item) => item.classList.remove("selected"));
-      button.classList.add("selected");
-      state.solution = button.dataset.solution;
-      const shared = state.solution === "shared";
-      const result = document.getElementById("prediction");
-      result.innerHTML = shared
-        ? "<strong>Tahmin:</strong> İki kabul testi de geçer. Bu talep için uygun."
-        : "<strong>Tahmin:</strong> Yenileme testi geçer; farklı cihaz testi geçmez. Yalnız tek cihaz ihtiyacı olsaydı yeterliydi.";
-      result.classList.remove("hidden");
-      const apply = document.getElementById("apply-solution");
-      apply.classList.toggle("hidden", !shared);
-    });
-  });
-
-  document.getElementById("apply-solution").addEventListener("click", () => show("test"));
-  document.getElementById("test-refresh").addEventListener("click", () => {
-    document.getElementById("test-appointment").classList.remove("hidden");
-    const check = document.getElementById("check-refresh");
-    check.classList.add("passed");
-    check.innerHTML = "<span>✓</span><p><strong>Aynı cihazda yenile</strong><small>Geçti: randevu listede kaldı</small></p>";
-    document.getElementById("other-device").classList.remove("hidden");
-    document.querySelector("#check-device small").textContent = "Test edilmeye hazır";
-  });
-  document.getElementById("other-device").addEventListener("click", () => {
-    const check = document.getElementById("check-device");
-    check.classList.add("passed");
-    check.innerHTML = "<span>✓</span><p><strong>Farklı cihazdan eriş</strong><small>Geçti: aynı işletme randevusu göründü</small></p>";
-    document.getElementById("to-transfer").classList.remove("hidden");
-  });
-
-  document.querySelectorAll("[data-transfer]").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelectorAll("[data-transfer]").forEach((item) => item.classList.remove("selected"));
-      button.classList.add("selected");
-      state.transfer = button.dataset.transfer;
-      const shared = state.transfer === "shared";
-      const result = document.getElementById("transfer-result");
-      result.innerHTML = shared
-        ? "<strong>Uygun seçim.</strong> Liste kalır ve telefonla tablet aynı kaydı görür."
-        : "<strong>İhtiyacın bir kısmı eksik.</strong> Liste bu cihazda kalır; tablette aynı liste görünmez. Tarayıcı depolaması tek cihazlı bir liste için uygun olabilirdi.";
-      result.classList.remove("hidden");
-      document.getElementById("reopen-list").classList.toggle("hidden", !shared);
-    });
-  });
-  document.getElementById("reopen-list").addEventListener("click", () => {
-    document.getElementById("transfer-check").classList.remove("hidden");
-    document.getElementById("finish").classList.remove("hidden");
-    document.getElementById("reopen-list").disabled = true;
-  });
-  document.getElementById("restart").addEventListener("click", () => window.location.reload());
-
-  const b2Evidence = new Set();
-  document.querySelectorAll("[data-b2-evidence]").forEach((button) => {
-    button.addEventListener("click", () => {
-      b2Evidence.add(button.dataset.b2Evidence);
-      button.classList.add("seen");
-      button.setAttribute("aria-pressed", "true");
-      document.getElementById("b2-evidence-status").textContent = `${b2Evidence.size} / 2 kanıt incelendi`;
-      if (b2Evidence.size === 2) document.getElementById("b2-to-xray").classList.remove("hidden");
-    });
-  });
-
-  document.getElementById("b2-xray-toggle").addEventListener("click", (event) => {
-    const open = event.currentTarget.getAttribute("aria-expanded") === "true";
-    event.currentTarget.setAttribute("aria-expanded", String(!open));
-    event.currentTarget.innerHTML = `<span aria-hidden="true">◎</span> X-Ray Mode'u ${open ? "aç" : "kapat"}`;
-    document.getElementById("b2-xray-panel").classList.toggle("hidden", open);
-    document.getElementById("b2-finding-actions").classList.toggle("hidden", open);
-  });
-
-  document.getElementById("b2-request-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (event.currentTarget.reportValidity()) show("b2-test");
-  });
-
-  document.getElementById("b2-apply").addEventListener("click", (event) => {
-    event.currentTarget.disabled = true;
-    event.currentTarget.textContent = "Düzeltme uygulandı";
-    document.getElementById("b2-tests").classList.remove("hidden");
-  });
-
-  document.getElementById("b2-test-storage").addEventListener("click", (event) => {
-    const check = document.getElementById("b2-check-storage");
-    check.classList.add("passed");
-    check.innerHTML = "<span>✓</span><p><strong>Depolamadaki kayıtlar</strong><small>Geçti: 10:30 ve 14:30 bulundu</small></p>";
-    event.currentTarget.disabled = true;
-    document.getElementById("b2-test-ui").classList.remove("hidden");
-    document.querySelector("#b2-check-ui small").textContent = "Kontrol edilmeye hazır";
-  });
-
-  document.getElementById("b2-test-ui").addEventListener("click", (event) => {
-    const check = document.getElementById("b2-check-ui");
-    check.classList.add("passed");
-    check.innerHTML = "<span>✓</span><p><strong>Takvimdeki kayıtlar</strong><small>Geçti: iki randevu da görünüyor</small></p>";
-    event.currentTarget.disabled = true;
-    document.getElementById("b2-restored").classList.remove("hidden");
-    document.getElementById("b2-finish").classList.remove("hidden");
-  });
-
-  const b3Evidence = new Set();
-  document.querySelectorAll("[data-b3-evidence]").forEach((button) => {
-    button.addEventListener("click", () => {
-      b3Evidence.add(button.dataset.b3Evidence);
-      button.classList.add("seen");
-      button.setAttribute("aria-pressed", "true");
-      document.getElementById("b3-evidence-status").textContent = `${b3Evidence.size} / 2 istek incelendi`;
-      if (b3Evidence.size === 2) document.getElementById("b3-to-discovery").classList.remove("hidden");
-    });
-  });
-
-  document.getElementById("b3-xray-toggle").addEventListener("click", (event) => {
-    const open = event.currentTarget.getAttribute("aria-expanded") === "true";
-    event.currentTarget.setAttribute("aria-expanded", String(!open));
-    event.currentTarget.innerHTML = `<span aria-hidden="true">◎</span> X-Ray Mode'u ${open ? "aç" : "kapat"}`;
-    document.getElementById("b3-xray-panel").classList.toggle("hidden", open);
-    document.getElementById("b3-finding-actions").classList.toggle("hidden", open);
-  });
-
-  document.getElementById("b3-request-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (event.currentTarget.reportValidity()) show("b3-test");
-  });
-
-  document.getElementById("b3-apply-rule").addEventListener("click", (event) => {
-    event.currentTarget.disabled = true;
-    event.currentTarget.textContent = "Kural uygulandı";
-    document.getElementById("b3-tests").classList.remove("hidden");
-  });
-
-  document.getElementById("b3-test-same-time").addEventListener("click", (event) => {
-    const check = document.getElementById("b3-check-same");
-    check.classList.add("passed");
-    check.innerHTML = "<span>✓</span><p><strong>10:30 için ikinci istek reddedildi</strong><small>Bu saat dolu. Başka bir saat seç.</small></p>";
-    event.currentTarget.disabled = true;
-    document.getElementById("b3-test-other-time").classList.remove("hidden");
-    document.querySelector("#b3-check-other small").textContent = "Test edilmeye hazır";
-  });
-
-  document.getElementById("b3-test-other-time").addEventListener("click", (event) => {
-    const check = document.getElementById("b3-check-other");
-    check.classList.add("passed");
-    check.innerHTML = "<span>✓</span><p><strong>11:00 isteği kabul edildi</strong><small>Farklı saat için randevu oluşturuldu.</small></p>";
-    event.currentTarget.disabled = true;
-    document.getElementById("b3-final-calendar").classList.remove("hidden");
-    document.getElementById("b3-finish").classList.remove("hidden");
-  });
-})();
+(function(root){"use strict";
+function normalizeCustomerName(v){return String(v||"").trim().slice(0,24)}
+const outcomes={b1:{memory:[[false,false],["Yenilemede kayıt kayboldu.","Farklı cihazda kayıt bulunamadı."]],browser:[[true,false],["Yenilemede kayıt bu cihazda kaldı.","Farklı cihazda kayıt görünmedi."]],shared:[[true,true],["Yenilemede randevu listede kaldı.","Farklı cihaz aynı işletme kaydını gördü."]]},b2:{"refresh-ui":[[false,true],["Depolamada 10:30 hâlâ yok.","Arayüz yenilendi."]],"manual-ui":[[false,true],["Elle eklenen satır depolamada yok.","Arayüz iki kayıt gösterdi."]],"protect-record":[[true,true],["Depolamada iki kayıt bulundu.","Takvim iki randevuyu gösterdi."]]},b3:{"replace-old":[[false,true],["A'nın randevusu silindi.","Yeni istek tek kayıt olarak kaldı."]],"mark-clash":[[false,true],["İki müşteri aynı saatte kaldı.","Çakışma etiketi gösterildi."]],"reject-second":[[true,true],["Dolu saate ikinci istek reddedildi.","Boş saat isteği kabul edildi."]]}};
+function evaluateSolution(chapter,choice){const x=outcomes[chapter]&&outcomes[chapter][choice];return x?{passes:x[0].slice(),messages:x[1].slice()}:{passes:[false,false],messages:["Seçim bulunamadı.","Seçim bulunamadı."]}}
+const requestAnswers={b1:[1,0,1,0],b2:[2,0,0,1],b3:[1,2,0,1]},requestFields=["İhtiyaç","Beklenen davranış","Kabul testi 1","Kabul testi 2"];
+function evaluateRequest(chapter,picks){const answers=requestAnswers[chapter];if(!answers)return{valid:false,invalidFields:requestFields.slice()};const invalidFields=requestFields.filter((field,i)=>!picks||picks[i]!==answers[i]);return{valid:invalidFields.length===0,invalidFields}}
+function requestFailureCopy(invalidFields){return{result:`✕ Talepte uyumsuz ${invalidFields.length===1?"alan":"alanlar"}: ${invalidFields.join(", ")}.`,feedback:"Talepte uyumsuz alan bulundu; düzeltmek AI'ın yanlış değişiklik yapmasını önler."}}
+function createGateCounter(){const v={evet:0,simdiDegil:0};return{increment(k){if(k in v)v[k]++},snapshot(){return{evet:v.evet,simdiDegil:v.simdiDegil}}}}
+function taskAfter(event,chapter,ok){const tasks={"booking-complete":"Senin görevin: AI'ın 'güvende' iddiasını test et; çünkü kaydın yenilemede kalıp kalmadığını görmelisin.","request-failed":"Senin görevin: Talebi düzelt; çünkü uyumsuz alanlar sorunu tarif etmiyor.","approaches-complete":"Senin görevin: Değişiklik talebini hazırla; çünkü üç yaklaşımı karşılaştırdın.","transfer-complete":"Senin görevin: Bölümü tamamla; çünkü aktarım testini geçtin.","gate-choice":"Senin görevin: Açıklamayı oku ve nereye döneceğini seç; çünkü bu bir ödeme testi değildi."};if(tasks[event])return tasks[event];if(event==="evidence-complete")return chapter==="b3"?"Senin görevin: İstekleri karşılaştır; çünkü aynı saatin iki kez kabul edildiğini göstermelisin.":"Senin görevin: İzleri karşılaştır; çünkü kaybı kanıtla göstermelisin.";if(event==="xray-open")return chapter==="b1"?"Senin görevin: Üç yaklaşımı incele; çünkü kaybı önleyecek farkı bulmalısın.":"Senin görevin: Talebi hazırla; çünkü X-Ray bulgusunu test edilebilir hale getirmelisin.";if(event==="solution-choice")return"Senin görevin: Seçimi test et; çünkü etkisini iki koşulda doğrulamalısın.";if(event==="tests-complete")return ok?(chapter==="b1"?"Senin görevin: Yeni duruma uygula; çünkü çözümün başka bir durumda da çalıştığını sınamalısın.":"Senin görevin: Bölümü tamamla; çünkü iki kontrol de geçti."):"Senin görevin: Başka bir seçenek dene; çünkü başarısız testin nedenini düzeltmelisin.";if(event==="transfer-choice")return ok?"Senin görevin: Listeyi yeniden açıp test et; çünkü iki cihazda aynı kaldığını doğrulamalısın.":"Senin görevin: Başka bir saklama biçimi seç; çünkü liste iki cihazda ortak kalmalı.";return""}
+function testActions(ok){return ok?{runVisible:false,retryVisible:false,retryPrimary:true,successVisible:true}:{runVisible:false,retryVisible:true,retryPrimary:true,successVisible:false}}
+function xrayFeedback(chapter,open){if(!open)return"X-Ray kapandı; ana bulgu korunuyor.";return chapter==="b1"?"X-Ray akışı açtı; kaydın geçici bellekte kaldığını artık görebilirsin.":chapter==="b2"?"X-Ray akışı açtı; eksik kaydın depolamada da bulunmadığını artık görebilirsin.":"X-Ray akışı açtı; iki isteğin saat kontrolünden geçmeden kaydedildiğini artık görebilirsin."}
+const screenMeta={
+start:["Bölüm 1 · Adım 1/9","Senin görevin: Oyundaki rolünü öğren; çünkü AI'ın iddiasını sen sınayacaksın.","Başlamadan önce rolün ve hedefin burada netleşir."],booking:["Bölüm 1 · Adım 2/9","Senin görevin: Örnek bir randevu oluştur; çünkü AI'ın iddiasını kendi kaydınla sınamalısın.","Randevu formu, sınayacağın örnek kaydı oluşturur."],problem:["Bölüm 1 · Adım 3/9","Senin görevin: Kaydı yenile ve iki izi incele; çünkü sorunu kanıtla göstermelisin.","Kaydın yenilemeden önce burada olduğunu görürsün."],discovery:["Bölüm 1 · Adım 4/9","Senin görevin: X-Ray ile akışı ve üç yaklaşımı incele; çünkü kaybın nedenini bulmalısın.","X-Ray, kaydın izini arayüzden saklandığı yere kadar gösterir."],request:["Bölüm 1 · Adım 5/9","Senin görevin: 1/4 alan — ihtiyacı seç; çünkü AI'a sorunu açıkça tarif etmelisin.","Dört kısa alan, değişiklik talebini adım adım kurar."],solution:["Bölüm 1 · Adım 6/9","Senin görevin: Bir yaklaşım seç; çünkü talebinin iki cihazda da çalışmasını sınayacaksın.","Seçimin henüz doğruyu açıklamaz; sonucu test gösterecek."],test:["Bölüm 1 · Adım 7/9","Senin görevin: İki testi çalıştır; çünkü seçimin gerçekten sorunu çözüp çözmediğini görmelisin.","Testler yenilemeyi ve farklı cihazı ayrı ayrı kontrol eder."],transfer:["Bölüm 1 · Adım 8/9","Senin görevin: Liste için saklama biçimini seç; çünkü aynı fikri yeni bir durumda kullanmalısın.","Yeni durum, öğrendiğin fikrin başka uygulamada da işe yarayıp yaramadığını gösterir."],complete:["Bölüm 1 · Adım 9/9","Senin görevin: Kazandığın beceriyi gör ve ilerle; çünkü sıradaki iddiayı sınayacaksın.","Bölüm özeti, verinin nerede tutulduğunu sorgulamayı öğrendiğini gösterir."],
+"b2-start":["Bölüm 2 · Adım 1/7","Senin görevin: AI'ın kayıt iddiasını takvimde kontrol et; çünkü eksik kaydı sen fark etmelisin.","Bu bölümde AI'ın iddiasını gerçek takvim görünümüyle karşılaştırırsın."],"b2-problem":["Bölüm 2 · Adım 2/7","Senin görevin: İki takvim izini incele; çünkü kaybın nerede olduğunu kanıtlamalısın.","İki iz, önceki ve şimdiki takvimi karşılaştırır."],"b2-discovery":["Bölüm 2 · Adım 3/7","Senin görevin: X-Ray ile eksik kaydın izini sür; çünkü bilinenle bilinmeyeni ayırmalısın.","X-Ray, kaydın ekranda ve saklandığı yerde bulunmadığını gösterir."],"b2-request":["Bölüm 2 · Adım 4/7","Senin görevin: 1/4 alan — ihtiyacı seç; çünkü AI'a doğrulanabilir bir talep vermelisin.","Dört alan, kayıp sorununu test edilebilir bir talebe dönüştürür."],"b2-solution":["Bölüm 2 · Adım 5/7","Senin görevin: Bir çözüm seç; çünkü kaydı yalnız göstermenin yetip yetmediğini sınamalısın.","Seçimin sonucu depolama ve arayüz kontrollerinde görülecek."],"b2-test":["Bölüm 2 · Adım 6/7","Senin görevin: İki kontrolü çalıştır; çünkü kaydın hem saklanıp hem görünmesi gerekir.","Kontroller depolama ile arayüzü ayrı ayrı sınar."],"b2-complete":["Bölüm 2 · Adım 7/7","Senin görevin: Kanıt dersini gör ve ilerle; çünkü sıradaki iş kuralını sınayacaksın.","Bölüm özeti, görünüm ile saklama sorununu ayırdığını gösterir."],
+"b3-start":["Bölüm 3 · Adım 1/8","Senin görevin: AI'ın çakışma iddiasını kontrol et; çünkü iş kuralını takvimde sınamalısın.","Bu bölümde aynı saatin iki kişiye verilip verilmediğini kontrol edersin."],"b3-problem":["Bölüm 3 · Adım 2/8","Senin görevin: Aynı saate gelen iki isteği incele; çünkü çakışmayı kanıtlamalısın.","İki istek, aynı saatin iki kez kabul edildiğini gösterir."],"b3-discovery":["Bölüm 3 · Adım 3/8","Senin görevin: X-Ray ile saat kontrolünü incele; çünkü eksik iş kuralını bulmalısın.","X-Ray, ikinci istekte doluluk kontrolü yapılmadığını gösterir."],"b3-request":["Bölüm 3 · Adım 4/8","Senin görevin: 1/4 alan — ihtiyacı seç; çünkü kuralı kabul ve ret örnekleriyle anlatmalısın.","Dört alan, çakışma kuralını test edilebilir hale getirir."],"b3-solution":["Bölüm 3 · Adım 5/8","Senin görevin: Bir çözüm seç; çünkü dolu saatte mevcut randevuyu korumalısın.","Seçimin dolu ve boş saat testlerinde sınanacak."],"b3-test":["Bölüm 3 · Adım 6/8","Senin görevin: Kabul ve ret testlerini çalıştır; çünkü kural iki durumda da doğru olmalı.","Testler dolu saati reddetmeyi ve boş saati kabul etmeyi ayrı sınar."],"b3-complete":["Bölüm 3 · Adım 7/8","Senin görevin: Kazandığın beceriyi gör ve kapıya ilerle; çünkü devam niyetini belirteceksin.","Bölüm özeti, iş kuralını iki karşıt durumla sınadığını gösterir."],"b3-kapi":["Bölüm 3 · Adım 8/8","Senin görevin: Devam niyetini belirt; çünkü gelecek bölümlere ilgini anlamak istiyoruz.","Bu seçim para almaz; yalnız devam bölümlerine ilgini anlamaya yarar."]};
+const nextDid={booking:"Oyundaki rolünü öğrendin; şimdi AI'ın iddiasını kendi kaydınla sınayacaksın.",problem:"Randevuyu oluşturdun; şimdi yenileyerek AI'ın sözünü kontrol edeceksin.",discovery:"İki izi karşılaştırdın; şimdi kaydın nerede kaybolduğunu araştıracaksın.",request:"Akışı ve seçenekleri inceledin; şimdi bulguyu açık bir değişiklik talebine çevireceksin.",solution:"Talebi tamamladın; şimdi uygulanacak yaklaşımı seçip sonucunu sınayacaksın.",test:"Yaklaşımı seçtin; şimdi iki kabul testiyle sonucunu göreceksin.",transfer:"İki test geçti; şimdi aynı fikri alışveriş listesine aktaracaksın.",complete:"Liste iki cihazda kaldı; böylece Bölüm 1 becerisini tamamladın.","b2-start":"Bölüm 1'i tamamladın; şimdi yeni bir AI iddiasını sınayacaksın.","b2-problem":"Takvimi açtın; şimdi eksik kaydı iki izle kanıtlayacaksın.","b2-discovery":"İki takvimi karşılaştırdın; şimdi kaydın izini süreceksin.","b2-request":"Kanıtın sınırını gördün; şimdi doğrulanabilir talebi kuracaksın.","b2-solution":"Talebi tamamladın; şimdi kaybı nasıl ele alacağını seçeceksin.","b2-test":"Çözümü seçtin; şimdi saklama ve görünüm kontrollerini çalıştıracaksın.","b2-complete":"İki kontrol geçti; Bölüm 2'de kaybı kanıtla ayırdın.","b3-start":"Bölüm 2'yi tamamladın; şimdi çifte rezervasyon iddiasını sınayacaksın.","b3-problem":"Takvimi açtın; şimdi aynı saate gelen iki isteği inceleyeceksin.","b3-discovery":"İki isteği karşılaştırdın; şimdi eksik kontrolü arayacaksın.","b3-request":"Eksik iş kuralını buldun; şimdi onu test edilebilir bir talebe çevireceksin.","b3-solution":"Talebi tamamladın; şimdi çakışmayı ele alacak çözümü seçeceksin.","b3-test":"Çözümü seçtin; şimdi kabul ve ret durumlarını sınayacaksın.","b3-complete":"İki test geçti; Bölüm 3'te iş kuralını doğruladın.","b3-kapi":"Üç bölümü tamamladın; şimdi devam bölümlerine ilgini belirteceksin.",start:"Başa döndün; rolünü hatırlayıp yeniden başlayabilirsin."};
+const primaryContract=Object.fromEntries(Object.keys(screenMeta).map(id=>[id,id==="b3-kapi"?"intent-exception":"one-visible-primary"]));
+const api={normalizeCustomerName,evaluateSolution,evaluateRequest,requestFailureCopy,createGateCounter,taskAfter,testActions,xrayFeedback,screenMeta,nextDid,primaryContract};if(typeof module!=="undefined"&&module.exports)module.exports=api;if(typeof document==="undefined")return;
+const $=id=>document.getElementById(id),screens=[...document.querySelectorAll(".screen")],state={name:"",time:"",evidence:new Set,b2Evidence:new Set,b3Evidence:new Set,solution:"",b2Solution:"",b3Solution:"",attempts:{b1:1,b2:1,b3:1},requestAttempts:{b1:1,b2:1,b3:1}};
+function feedback(screen,text){const node=screen.querySelector("[data-feedback]");if(node)node.textContent=`Bu ne işe yaradı: ${text}`}
+function task(screen,text){const node=screen.querySelector("[data-task]");if(node)node.textContent=text}
+screens.forEach(screen=>{const meta=screenMeta[screen.id],h=screen.querySelector("h1");let purpose=screen.querySelector("#start-amac");if(screen.id==="start"){if(!purpose){purpose=document.createElement("p");purpose.id="start-amac";purpose.className="lead";(h||screen.firstChild).after(purpose)}purpose.textContent="AppLab'de AI ile uygulama yapan kişisin; AI'ın söylediğini test eder, sorunu bulur ve doğru değişikliği istersin.";const old=screen.querySelector(".lead:not(#start-amac)");if(old)old.remove()}let task=screen.querySelector("[data-task]"),live=screen.querySelector("[data-feedback]");if(!task){task=document.createElement("p");task.className="task-line";task.dataset.task=""}if(!live){live=document.createElement("p");live.className="feedback";live.dataset.feedback="";live.setAttribute("aria-live","polite")}task.textContent=meta[1];live.textContent=`Bu ne işe yaradı: ${meta[2]}`;if(!task.parentElement)(purpose||h).after(task,live)});
+document.querySelectorAll("[data-next]").forEach(b=>{if(!b.dataset.did)b.dataset.did=nextDid[b.dataset.next]});
+function show(id,did){screens.forEach(s=>s.classList.toggle("active",s.id===id));$("progress").textContent=screenMeta[id]?.[0]||"AppLab";const current=$(id);feedback(current,did||screenMeta[id][2]);root.scrollTo(0,0);const h=document.querySelector(`#${id} h1`);if(h){h.tabIndex=-1;h.focus()}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-next]");if(b)show(b.dataset.next,b.dataset.did)});
+function setMain(id,enabled,label){const b=$(id);b.classList.remove("hidden");b.disabled=!enabled;b.setAttribute("aria-disabled",String(!enabled));if(label)b.textContent=label}
+[["to-request","discovery"],["b2-to-xray","b2-problem"],["b2-finding-actions","b2-discovery"],["b3-to-discovery","b3-problem"],["b3-finding-actions","b3-discovery"]].forEach(([id,screen])=>{const node=$(id);if(!node)return;const button=node.matches("button")?node:node.querySelector(".primary");if(button&&!button.parentElement.matches(`#${screen}`))$(screen).append(button);if(button&&!button.id)button.id=`${screen}-main`});
+setMain("open-discovery",false,"Önce 2 izi incele (0/2)");setMain("to-request",false,"Önce 3 yaklaşımı incele (0/3)");setMain("b2-to-xray",false,"Önce 2 izi incele (0/2)");setMain("b3-to-discovery",false,"Önce 2 isteği incele (0/2)");
+setMain("b2-discovery-main",false,"Önce X-Ray'i aç");setMain("b3-discovery-main",false,"Önce X-Ray'i aç");
+setMain("apply-solution",false,"Önce bir yaklaşım seç");setMain("b2-run-tests",false,"Önce bir çözüm seç");setMain("b3-run-tests",false,"Önce bir çözüm seç");setMain("reopen-list",false,"Önce bir saklama biçimi seç");
+$("refresh-once").classList.remove("secondary","compact");$("refresh-once").classList.add("primary");$("open-discovery").classList.remove("primary");$("open-discovery").classList.add("secondary");
+document.querySelector('[data-gate-choice="evet"]').classList.remove("primary");document.querySelectorAll("[data-gate-choice]").forEach(b=>b.classList.add("gate-choice"));
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.dataset.next||b.matches("[data-evidence],[data-b2-evidence],[data-b3-evidence],[data-storage],[data-solution],[data-b2-solution],[data-b3-solution],[data-transfer],[data-gate-choice],.choice-step button,.request-back,#refresh-once,#xray-toggle,#b2-xray-toggle,#b3-xray-toggle,#b1-run-tests,#b2-execute-tests,#b3-execute-tests,#reopen-list"))return;const screen=b.closest(".screen");if(!screen)return;const label=(b.querySelector("strong")?.textContent||b.textContent).trim();feedback(screen,`${label} eylemi işlendi; bu sonuç bir sonraki karar için gereken bilgiyi verir.`)});
+$("booking-form").addEventListener("submit",e=>{e.preventDefault();const input=$("customer-name");state.name=normalizeCustomerName(input.value);if(!state.name){input.setCustomValidity("Uydurma bir müşteri adı yaz.");input.reportValidity();feedback($("booking"),"Bir örnek ad eksik; randevuyu oluşturmadan AI'ın iddiasını sınayamazsın.");return}input.setCustomValidity("");state.time=$("time").value;["appointment-name","saved-name"].forEach(id=>$(id).textContent=state.name);["appointment-time","saved-time"].forEach(id=>$(id).textContent=`${state.time} · Onaylandı`);$("booking-success-copy").textContent=`${state.name} takvimde.`;["appointment","booking-success","b1-claim","to-refresh"].forEach(id=>$(id).classList.remove("hidden"));e.submitter.classList.add("hidden");task($("booking"),taskAfter("booking-complete"));feedback($("booking"),`${state.name} için randevu oluştu; şimdi AI'ın yenileme iddiasını sınayabilirsin.`)});$("customer-name").addEventListener("input",e=>e.currentTarget.setCustomValidity(""));
+$("refresh-once").addEventListener("click",()=>{const c=$("refresh-content");c.replaceChildren();const p=document.createElement("p");p.className="subtle";p.textContent="Bugün için kayıt bulunamadı.";c.append(p);$("customer-message").textContent=`${state.name}: Ben gelmiştim, randevum yok?`;["customer-message","lost-message","investigate"].forEach(id=>$(id).classList.remove("hidden"));$("refresh-once").disabled=true;$("refresh-once").setAttribute("aria-disabled","true");$("refresh-once").classList.remove("primary");$("refresh-once").classList.add("secondary");$("open-discovery").classList.remove("secondary");$("open-discovery").classList.add("primary");setMain("open-discovery",false,"Önce 2 izi incele (0/2)");$("problem").querySelector("[data-task]").textContent="Senin görevin: İki izi incele; çünkü kaybı varsayım yerine kanıtla göstermelisin.";feedback($("problem"),"Yenileme kaydı sildi; iki izi karşılaştırmak kaybı varsayım yerine kanıtla gösterecek.")});
+function evidence(selector,set,status,go,noun,chapter){document.querySelectorAll(selector).forEach(b=>b.addEventListener("click",()=>{set.add(b.dataset.evidence||b.dataset.b2Evidence||b.dataset.b3Evidence);b.classList.add("seen");b.setAttribute("aria-pressed","true");$(status).textContent=`${set.size} / 2 ${noun} incelendi`;setMain(go,set.size===2,set.size===2?(chapter==="b3"?"İstekleri karşılaştır":"İzleri karşılaştır"):`Önce 2 ${chapter==="b3"?"isteği":"izi"} incele (1/2)`);const screen=b.closest(".screen");if(set.size===2)task(screen,taskAfter("evidence-complete",chapter));feedback(screen,`${b.querySelector("strong").textContent} ${chapter==="b3"?"isteğini":"izini"} gördün; ${set.size===2?"karşılaştırma tamamlandı.":chapter==="b3"?"diğer istek çakışmayı kanıtlayacak.":"diğer iz, farkı kanıtlayacak."}`)}))}evidence("[data-evidence]",state.evidence,"evidence-status","open-discovery","kanıt","b1");evidence("[data-b2-evidence]",state.b2Evidence,"b2-evidence-status","b2-to-xray","kanıt","b2");evidence("[data-b3-evidence]",state.b3Evidence,"b3-evidence-status","b3-to-discovery","istek","b3");
+function xray(toggle,panel,actions,main,chapter){$(toggle).addEventListener("click",e=>{const open=e.currentTarget.getAttribute("aria-expanded")==="true",screen=e.currentTarget.closest(".screen");e.currentTarget.setAttribute("aria-expanded",String(!open));e.currentTarget.lastChild.textContent=` X-Ray Mode'u ${open?"aç":"kapat"}`;$(panel).classList.toggle("hidden",open);$(actions).classList.toggle("hidden",open);if(main&&!open)setMain(main,true,"Talebi hazırla");if(!open)task(screen,taskAfter("xray-open",chapter));feedback(screen,xrayFeedback(chapter,!open))})}xray("xray-toggle","xray-panel","storage-area",null,"b1");xray("b2-xray-toggle","b2-xray-panel","b2-finding-actions","b2-discovery-main","b2");xray("b3-xray-toggle","b3-xray-panel","b3-finding-actions","b3-discovery-main","b3");
+const seen=new Set;document.querySelectorAll("[data-storage]").forEach(b=>b.addEventListener("click",()=>{seen.add(b.dataset.storage);document.querySelectorAll("[data-storage]").forEach(x=>x.classList.toggle("selected",x===b));$("impact").textContent=`${b.querySelector("strong").textContent} incelendi. Sonuç testte görülecek.`;$("impact").classList.remove("hidden");setMain("to-request",seen.size===3,seen.size===3?"Değişiklik talebini hazırla":`Önce 3 yaklaşımı incele (${seen.size}/3)`);if(seen.size===3)task($("discovery"),taskAfter("approaches-complete"));feedback($("discovery"),`${b.querySelector("strong").textContent} yaklaşımının etkisini gördün; ${seen.size===3?"karşılaştırma tamamlandı.":"diğer yaklaşımlar gereksinime göre farkı gösterecek."}`)}));
+const requests={b1:[["İhtiyaç","Randevu ekranının tasarımını değiştir","Randevuların kaybolmasını önle","Takvime renk ekle"],["Beklenen davranış","Aynı cihazda veriler korunsun","Yalnız açık ekranda görünsün","Onay mesajı uzasın"],["Kabul testi 1","Logoyu kontrol et","Sayfayı yenileyip kaydı kontrol et","Rengi karşılaştır"],["Kabul testi 2","Başka cihazdan açıp kaydı kontrol et","Başlığı oku","Düğmeye iki kez bas"]],b2:[["İhtiyaç","Takvimin rengini değiştir","Eksik satırı gizle","Randevuların kaybolmasını önle"],["Beklenen davranış","Kayıt depolamada kalır ve arayüzde görünür","Yalnız arayüzde satır görünür","Kayda yeni ad verilir"],["Kabul testi 1","Depolamada iki kaydı kontrol et","Başlığı kontrol et","Rengi kontrol et"],["Kabul testi 2","Düğmeyi kontrol et","Takvimde iki randevuyu kontrol et","Saati seç"]],b3:[["İhtiyaç","Takvime etiket ekle","Çakışan randevuları önle","Saatleri boya"],["Beklenen davranış","İki kayıt kabul edilir","Eski kayıt silinir","Dolu saat reddedilir, boş saat kabul edilir"],["Kabul testi 1","Dolu saate ikinci isteğin reddini kontrol et","Rengi kontrol et","Başlığı kontrol et"],["Kabul testi 2","İsteği yinele","Boş saate isteğin kabulünü kontrol et","Etiketi kontrol et"]]};
+function build(chapter,id,next){
+ const data=requests[chapter],values=Array(4).fill(null),box=$(id),screen=box.closest(".screen"),claims={b1:"Anladım, ekranın rengini değiştirdim.",b2:"Tamam, eksik satırı görünür yaptım.",b3:"Çakışmaları etiketledim; sorun çözüldü."};let step=0,failedFields=[];
+ function updateTask(){const task=screen.querySelector("[data-task]"),count=values.filter(v=>v!==null).length;task.textContent=failedFields.length?taskAfter("request-failed"):count===4?"Senin görevin: Talebi gönder; çünkü AI'ın doğru sorunu anlayıp anlamadığını görmelisin.":`Senin görevin: ${count+1}/4 alan — ${data[step][0].toLocaleLowerCase("tr-TR")} seç; çünkü talebi netleştirmelisin.`}
+ function render(){box.replaceChildren();updateTask();const attempt=document.createElement("p");attempt.className="attempt";attempt.textContent=`${state.requestAttempts[chapter]}. deneme`;box.append(attempt);const summary=document.createElement("div");summary.className="request-summary";values.forEach((v,i)=>{if(v===null)return;const row=document.createElement("div"),text=document.createElement("span");text.textContent=`${data[i][0]}: ${data[i][v+1]}`;row.append(text);summary.append(row)});box.append(summary);
+  if(step<4){const h=document.createElement("h2");h.textContent=data[step][0];const group=document.createElement("div");group.className="choice-step";data[step].slice(1).forEach((text,i)=>{const b=document.createElement("button");b.textContent=text;b.addEventListener("click",()=>{const chosenStep=step;values[chosenStep]=i;failedFields=[];const missing=values.findIndex(v=>v===null);step=missing<0?4:missing;feedback(screen,`${data[chosenStep][0]} alanını seçtin; bu parça AI'a neyi doğrulaması gerektiğini söyler.`);render()});group.append(b)});box.append(h,group);if(values.some(v=>v!==null)){const back=document.createElement("button");back.className="secondary request-back";back.textContent="Önceki alanı düzelt";back.addEventListener("click",()=>{const previous=Math.max(0,step-1);values[previous]=null;step=previous;feedback(screen,"Önceki alanı geri açtın; talebi göndermeden hatalı parçayı değiştirebilirsin.");render()});box.append(back)}const send=document.createElement("button");send.className="primary";send.disabled=true;send.setAttribute("aria-disabled","true");send.textContent=`Talebi gönder (${values.filter(v=>v!==null).length}/4 alan)`;box.append(send)}
+  else if(failedFields.length){const bubble=document.createElement("div"),who=document.createElement("strong"),claim=document.createElement("p"),result=document.createElement("div"),fix=document.createElement("button"),copy=requestFailureCopy(failedFields);bubble.className="ai-bubble request-claim";who.textContent="AI Geliştiricin";claim.textContent=claims[chapter];bubble.append(who,claim);result.className="request-result failed";result.setAttribute("role","status");result.setAttribute("aria-live","assertive");result.textContent=copy.result;fix.className="primary";fix.textContent="Talebi düzelt";fix.addEventListener("click",()=>{requestFields.forEach((field,i)=>{if(failedFields.includes(field))values[i]=null});step=values.findIndex(v=>v===null);failedFields=[];feedback(screen,"Uyumsuz alanları yeniden açtın; talebi doğru soruna yöneltebilirsin.");render()});box.append(bubble,result,fix)}
+  else{const edit=document.createElement("button"),send=document.createElement("button");edit.className="secondary request-back";edit.textContent="Son alanı düzelt";edit.addEventListener("click",()=>{values[3]=null;step=3;feedback(screen,"Son alanı geri açtın; kabul testini göndermeden düzeltebilirsin.");render()});send.className="primary";send.textContent="Talebi gönder (4/4 alan)";send.addEventListener("click",()=>{const evaluation=evaluateRequest(chapter,values);if(evaluation.valid){show(next,nextDid[next]);return}failedFields=evaluation.invalidFields;state.requestAttempts[chapter]++;feedback(screen,requestFailureCopy(failedFields).feedback);render()});box.append(edit,send)}}render()}
+build("b1","request-builder","solution");build("b2","b2-request-builder","b2-solution");build("b3","b3-request-builder","b3-solution");
+function choose(selector,key,note,go){document.querySelectorAll(selector).forEach(b=>{b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>{const screen=b.closest(".screen");document.querySelectorAll(selector).forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});state[key]=b.dataset.solution||b.dataset.b2Solution||b.dataset.b3Solution;$(note).textContent=`Seçimin: ${b.querySelector("strong").textContent}. Sonuç testte açıklanacak.`;$(note).classList.remove("hidden");setMain(go,true,"Seçimi test et");task(screen,taskAfter("solution-choice"));feedback(screen,`${b.querySelector("strong").textContent} yaklaşımını seçtin; test, etkisini iki koşulda gösterecek.`)})})}choose("[data-solution]","solution","prediction","apply-solution");choose("[data-b2-solution]","b2Solution","b2-selection","b2-run-tests");choose("[data-b3-solution]","b3Solution","b3-selection","b3-run-tests");$("apply-solution").addEventListener("click",()=>show("test",nextDid.test));
+function run(chapter,key,resultId,runId,retryId,successId){const r=evaluateSolution(chapter,state[key]),holder=$(resultId),labels=chapter==="b1"?["Aynı cihazda yenileme","Farklı cihazdan erişim"]:chapter==="b2"?["Depolama kontrolü","Arayüz kontrolü"]:["Dolu saat kuralı","Boş saat kabulü"];holder.replaceChildren();r.passes.forEach((pass,i)=>{const row=document.createElement("div"),icon=document.createElement("span"),p=document.createElement("p"),strong=document.createElement("strong"),small=document.createElement("small");row.className=pass?"passed":"failed";icon.textContent=pass?"✓":"✕";strong.textContent=labels[i];small.textContent=`${pass?"Geçti":"Geçmedi"}: ${r.messages[i]}`;p.append(strong,small);row.append(icon,p);holder.append(row)});const ok=r.passes.every(Boolean),actions=testActions(ok),screen=holder.closest(".screen");$(runId).classList.toggle("hidden",!actions.runVisible);$(retryId).classList.toggle("hidden",!actions.retryVisible);$(retryId).classList.toggle("primary",actions.retryPrimary);$(retryId).classList.remove("secondary");$(successId).classList.toggle("hidden",!actions.successVisible);if(!ok)state.attempts[chapter]++;task(screen,taskAfter("tests-complete",chapter,ok));feedback(screen,ok?"İki kontrol de geçti; seçimin ihtiyacı karşıladığını kanıtladın.":"Testlerden biri geçmedi; başka seçenek denemek eksik koşulu düzeltmeni sağlar.")}
+$("b1-run-tests").addEventListener("click",()=>run("b1","solution","b1-test-result","b1-run-tests","b1-retry","to-transfer"));$("b2-execute-tests").addEventListener("click",()=>run("b2","b2Solution","b2-test-result","b2-execute-tests","b2-retry","b2-finish"));$("b3-execute-tests").addEventListener("click",()=>run("b3","b3Solution","b3-test-result","b3-execute-tests","b3-retry","b3-finish"));[["b1-retry","b1","b1-attempt","[data-solution]","solution","prediction","apply-solution","b1-test-result","b1-run-tests","to-transfer","test"],["b2-retry","b2","b2-attempt","[data-b2-solution]","b2Solution","b2-selection","b2-run-tests","b2-test-result","b2-execute-tests","b2-finish","b2-test"],["b3-retry","b3","b3-attempt","[data-b3-solution]","b3Solution","b3-selection","b3-run-tests","b3-test-result","b3-execute-tests","b3-finish","b3-test"]].forEach(([id,c,a,selector,key,note,go,result,runButton,success,testScreen])=>$(id).addEventListener("click",()=>{$(a).textContent=`${state.attempts[c]}. deneme`;state[key]="";document.querySelectorAll(selector).forEach(x=>{x.classList.remove("selected");x.setAttribute("aria-pressed","false")});$(note).textContent="";$(note).classList.add("hidden");setMain(go,false,"Önce bir yaklaşım seç");$(result).replaceChildren();$(id).classList.add("hidden");setMain(runButton,true,"Testleri çalıştır");task($(testScreen),screenMeta[testScreen][1]);$(success).classList.add("hidden")}));
+document.querySelectorAll("[data-transfer]").forEach(b=>b.addEventListener("click",()=>{const ok=b.dataset.transfer==="shared";document.querySelectorAll("[data-transfer]").forEach(x=>x.classList.toggle("selected",x===b));$("transfer-result").textContent=ok?"Seçim bu cihazda tutuldu; şimdi test et.":"Bu seçim iki cihaz ihtiyacını karşılamadı.";$("transfer-result").classList.remove("hidden");setMain("reopen-list",ok,ok?"Yeniden açıp test et":"İki cihazı paylaşan seçeneği seç");task($("transfer"),taskAfter("transfer-choice","b1",ok));feedback($("transfer"),ok?"Paylaşılan listeyi seçtin; yeniden açma testi iki cihaz koşulunu sınayacak.":"Tarayıcı seçimi tek cihazda kalır; iki cihaz ihtiyacı için ortak kayıt gerekir.")}));$("reopen-list").addEventListener("click",()=>{["transfer-check","finish"].forEach(id=>$(id).classList.remove("hidden"));$("reopen-list").classList.add("hidden");task($("transfer"),taskAfter("transfer-complete"));feedback($("transfer"),"Liste yeniden açıldı ve iki cihazda kaldı; aktarımın çalıştığını kanıtladın.")});
+const counter=createGateCounter();root.applabKapiSayac=()=>counter.snapshot();document.querySelectorAll("[data-gate-choice]").forEach(b=>b.addEventListener("click",()=>{counter.increment(b.dataset.gateChoice);$("b3-kapi-secimler").classList.add("hidden");$("b3-kapi-aciklama").classList.remove("hidden");task($("b3-kapi"),taskAfter("gate-choice"));feedback($("b3-kapi"),"Seçimin bu cihazda sayıldı; hiçbir yere gönderilmedi ve para alınmadı. Bu gerçek bir ödeme ekranı değildi.")}));
+show("start");
+})(typeof window!=="undefined"?window:globalThis);
