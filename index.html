@@ -1,27 +1,167 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AppLab</title><link rel="stylesheet" href="styles.css"><style>#order-options{display:grid;gap:8px}#order-options button{margin:0;text-align:left}.ai-bubble.is-making{overflow:hidden;position:relative}.ai-bubble.is-making::after{content:"";display:block;width:45%;height:4px;margin-top:10px;border-radius:4px;background:var(--green);animation:making 1.2s ease-in-out infinite alternate}@keyframes making{from{transform:translateX(0)}to{transform:translateX(122%)}}@media(prefers-reduced-motion:reduce){.ai-bubble.is-making::after{animation:none;width:100%}}</style></head>
-<body><main class="shell" id="app"><header class="topbar"><span id="slogan">AppLab · AI'ın hatasını yakala</span><span id="catch-counter" class="hidden" aria-live="polite">Yakalanan hata 1/3</span></header>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AppLab</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-library" aria-hidden="true">
+    <symbol id="icon-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 21v-2a9 6 0 0 1 18 0v2Z"/></symbol>
+    <symbol id="icon-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5H8"/></symbol>
+    <symbol id="icon-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+    <symbol id="icon-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-pass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
+    <symbol id="icon-fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 8.5 7 7m0-7-7 7"/></symbol>
+    <symbol id="icon-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+    <symbol id="icon-radio-on" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="icon-before" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 14h7"/></symbol>
+    <symbol id="icon-after" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h5m-5 5h10" stroke-dasharray="2 3"/></symbol>
+    <symbol id="avatar-head" viewBox="0 0 48 48">
+      <path d="M24 6v8" stroke="#98551D" stroke-width="2.5"/><circle cx="24" cy="5" r="3.5" fill="#CC731F"/>
+      <rect x="1" y="23" width="8" height="12" rx="3" fill="#CC731F"/><rect x="39" y="23" width="8" height="12" rx="3" fill="#CC731F"/>
+      <rect x="6" y="14" width="36" height="28" rx="8" fill="var(--avatar)" stroke="#CC731F" stroke-width="2.5"/>
+      <circle cx="17" cy="26" r="2.5" fill="#63350F"/><circle cx="31" cy="26" r="2.5" fill="#63350F"/>
+    </symbol>
+    <symbol id="avatar-confident" viewBox="0 0 48 48">
+      <use href="#avatar-head"/><path d="M18 33q6 5 12 0" fill="none" stroke="#63350F" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="39" cy="39" r="8" fill="var(--ink)"/><path d="m35 39 3 3 5-6" fill="none" stroke="var(--surface)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="avatar-embarrassed" viewBox="0 0 48 48">
+      <use href="#avatar-head"/><path d="m13 22 7-3m8 0 7 3M19 36q5-5 10 0" fill="none" stroke="#63350F" stroke-width="2" stroke-linecap="round"/>
+      <path d="M40 11c-1 3-5 8-5 11a5 5 0 0 0 10 0c0-3-4-8-5-11Z" fill="#3576B3"/>
+    </symbol>
+  </svg>
 
-<section class="screen active" id="start" aria-labelledby="start-title"><h1 id="start-title" class="visually-hidden">Uygulamanı sipariş et</h1><div class="ai-bubble" id="order-ai" role="status">Ne yapmamı istersin? Birini seç.</div><div id="order-options"><button data-order="kuafor">Kuaförüm için randevu uygulaması</button><button data-order="klinik">Kliniğim için randevu uygulaması</button><button data-order="spor">Spor salonum için randevu uygulaması</button></div><div id="ready-app" class="hidden"><p class="task-line" data-task>Doğru mu? Bir randevu ekleyip dene.</p><div class="phone-card"><h2 id="booking-title">Bugünkü randevular</h2><div id="appointment-list" class="empty-list" aria-live="polite"></div><form id="booking-form"><label id="customer-label" for="customer-name">Müşteri adı</label><input id="customer-name" maxlength="24" required placeholder="Gerçek kişi adı yazma" autocomplete="off"><button class="primary" type="submit">Randevu ekle</button></form></div><button class="primary hidden" id="refresh-once">Yenile ↻</button><div id="customer-message" class="customer-message hidden" role="alert"></div><div id="catch-banner" class="alert hidden" role="alert">AI yanıldı: randevun kayboldu</div><p id="goal-sentence" class="goal hidden">AppLab'de AI hata yapar; sen yakalar, düzelttirirsin.</p><button class="primary hidden" id="to-discovery" data-next="discovery">İçine bak</button></div></section>
+  <div class="shell" id="app">
+    <header class="chrome">
+      <div class="topbar"><span id="slogan">AppLab</span><span id="chapter-label">Bölüm 1/3</span></div>
+      <div id="chapter-progress" role="group" aria-label="Bölüm ve adım ilerlemesi">
+        <div class="segment" data-segment="1">
+          <span data-step-mark="1" data-fill="current" aria-label="Bölüm 1, adım 1" aria-current="step"></span>
+          <span data-step-mark="2" data-fill="empty" aria-label="Bölüm 1, adım 2"></span>
+          <span data-step-mark="3" data-fill="empty" aria-label="Bölüm 1, adım 3"></span>
+          <span data-step-mark="4" data-fill="empty" aria-label="Bölüm 1, adım 4"></span>
+          <span data-step-mark="5" data-fill="empty" aria-label="Bölüm 1, adım 5"></span>
+        </div>
+        <div class="segment" data-segment="2">
+          <span data-step-mark="1" data-fill="empty" aria-label="Bölüm 2, adım 1"></span>
+          <span data-step-mark="2" data-fill="empty" aria-label="Bölüm 2, adım 2"></span>
+          <span data-step-mark="3" data-fill="empty" aria-label="Bölüm 2, adım 3"></span>
+          <span data-step-mark="4" data-fill="empty" aria-label="Bölüm 2, adım 4"></span>
+          <span data-step-mark="5" data-fill="empty" aria-label="Bölüm 2, adım 5"></span>
+        </div>
+        <div class="segment" data-segment="3">
+          <span data-step-mark="1" data-fill="empty" aria-label="Bölüm 3, adım 1"></span>
+          <span data-step-mark="2" data-fill="empty" aria-label="Bölüm 3, adım 2"></span>
+          <span data-step-mark="3" data-fill="empty" aria-label="Bölüm 3, adım 3"></span>
+          <span data-step-mark="4" data-fill="empty" aria-label="Bölüm 3, adım 4"></span>
+          <span data-step-mark="5" data-fill="empty" aria-label="Bölüm 3, adım 5"></span>
+        </div>
+        <span data-gate-node data-fill="empty" aria-label="Kapı" hidden></span>
+      </div>
+      <p id="progress-label">Bölüm 1 · Adım 1/5 · Yakala</p>
+      <ol id="process-map" aria-label="Uygulama yapma süreci">
+        <li data-process="fikir" class="is-active" aria-current="step">Fikir</li>
+        <li data-process="yap">Yap</li>
+        <li data-process="dene">Dene</li>
+        <li data-process="duzelt">Düzelt</li>
+      </ol>
+    </header>
 
-<section class="screen" id="discovery"><h1>Kayıt nereye gidiyor?</h1><p class="task-line" data-task>İçine bak: bulguları oku.</p><button class="xray-toggle primary" id="xray-toggle" aria-expanded="false" aria-controls="xray-panel">Kayıt yolunu göster</button><div class="xray hidden" id="xray-panel"><div class="finding">Kayıt anı: randevu onaylanmıştı</div><div class="finding">Yenileme sonrası: liste boş</div><ol class="flow"><li><strong>Ekran</strong><small>Randevu göründü</small></li><li><strong>Mesaj</strong><small>Kayıt istendi</small></li><li><strong>Kayıt yeri</strong><small>Sayfa yenilenince silinir</small></li></ol><button class="primary" data-next="request">AI'a ne isteyeceğini seç</button></div></section>
-<section class="screen request-screen" id="request"><h1>AI'a ne isteyeceksin?</h1><p class="task-line" data-task>Seç: dört alanı tamamla.</p><div id="request-builder"></div></section>
-<section class="screen" id="solution"><h1>Kayıt nerede kalsın?</h1><p class="task-line" data-task>Seç: kayıt nerede kalsın?</p><div class="decision"><button data-solution="memory"><strong>Sayfa yenilenince silinir</strong></button><button data-solution="browser"><strong>Bu telefonda kalır</strong></button><button data-solution="shared"><strong>Herkes için ortak kalır</strong></button></div><p id="prediction" class="selection-note hidden" aria-live="polite"></p><button class="primary" id="apply-solution" disabled>Önce bir seçenek seç</button></section>
-<section class="screen" id="test"><h1>Kontroller</h1><p class="task-line" data-task>Çalıştır: iki kontrolü dene.</p><p class="attempt" id="b1-attempt">1. deneme</p><div class="checks" id="b1-test-result" aria-live="assertive"></div><button class="primary" id="b1-run-tests">Kontrolleri çalıştır</button><button class="hidden" id="b1-retry" data-next="solution">Başka seçenek dene</button><button class="primary hidden" id="to-complete" data-next="complete">Bölümü tamamla</button></section>
-<section class="screen complete-screen" id="complete"><h1>Bölüm 1 tamamlandı</h1><p class="task-line" data-task>Oku: öğrendiğini gerçek hayata taşı.</p><div class="lesson"><p>Öğrendin: AI 'çalışıyor' dediğinde kendin dene.</p><p>Neden önemli: AI güvenli göründüğü yerde de yanılabilir.</p><p>Gerçek hayatta sor: 'Sayfayı yenilesem veri kalır mı?'</p></div><button class="primary" data-next="b2-start">Bölüm 2'ye geç</button><button data-next="start">Bölüm 1'i yeniden başlat</button></section>
+    <main id="content" class="content">
+      <aside id="scenario-card" aria-labelledby="scenario-title">
+        <h2 id="scenario-title">Senaryo</h2>
+        <div data-scenario-row="kim">
+          <svg class="icon" aria-hidden="true"><use href="#icon-person"/></svg>
+          <span><strong>Kim:</strong> <span data-scenario-value>İlk müşterin</span></span>
+        </div>
+        <div data-scenario-row="istedi">
+          <svg class="icon" aria-hidden="true"><use href="#icon-time"/></svg>
+          <span><strong>İstedi:</strong> <span data-scenario-value>randevu almak</span></span>
+        </div>
+        <div data-scenario-row="bozulan">
+          <svg class="icon" aria-hidden="true"><use href="#icon-dot"/></svg>
+          <span><strong>Bozulan:</strong> <span data-scenario-value>randevusu listede yok</span></span>
+        </div>
+      </aside>
 
-<section class="screen" id="b2-start"><h1>Bir kayıt eksik</h1><div class="ai-bubble">Kayıtları kontrol ettim. Hiçbiri silinmiyor.</div><p class="task-line" data-task>İncele: iki takvim izini karşılaştır.</p><div class="phone-card"><p>14:30 · Deneme müşterisi B</p></div><button data-b2-evidence="before" aria-pressed="false">Önce: 10:30 ve 14:30 kayıtlıydı</button><button data-b2-evidence="now" aria-pressed="false">Şimdi: yalnız 14:30 görünüyor</button><button class="primary" id="b2-to-xray" data-next="b2-discovery" disabled>Önce 2 izi incele (0/2)</button></section>
-<section class="screen" id="b2-discovery"><h1>Kayıt nerede eksiliyor?</h1><p class="task-line" data-task>İçine bak: eksik kaydın izini sür.</p><button class="xray-toggle primary" id="b2-xray-toggle" aria-expanded="false" aria-controls="b2-xray-panel">Eksik kaydı izle</button><div class="xray hidden" id="b2-xray-panel"><ol class="flow"><li><strong>Ekran</strong><small>Bir kayıt görünüyor</small></li><li><strong>Kayıt yeri</strong><small>10:30 bulunamadı</small></li></ol><div class="finding">Bulgu: kesin neden bilinmiyor.</div><button class="primary" data-next="b2-request">Talebi hazırla</button></div></section>
-<section class="screen request-screen" id="b2-request"><h1>AI'a ne isteyeceksin?</h1><p class="task-line" data-task>Seç: dört alanı tamamla.</p><div id="b2-request-builder"></div></section>
-<section class="screen" id="b2-solution"><h1>Eksik kaydı nasıl ele alırsın?</h1><p class="task-line" data-task>Seç: kaybı nasıl önlersin?</p><div class="decision"><button data-b2-solution="refresh-ui"><strong>Ekranı yenile</strong></button><button data-b2-solution="protect-record"><strong>Kaydı koru ve kontrol et</strong></button><button data-b2-solution="manual-ui"><strong>Satırı elle ekle</strong></button></div><p id="b2-selection" class="selection-note hidden"></p><button class="primary" id="b2-run-tests" disabled>Önce bir seçenek seç</button></section>
-<section class="screen" id="b2-test"><h1>Kontroller</h1><p class="task-line" data-task>Çalıştır: iki kontrolü dene.</p><p class="attempt" id="b2-attempt">1. deneme</p><div class="checks" id="b2-test-result" aria-live="assertive"></div><button class="primary" id="b2-execute-tests">Kontrolleri çalıştır</button><button class="hidden" id="b2-retry" data-next="b2-solution">Başka seçenek dene</button><button class="primary hidden" id="b2-finish" data-next="b2-complete">Bölümü tamamla</button></section>
-<section class="screen complete-screen" id="b2-complete"><h1>Bölüm 2 tamamlandı</h1><p class="task-line" data-task>Oku: öğrendiğini gerçek hayata taşı.</p><div class="lesson"><p>Öğrendin: ekrandaki kayıtla kayıt yerini ayrı kontrol et.</p><p>Neden önemli: görünen düzeltme, kayıp veriyi geri getirmez.</p><p>Gerçek hayatta sor: 'Kayıt gerçekten duruyor mu?'</p></div><button class="primary" data-next="b3-start">Bölüm 3'e geç</button><button data-next="b2-start">Bölüm 2'yi yeniden başlat</button></section>
+      <section class="screen active" id="start" data-chapter="1" data-step="1" data-view="order" aria-labelledby="start-title">
+        <h1 id="start-title" class="visually-hidden" tabindex="-1">Uygulamanı sipariş et</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="discovery" data-chapter="1" data-step="2" data-view="closed" aria-labelledby="discovery-title" hidden>
+        <h1 id="discovery-title" class="visually-hidden" tabindex="-1">Kayıt nereye gidiyor?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="request" data-chapter="1" data-step="3" data-view="edit" aria-labelledby="request-title" hidden>
+        <h1 id="request-title" class="visually-hidden" tabindex="-1">AI'a ne isteyeceksin?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="solution" data-chapter="1" data-step="4" data-view="choose" aria-labelledby="solution-title" hidden>
+        <h1 id="solution-title" class="visually-hidden" tabindex="-1">Kayıt nerede kalsın?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="complete" data-chapter="1" data-step="5" data-view="complete" aria-labelledby="complete-title" hidden>
+        <h1 id="complete-title" tabindex="-1">Bölüm 1 tamamlandı</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b2-start" data-chapter="2" data-step="1" data-view="inspect" aria-labelledby="b2-start-title" hidden>
+        <h1 id="b2-start-title" class="visually-hidden" tabindex="-1">Bir kayıt eksik</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b2-discovery" data-chapter="2" data-step="2" data-view="closed" aria-labelledby="b2-discovery-title" hidden>
+        <h1 id="b2-discovery-title" class="visually-hidden" tabindex="-1">Kayıt nerede eksiliyor?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b2-request" data-chapter="2" data-step="3" data-view="edit" aria-labelledby="b2-request-title" hidden>
+        <h1 id="b2-request-title" class="visually-hidden" tabindex="-1">AI'a ne isteyeceksin?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b2-solution" data-chapter="2" data-step="4" data-view="choose" aria-labelledby="b2-solution-title" hidden>
+        <h1 id="b2-solution-title" class="visually-hidden" tabindex="-1">Eksik kaydı nasıl ele alırsın?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b2-complete" data-chapter="2" data-step="5" data-view="complete" aria-labelledby="b2-complete-title" hidden>
+        <h1 id="b2-complete-title" tabindex="-1">Bölüm 2 tamamlandı</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b3-start" data-chapter="3" data-step="1" data-view="inspect" aria-labelledby="b3-start-title" hidden>
+        <h1 id="b3-start-title" class="visually-hidden" tabindex="-1">Aynı saat, iki müşteri</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b3-discovery" data-chapter="3" data-step="2" data-view="closed" aria-labelledby="b3-discovery-title" hidden>
+        <h1 id="b3-discovery-title" class="visually-hidden" tabindex="-1">Çakışma nerede?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b3-request" data-chapter="3" data-step="3" data-view="edit" aria-labelledby="b3-request-title" hidden>
+        <h1 id="b3-request-title" class="visually-hidden" tabindex="-1">AI'a ne isteyeceksin?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b3-solution" data-chapter="3" data-step="4" data-view="choose" aria-labelledby="b3-solution-title" hidden>
+        <h1 id="b3-solution-title" class="visually-hidden" tabindex="-1">Çakışmayı nasıl önlersin?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b3-complete" data-chapter="3" data-step="5" data-view="complete" aria-labelledby="b3-complete-title" hidden>
+        <h1 id="b3-complete-title" tabindex="-1">Bölüm 3 tamamlandı</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+      <section class="screen" id="b3-kapi" data-chapter="3" data-step="5" data-view="question" aria-labelledby="b3-kapi-title" hidden>
+        <h1 id="b3-kapi-title" tabindex="-1">Ödemeye hazır mısın?</h1>
+        <div class="screen-body" data-body></div>
+      </section>
+    </main>
 
-<section class="screen" id="b3-start"><h1>Aynı saat, iki müşteri</h1><div class="ai-bubble">Aynı saate iki kişi giremez. Kontrol ettim.</div><p class="task-line" data-task>İncele: çakışan iki isteği karşılaştır.</p><button data-b3-evidence="first" aria-pressed="false">10:30 · İlk istek kabul edildi</button><button data-b3-evidence="second" aria-pressed="false">10:30 · İkinci istek de kabul edildi</button><button class="primary" id="b3-to-discovery" data-next="b3-discovery" disabled>Önce 2 isteği incele (0/2)</button></section>
-<section class="screen" id="b3-discovery"><h1>Çakışma nerede?</h1><p class="task-line" data-task>İçine bak: saat kontrolünü bul.</p><button class="xray-toggle primary" id="b3-xray-toggle" aria-expanded="false" aria-controls="b3-xray-panel">Saat kontrolünü göster</button><div class="xray hidden" id="b3-xray-panel"><ol class="flow"><li><strong>Ekran</strong><small>İki onay gösterdi</small></li><li><strong>Mesaj</strong><small>İki istek gönderildi</small></li><li><strong>Kayıt yeri</strong><small>Saat kontrol edilmedi</small></li></ol><div class="finding">Bulgu: iki istek de doğrudan kaydedildi.</div><button class="primary" data-next="b3-request">Talebi hazırla</button></div></section>
-<section class="screen request-screen" id="b3-request"><h1>AI'a ne isteyeceksin?</h1><p class="task-line" data-task>Seç: dört alanı tamamla.</p><div id="b3-request-builder"></div></section>
-<section class="screen" id="b3-solution"><h1>Çakışmayı nasıl önlersin?</h1><p class="task-line" data-task>Seç: dolu saati nasıl korursun?</p><div class="decision"><button data-b3-solution="replace-old"><strong>Eski kaydı sil</strong></button><button data-b3-solution="mark-clash"><strong>Çakışmayı işaretle</strong></button><button data-b3-solution="reject-second"><strong>İkinci isteği reddet</strong></button></div><p id="b3-selection" class="selection-note hidden"></p><button class="primary" id="b3-run-tests" disabled>Önce bir seçenek seç</button></section>
-<section class="screen" id="b3-test"><h1>Kontroller</h1><p class="task-line" data-task>Çalıştır: iki kontrolü dene.</p><p class="attempt" id="b3-attempt">1. deneme</p><div class="checks" id="b3-test-result" aria-live="assertive"></div><button class="primary" id="b3-execute-tests">Kontrolleri çalıştır</button><button class="hidden" id="b3-retry" data-next="b3-solution">Başka seçenek dene</button><button class="primary hidden" id="b3-finish" data-next="b3-complete">Bölümü tamamla</button></section>
-<section class="screen complete-screen" id="b3-complete"><h1>Bölüm 3 tamamlandı</h1><p class="task-line" data-task>Oku: öğrendiğini gerçek hayata taşı.</p><div class="lesson"><p>Öğrendin: iş kuralını iki zıt durumla dene.</p><p>Neden önemli: onay mesajı çakışmayı önlediğini göstermez.</p><p>Gerçek hayatta sor: 'Dolu saat yeniden seçilebilir mi?'</p></div><button class="primary" data-next="b3-kapi">Devam et</button><button data-next="b3-start">Bölüm 3'ü yeniden başlat</button></section>
-<section class="screen" id="b3-kapi"><h1>Ödemeye hazır mısın?</h1><p class="task-line" data-task>Seç: devam etmek ister misin?</p><div id="b3-sahte-kapi-yeri"><p>Üç ücretsiz bölümü tamamladın. Devam bölümlerine erişmek için bir seçenek seç.</p><div id="b3-kapi-secimler" class="gate-actions"><button data-gate-choice="evet">Evet, devam bölümlerini istiyorum</button><button data-gate-choice="simdiDegil">Şimdi değil</button></div><div id="b3-kapi-aciklama" class="hidden" role="status"><p>Bu gerçek bir ödeme ekranı değildi; ödeme isteğini anlamak için yapılan bir testti. Sizden para alınmadı ve ödeme bilgisi istenmedi. Seçiminizi değiştirmek veya yanıtınızı araştırma verisinden çıkarmak isterseniz moderatöre söyleyebilirsiniz.</p><button class="primary" data-next="b3-complete">Bölüm 3'e dön</button><button data-next="b2-start">Bölüm 2'ye dön</button><button data-next="start">Bölüm 1'e dön</button></div></div></section>
-</main><script src="app.js"></script></body></html>
+    <footer id="action-bar" data-owner="start" data-empty="true">
+      <div id="action-slot"></div>
+      <div id="result-band" data-result="none">
+        <div id="result-copy" aria-live="polite" aria-atomic="true"></div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
