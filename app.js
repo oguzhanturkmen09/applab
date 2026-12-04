@@ -77,7 +77,7 @@ const requestData = {
       ["Takvime renk ekle", "Takvim rengi kaybolan kaydı açıklamıyor."],
     ],
     [
-      ["Aynı cihazda veriler korunsun", "Müşteri döndüğünde kaydın durmasını istiyor."],
+      ["Sayfayı yenileyince kayıt kalsın, başka cihazda da görünsün", "Kayıt hem yenilemeden sonra hem de başka cihazda görünmeli."],
       ["Yalnız açık ekranda görünsün", "Açık ekranda görünmesi sonraki ziyareti kapsamıyor."],
       ["Onay mesajı uzasın", "Uzun bir onay mesajı kaydı korumuyor."],
     ],
@@ -141,8 +141,9 @@ const requestData = {
 const chapterContent = {
   b1: {
     scenario: ["İlk müşterin", "randevu almak", "randevusu listede yok"],
+    pending: "ilk deneme",
     frames: ["randevu listede", "liste boş"],
-    discovery: ["Kaydın yolunu izle.", "Kayıt yolunu göster"],
+    discovery: ["Alttaki düğmeyle kayıt yolunu aç.", "Kayıt yolunu göster"],
     findings: ["Kayıt anı: randevu onaylanmıştı", "Yenileme sonrası: liste boş"],
     flow: [["Ekran", "Randevu göründü"], ["Mesaj", "Kayıt istendi"], ["Kayıt yeri", "Sayfa yenilenince silinir"]],
     solution: ["Kaydın kalacağı yeri seç.", "apply-solution", "b1-retry", "to-complete"],
@@ -155,11 +156,12 @@ const chapterContent = {
   },
   b2: {
     scenario: ["iki müşteri", "10:30 ve 14:30 randevusu", "10:30 kaydı yok"],
+    pending: "takvim inceleniyor",
     inspect: ["İki takvim izini incele.", "b2-to-xray"],
     claim: "Kayıtları kontrol ettim. Hiçbiri silinmiyor.",
     evidence: [["before", "10:30 ve 14:30 kayıtlıydı."], ["now", "Yalnız 14:30 görünüyor."]],
     frames: ["iki kayıt", "10:30 kayıp"],
-    discovery: ["Eksik kaydı izle.", "Eksik kaydı izle"],
+    discovery: ["Alttaki düğmeyle kaydın izini sür.", "Eksik kaydı izle"],
     findings: ["Bulgu: kesin neden bilinmiyor."],
     flow: [["Ekran", "Bir kayıt görünüyor"], ["Kayıt yeri", "10:30 bulunamadı"]],
     solution: ["Kaybı önleyecek yolu seç.", "b2-run-tests", "b2-retry", "b2-finish"],
@@ -172,11 +174,12 @@ const chapterContent = {
   },
   b3: {
     scenario: ["Elif ve Can", "ikisi de 10:30", "ikisine de onay gitti"],
+    pending: "istekler inceleniyor",
     inspect: ["İki saat isteğini incele.", "b3-to-discovery"],
     claim: "Aynı saate iki kişi giremez. Kontrol ettim.",
     evidence: [["first", "Elif'in 10:30 isteği onaylandı."], ["second", "Can'ın 10:30 isteği de onaylandı."]],
     frames: ["Elif'e onay", "Can'a da onay"],
-    discovery: ["Çakışmanın yerini bul.", "Saat kontrolünü göster"],
+    discovery: ["Alttaki düğmeyle saat kontrolünü aç.", "Saat kontrolünü göster"],
     findings: ["Bulgu: iki istek de doğrudan kaydedildi."],
     flow: [["Ekran", "İki onay gösterdi"], ["Mesaj", "İki istek gönderildi"], ["Kayıt yeri", "Saat kontrol edilmedi"]],
     solution: ["Dolu saati koruyacak yolu seç.", "b3-run-tests", "b3-retry", "b3-finish"],
@@ -189,6 +192,7 @@ const chapterContent = {
   },
 };
 const sportsScenario = ["İlk üyen", "derse katılmak", "dersi listede yok"];
+const sportsFrames = ["ders listede", "liste boş"];
 const gatePrompt = "Üç ücretsiz bölümü tamamladın. Devam bölümlerine erişmek için bir seçenek seç.";
 const gateExplanation = "Bu gerçek bir ödeme ekranı değildi; ödeme isteğini anlamak için yapılan bir testti. Sizden para alınmadı ve ödeme bilgisi istenmedi. Seçiminizi değiştirmek veya yanıtınızı araştırma verisinden çıkarmak isterseniz moderatöre söyleyebilirsiniz.";
 const chapterKeys = Object.keys(chapterContent);
@@ -563,7 +567,7 @@ function mountApp(doc) {
   function appendTask(body) {
     const line = element("p", "task");
     line.dataset.task = "";
-    line.append(element("span", "task-prefix", "Şimdi:"), " ", taskText(game));
+    line.append(element("span", "task-prefix", "Şimdi:"), " ", keepLastWords(taskText(game)));
     body.append(line);
   }
 
@@ -602,8 +606,9 @@ function mountApp(doc) {
     return button;
   }
 
-  function beforeAfter(frames) {
-    const card = element("div", "before-after catch-cue");
+  function beforeAfter(animate = false) {
+    const frames = game.sport ? sportsFrames : chapterContent[game.current.key].frames;
+    const card = element("div", animate ? "before-after catch-cue" : "before-after");
     card.dataset.beforeAfter = "";
     for (const [index, frame] of ["before", "after"].entries()) {
       const cell = labeledLine("div", index === 0 ? "Önce:" : "Sonra:", frames[index]);
@@ -704,7 +709,7 @@ function mountApp(doc) {
         customerMessage,
         catchBanner(game.sport ? "AI yanıldı: dersin kayboldu" : "AI yanıldı: randevun kayboldu", "catch-banner"),
         goal,
-        beforeAfter(game.sport ? ["ders listede", "liste boş"] : chapterContent.b1.frames),
+        beforeAfter(true),
       );
     }
   }
@@ -712,15 +717,15 @@ function mountApp(doc) {
   function renderEvidence(body) {
     const { key } = game.current;
     const { caught, seen } = game.state;
-    const { claim, evidence, frames } = chapterContent[key];
+    const { claim, evidence } = chapterContent[key];
     body.append(ai(claim, caught));
     appendTask(body);
-    if (caught) body.append(catchBanner("AI yanıldı"), beforeAfter(frames));
+    if (caught) body.append(catchBanner("AI yanıldı"), beforeAfter(true));
 
     const group = element("div", "evidence-group");
     evidence.forEach(([value, observation], index) => {
       const inspected = seen.has(value);
-      const button = choice(observation, inspected ? "icon-check" : "icon-arrow", () => {
+      const button = choice(index === 0 ? "Önce" : "Şimdi", inspected ? "icon-check" : "icon-arrow", () => {
         if (!game.inspect(value)) return;
         draw({ focus: game.state.caught ? "primary" : "evidence" });
       });
@@ -728,9 +733,11 @@ function mountApp(doc) {
       button.setAttribute("aria-pressed", String(inspected));
       button.disabled = caught;
 
-      const copy = button.firstElementChild;
-      copy.prepend(element("strong", "evidence-label", index === 0 ? "Önce" : "Şimdi"));
-      if (inspected) copy.append(element("span", "inspected", "İncelendi"));
+      button.firstElementChild.classList.add("evidence-label");
+      const detail = element("span", "", observation);
+      detail.dataset.observation = "";
+      button.append(detail);
+      if (inspected) button.append(element("span", "inspected", "İncelendi"));
       group.append(button);
     });
     body.append(group);
@@ -753,6 +760,8 @@ function mountApp(doc) {
       const notes = findings.map(note => element("p", "finding", game.sport ? note.replace("randevu", "ders") : note));
       if (key === "b1") panel.append(...notes, stages);
       else panel.append(stages, ...notes);
+    } else {
+      body.append(beforeAfter());
     }
     body.append(panel);
   }
@@ -934,18 +943,22 @@ function mountApp(doc) {
   }
 
   function renderGate(body) {
+    const question = game.view === "question";
+    byId("b3-kapi-title").textContent = question ? "Ödemeye hazır mısın?" : "Bu bir araştırma testiydi";
     appendTask(body);
     const wrapper = element("div", "gate");
     wrapper.id = "b3-sahte-kapi-yeri";
-    wrapper.append(element("p", "", gatePrompt));
     const intents = element("div", "gate-actions");
     intents.id = "b3-kapi-secimler";
-    intents.hidden = game.view !== "question";
+    intents.hidden = !question;
     const explanation = element("div", "gate-explanation");
     explanation.id = "b3-kapi-aciklama";
-    explanation.hidden = game.view !== "explanation";
+    explanation.hidden = question;
 
-    if (!intents.hidden) {
+    if (question) {
+      const prompt = element("p", "", gatePrompt);
+      prompt.dataset.gatePrompt = "";
+      wrapper.append(prompt);
       const choices = [["evet", "Evet, devam bölümlerini istiyorum"], ["simdiDegil", "Şimdi değil"]];
       for (const [key, label] of choices) {
         const button = choice(label, "icon-arrow", () => {
@@ -988,20 +1001,31 @@ function mountApp(doc) {
     else gateNode.removeAttribute("aria-current");
 
     const process = processOf(game);
-    for (const node of byId("process-map").querySelectorAll("[data-process]")) {
-      const active = node.dataset.process === process;
+    const nodes = [...byId("process-map").querySelectorAll("[data-process]")];
+    const activeIndex = nodes.findIndex(node => node.dataset.process === process);
+    // Dene comes up again after the player has reached Düzelt in İste.
+    const reachedIndex = step >= 3 ? nodes.length - 1 : activeIndex;
+    nodes.forEach((node, index) => {
+      const active = index === activeIndex;
+      node.dataset.state = active ? "active" : index <= reachedIndex ? "done" : "todo";
       node.classList.toggle("is-active", active);
       if (active) node.setAttribute("aria-current", "step");
       else node.removeAttribute("aria-current");
-    }
+    });
   }
 
   function renderScenario() {
-    const rows = byId("scenario-card").querySelectorAll("[data-scenario-value]");
-    const values = game.sport ? sportsScenario : chapterContent[game.current.key].scenario;
-    rows.forEach((row, index) => {
-      row.textContent = keepLastWords(values[index]);
-    });
+    const card = byId("scenario-card");
+    const [person, goal, outcome] = card.querySelectorAll("[data-scenario-value]");
+    const content = chapterContent[game.current.key];
+    const values = game.sport ? sportsScenario : content.scenario;
+    const { caught } = game.state;
+    const outcomeRow = card.querySelector('[data-scenario-row="bozulan"]');
+    outcomeRow.dataset.state = caught ? "caught" : "pending";
+    outcomeRow.querySelector("strong").textContent = caught ? "Bozulan:" : "Durum:";
+    person.textContent = keepLastWords(values[0]);
+    goal.textContent = keepLastWords(values[1]);
+    outcome.textContent = keepLastWords(caught ? values[2] : content.pending);
 
     const name = game.current.chapter === 1 ? game.order.name : "";
     if (name) {
@@ -1013,9 +1037,9 @@ function mountApp(doc) {
         // Keep the full text in the accessibility tree even on generic inline elements.
         const short = element("span", "", shortLabel);
         short.setAttribute("aria-hidden", "true");
-        rows[0].replaceChildren(short, element("span", "visually-hidden", `${name} ${role}`));
+        person.replaceChildren(short, element("span", "visually-hidden", `${name} ${role}`));
       } else {
-        rows[0].textContent = keepLastWords(shortLabel);
+        person.textContent = keepLastWords(shortLabel);
       }
     }
   }
@@ -1089,9 +1113,14 @@ function mountApp(doc) {
 
     const target = result ? band : actionSlot;
     if (button.parentElement !== target) target.append(button);
-    if (kind === "solution" && action.state === "pasif") {
+    let hintText;
+    if (kind === "solution" && action.state === "pasif") hintText = "Birini seç";
+    if (kind === "start" && game.view === "inspect") {
+      hintText = game.state.seen.size === 0 ? "İki izi de incele" : "Diğer izi de incele";
+    }
+    if (hintText) {
       const hint = element("div", "action-note");
-      hint.append(element("p", "hint", "Birini seç"));
+      hint.append(element("p", "hint", hintText));
       actionSlot.prepend(hint);
     }
     if (kind === "complete") {

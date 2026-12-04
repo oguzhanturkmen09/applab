@@ -66,10 +66,10 @@
       </div>
       <p id="progress-label">Bölüm 1 · Adım 1/5 · Yakala</p>
       <ol id="process-map" aria-label="Uygulama yapma süreci">
-        <li data-process="fikir" class="is-active" aria-current="step">Fikir</li>
-        <li data-process="yap">Yap</li>
-        <li data-process="dene">Dene</li>
-        <li data-process="duzelt">Düzelt</li>
+        <li data-process="fikir" data-state="active" class="is-active" aria-current="step"><span>Fikir</span></li>
+        <li data-process="yap" data-state="todo"><span>Yap</span></li>
+        <li data-process="dene" data-state="todo"><span>Dene</span></li>
+        <li data-process="duzelt" data-state="todo"><span>Düzelt</span></li>
       </ol>
     </header>
 
@@ -84,9 +84,9 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-time"/></svg>
           <span><strong>İstedi:</strong> <span data-scenario-value>randevu almak</span></span>
         </div>
-        <div data-scenario-row="bozulan">
+        <div data-scenario-row="bozulan" data-state="pending">
           <svg class="icon" aria-hidden="true"><use href="#icon-dot"/></svg>
-          <span><strong>Bozulan:</strong> <span data-scenario-value>randevusu listede yok</span></span>
+          <span><strong>Durum:</strong> <span data-scenario-value>ilk deneme</span></span>
         </div>
       </aside>
 
