@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>AppLab</title>
+  <meta name="theme-color" content="#3A44B9">
+  <title>AppLab — yapay zekânın hatasını yakala</title>
+  <link rel="icon" href='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDQ4IDQ4Ij4KPHBhdGggZD0iTTI0IDZ2OCIgc3Ryb2tlPSIjOTg1NTFEIiBzdHJva2Utd2lkdGg9IjIuNSIvPjxjaXJjbGUgY3g9IjI0IiBjeT0iNSIgcj0iMy41IiBmaWxsPSIjQ0M3MzFGIi8+CjxyZWN0IHg9IjEiIHk9IjIzIiB3aWR0aD0iOCIgaGVpZ2h0PSIxMiIgcng9IjMiIGZpbGw9IiNDQzczMUYiLz48cmVjdCB4PSIzOSIgeT0iMjMiIHdpZHRoPSI4IiBoZWlnaHQ9IjEyIiByeD0iMyIgZmlsbD0iI0NDNzMxRiIvPgo8cmVjdCB4PSI2IiB5PSIxNCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjI4IiByeD0iOCIgZmlsbD0iI0Y2QTg0NiIgc3Ryb2tlPSIjQ0M3MzFGIiBzdHJva2Utd2lkdGg9IjIuNSIvPgo8Y2lyY2xlIGN4PSIxNyIgY3k9IjI2IiByPSIyLjUiIGZpbGw9IiM2MzM1MEYiLz48Y2lyY2xlIGN4PSIzMSIgY3k9IjI2IiByPSIyLjUiIGZpbGw9IiM2MzM1MEYiLz4KPHBhdGggZD0iTTE4IDMzcTYgNSAxMiAwIiBmaWxsPSJub25lIiBzdHJva2U9IiM2MzM1MEYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxjaXJjbGUgY3g9IjM5IiBjeT0iMzkiIHI9IjgiIGZpbGw9IiMxNzIxMUIiLz48cGF0aCBkPSJtMzUgMzkgMyAzIDUtNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4='>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -17,10 +19,7 @@
     <symbol id="icon-pass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
     <symbol id="icon-fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 8.5 7 7m0-7-7 7"/></symbol>
     <symbol id="icon-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
-    <symbol id="icon-radio-on" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
-    <symbol id="icon-before" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 14h7"/></symbol>
-    <symbol id="icon-after" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h5m-5 5h10" stroke-dasharray="2 3"/></symbol>
     <symbol id="avatar-head" viewBox="0 0 48 48">
       <path d="M24 6v8" stroke="#98551D" stroke-width="2.5"/><circle cx="24" cy="5" r="3.5" fill="#CC731F"/>
       <rect x="1" y="23" width="8" height="12" rx="3" fill="#CC731F"/><rect x="39" y="23" width="8" height="12" rx="3" fill="#CC731F"/>
@@ -39,7 +38,11 @@
 
   <div class="shell" id="app" hidden>
     <header class="chrome">
-      <div class="topbar"><span id="slogan">AppLab</span><span id="chapter-label">Bölüm 1/3</span></div>
+      <div class="topbar">
+        <span id="slogan">AppLab</span>
+        <span id="chapter-label">Bölüm 1/3</span>
+        <p id="progress-label">Adım 1/5 · Yakala</p>
+      </div>
       <div id="chapter-progress" role="group" aria-label="Bölüm ve adım ilerlemesi">
         <div class="segment" data-segment="1">
           <span data-step-mark="1" data-fill="current" aria-label="Bölüm 1, adım 1" aria-current="step"></span>
@@ -64,7 +67,6 @@
         </div>
         <span data-gate-node data-fill="empty" aria-label="Kapı" hidden></span>
       </div>
-      <p id="progress-label">Bölüm 1 · Adım 1/5 · Yakala</p>
       <ol id="process-map" aria-label="Uygulama yapma süreci">
         <li data-process="fikir" data-state="active" class="is-active" aria-current="step"><span>Fikir</span></li>
         <li data-process="yap" data-state="todo"><span>Yap</span></li>
@@ -75,10 +77,13 @@
 
     <main id="content" class="content">
       <section id="intro" aria-labelledby="intro-title" hidden>
-        <h1 id="intro-title" tabindex="-1">AppLab</h1>
-        <p id="intro-purpose">Yapay zekâ bir randevu uygulaması yazıyor ve çalışıyor diyor. <span>Sen dene, hatasını yakala, düzelttir.</span></p>
+        <div class="title-with-avatar">
+          <h1 id="intro-title" tabindex="-1">AppLab</h1>
+          <svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><use href="#avatar-confident"/></svg>
+        </div>
+        <p id="intro-purpose">Yapay zekâ bir randevu uygulaması yazıyor ve “çalışıyor” diyor. <span>Sen dene, hatasını yakala, düzelttir.</span></p>
         <h2 id="intro-road-title">3 kısa bölüm</h2>
-        <p id="intro-outcome">Bittiğinde AI'ya ne soracağını bilirsin.</p>
+        <p id="intro-outcome">Bitirince yapay zekâya ne soracağını bilirsin.</p>
         <button type="button" class="primary" data-intro-start>Başla</button>
       </section>
 
@@ -94,68 +99,68 @@
         </div>
         <div data-scenario-row="bozulan" data-state="pending">
           <svg class="icon" aria-hidden="true"><use href="#icon-dot"/></svg>
-          <span><strong>Durum:</strong> <span data-scenario-value>ilk deneme</span></span>
+          <span><strong>Durum:</strong> <span data-scenario-value>hazırlık sürüyor</span></span>
         </div>
       </aside>
 
       <section class="screen active" id="start" data-chapter="1" data-step="1" data-view="order" aria-labelledby="start-title">
-        <h1 id="start-title" class="visually-hidden" tabindex="-1">Uygulamanı sipariş et</h1>
+        <h1 id="start-title" tabindex="-1">Uygulamanı sipariş et</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="discovery" data-chapter="1" data-step="2" data-view="closed" aria-labelledby="discovery-title" hidden>
-        <h1 id="discovery-title" class="visually-hidden" tabindex="-1">Kayıt nereye gidiyor?</h1>
+        <h1 id="discovery-title" tabindex="-1">Kayıt nereye gidiyor?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="request" data-chapter="1" data-step="3" data-view="edit" aria-labelledby="request-title" hidden>
-        <h1 id="request-title" class="visually-hidden" tabindex="-1">AI'a ne isteyeceksin?</h1>
+        <h1 id="request-title" tabindex="-1">Yapay zekâdan ne isteyeceksin?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="solution" data-chapter="1" data-step="4" data-view="choose" aria-labelledby="solution-title" hidden>
-        <h1 id="solution-title" class="visually-hidden" tabindex="-1">Kayıt nerede kalsın?</h1>
+        <h1 id="solution-title" tabindex="-1">Kayıt nerede kalsın?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="complete" data-chapter="1" data-step="5" data-view="complete" aria-labelledby="complete-title" hidden>
-        <h1 id="complete-title" tabindex="-1">Bölüm 1 tamamlandı</h1>
+        <h1 id="complete-title" class="title-with-avatar" tabindex="-1">Bölüm 1 tamamlandı<svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><use href="#avatar-confident"/></svg></h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b2-start" data-chapter="2" data-step="1" data-view="inspect" aria-labelledby="b2-start-title" hidden>
-        <h1 id="b2-start-title" class="visually-hidden" tabindex="-1">Bir kayıt eksik</h1>
+        <h1 id="b2-start-title" tabindex="-1">Bir kayıt eksik</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b2-discovery" data-chapter="2" data-step="2" data-view="closed" aria-labelledby="b2-discovery-title" hidden>
-        <h1 id="b2-discovery-title" class="visually-hidden" tabindex="-1">Kayıt nerede eksiliyor?</h1>
+        <h1 id="b2-discovery-title" tabindex="-1">Kayıt nerede eksiliyor?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b2-request" data-chapter="2" data-step="3" data-view="edit" aria-labelledby="b2-request-title" hidden>
-        <h1 id="b2-request-title" class="visually-hidden" tabindex="-1">AI'a ne isteyeceksin?</h1>
+        <h1 id="b2-request-title" tabindex="-1">Yapay zekâdan ne isteyeceksin?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b2-solution" data-chapter="2" data-step="4" data-view="choose" aria-labelledby="b2-solution-title" hidden>
-        <h1 id="b2-solution-title" class="visually-hidden" tabindex="-1">Eksik kaydı nasıl ele alırsın?</h1>
+        <h1 id="b2-solution-title" tabindex="-1">Eksik kaydı nasıl ele alırsın?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b2-complete" data-chapter="2" data-step="5" data-view="complete" aria-labelledby="b2-complete-title" hidden>
-        <h1 id="b2-complete-title" tabindex="-1">Bölüm 2 tamamlandı</h1>
+        <h1 id="b2-complete-title" class="title-with-avatar" tabindex="-1">Bölüm 2 tamamlandı<svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><use href="#avatar-confident"/></svg></h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b3-start" data-chapter="3" data-step="1" data-view="inspect" aria-labelledby="b3-start-title" hidden>
-        <h1 id="b3-start-title" class="visually-hidden" tabindex="-1">Aynı saat, iki müşteri</h1>
+        <h1 id="b3-start-title" tabindex="-1">Aynı saat, iki kişi</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b3-discovery" data-chapter="3" data-step="2" data-view="closed" aria-labelledby="b3-discovery-title" hidden>
-        <h1 id="b3-discovery-title" class="visually-hidden" tabindex="-1">Çakışma nerede?</h1>
+        <h1 id="b3-discovery-title" tabindex="-1">Çakışma nerede?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b3-request" data-chapter="3" data-step="3" data-view="edit" aria-labelledby="b3-request-title" hidden>
-        <h1 id="b3-request-title" class="visually-hidden" tabindex="-1">AI'a ne isteyeceksin?</h1>
+        <h1 id="b3-request-title" tabindex="-1">Yapay zekâdan ne isteyeceksin?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b3-solution" data-chapter="3" data-step="4" data-view="choose" aria-labelledby="b3-solution-title" hidden>
-        <h1 id="b3-solution-title" class="visually-hidden" tabindex="-1">Çakışmayı nasıl önlersin?</h1>
+        <h1 id="b3-solution-title" tabindex="-1">Çakışmayı nasıl önlersin?</h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b3-complete" data-chapter="3" data-step="5" data-view="complete" aria-labelledby="b3-complete-title" hidden>
-        <h1 id="b3-complete-title" tabindex="-1">Bölüm 3 tamamlandı</h1>
+        <h1 id="b3-complete-title" class="title-with-avatar" tabindex="-1">Bölüm 3 tamamlandı<svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><use href="#avatar-confident"/></svg></h1>
         <div class="screen-body" data-body></div>
       </section>
       <section class="screen" id="b3-kapi" data-chapter="3" data-step="5" data-view="question" aria-labelledby="b3-kapi-title" hidden>
