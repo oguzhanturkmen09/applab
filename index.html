@@ -37,7 +37,7 @@
     </symbol>
   </svg>
 
-  <div class="shell" id="app">
+  <div class="shell" id="app" hidden>
     <header class="chrome">
       <div class="topbar"><span id="slogan">AppLab</span><span id="chapter-label">Bölüm 1/3</span></div>
       <div id="chapter-progress" role="group" aria-label="Bölüm ve adım ilerlemesi">
@@ -74,6 +74,14 @@
     </header>
 
     <main id="content" class="content">
+      <section id="intro" aria-labelledby="intro-title" hidden>
+        <h1 id="intro-title" tabindex="-1">AppLab</h1>
+        <p id="intro-purpose">Yapay zekâ bir randevu uygulaması yazıyor ve çalışıyor diyor. <span>Sen dene, hatasını yakala, düzelttir.</span></p>
+        <h2 id="intro-road-title">3 kısa bölüm</h2>
+        <p id="intro-outcome">Bittiğinde AI'ya ne soracağını bilirsin.</p>
+        <button type="button" class="primary" data-intro-start>Başla</button>
+      </section>
+
       <aside id="scenario-card" aria-labelledby="scenario-title">
         <h2 id="scenario-title">Senaryo</h2>
         <div data-scenario-row="kim">

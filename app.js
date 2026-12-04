@@ -527,14 +527,19 @@ if (typeof module !== "undefined" && module.exports) {
 
 function mountApp(doc) {
   const byId = id => doc.getElementById(id);
+  const app = byId("app");
+  const intro = byId("intro");
   const content = byId("content");
+  const start = byId("start");
   const actionBar = byId("action-bar");
+  const gameChrome = [doc.querySelector(".chrome"), byId("scenario-card"), actionBar];
+  const gameRoots = [...gameChrome, ...content.querySelectorAll(".screen")];
   const actionSlot = byId("action-slot");
   const band = byId("result-band");
   const live = byId("result-copy");
   const svgNamespace = doc.querySelector(".svg-library").namespaceURI;
   const game = createGame({ onReady: () => draw({ focus: "heading" }) });
-  let screen = byId("start");
+  let screen = start;
   let primary = null;
 
   actionBar.addEventListener("keydown", event => {
@@ -901,6 +906,30 @@ function mountApp(doc) {
     }
   }
 
+  function renderRoadmap({ introduction = false } = {}) {
+    const road = element("ol", "roadmap");
+    if (introduction) {
+      road.setAttribute("role", "list");
+      road.setAttribute("aria-labelledby", "intro-road-title");
+    } else {
+      road.dataset.roadmap = "";
+    }
+    const stops = ["İlk müşterin", "Kaybolan kayıtlar", "Çifte rezervasyon"];
+    stops.forEach((name, index) => {
+      const status = roadmapStatus(game.chapters, index);
+      const stop = element("li", "roadmap-stop");
+      stop.dataset[introduction ? "introStop" : "stop"] = String(index + 1);
+      stop.dataset.status = status;
+      const marker = element("span", "roadmap-marker");
+      marker.setAttribute("aria-hidden", "true");
+      if (status === "done") marker.append(icon("icon-check"));
+      const suffix = introduction ? "" : { done: " — bitti", next: " — sıradaki", later: "" }[status];
+      stop.append(marker, element("span", "", name + suffix));
+      road.append(stop);
+    });
+    return road;
+  }
+
   function renderComplete(body) {
     const { key } = game.current;
     appendTask(body);
@@ -911,28 +940,15 @@ function mountApp(doc) {
     badges.setAttribute("role", "img");
     badges.setAttribute("aria-label", `Yakalanan hata ${count}/3`);
     badges.append(element("strong", "", "Yakalanan hata"));
-
-    const road = element("ol", "roadmap");
-    road.dataset.roadmap = "";
-    const stops = ["İlk müşterin", "Kaybolan kayıtlar", "Çifte rezervasyon"];
-    stops.forEach((name, index) => {
+    game.chapters.forEach((chapter, index) => {
       const badge = element("span", "badge");
       badge.dataset.badge = String(index + 1);
-      badge.dataset.earned = String(game.chapters[index].caught);
+      badge.dataset.earned = String(chapter.caught);
       badge.setAttribute("aria-hidden", "true");
       badges.append(badge);
-
-      const status = roadmapStatus(game.chapters, index);
-      const stop = element("li", "roadmap-stop");
-      stop.dataset.stop = String(index + 1);
-      stop.dataset.status = status;
-      const marker = element("span", "roadmap-marker");
-      marker.setAttribute("aria-hidden", "true");
-      if (status === "done") marker.append(icon("icon-check"));
-      const suffix = { done: " — bitti", next: " — sıradaki", later: "" }[status];
-      stop.append(marker, element("span", "", name + suffix));
-      road.append(stop);
     });
+
+    const road = renderRoadmap();
 
     const lesson = element("div", "lesson");
     const prefixes = ["Öğrendin:", "Neden önemli:", "Gerçek hayatta sor:"];
@@ -1177,12 +1193,64 @@ function mountApp(doc) {
     }
   }
 
-  function enter(next) {
-    if (game.enter(next)) draw({ focus: "heading" });
+  function enter(next, { focus = "heading" } = {}) {
+    if (game.enter(next)) draw({ focus });
+  }
+
+  function openOrder() {
+    intro.hidden = true;
+    intro.inert = true;
+    delete intro.dataset.focusInput;
+    app.dataset.mode = "game";
+    for (const root of gameChrome) root.hidden = false;
+    for (const root of gameRoots) root.inert = false;
+    start.classList.add("active");
+    start.hidden = false;
+    enter("start", { focus: null });
+    app.hidden = false;
+    byId("start-title").focus({ preventScroll: true });
   }
 
   doc.defaultView.applabKapiSayac = game.gateCounts;
-  draw({ focus: "heading" });
+  let introSeen = false;
+  try {
+    introSeen = doc.defaultView.localStorage.getItem("applab-intro-seen") === "1";
+  } catch {
+    // A blocked store defaults to the first-visit view.
+  }
+
+  if (introSeen) {
+    openOrder();
+  } else {
+    app.dataset.mode = "intro";
+    for (const root of gameRoots) {
+      root.hidden = true;
+      root.inert = true;
+    }
+    start.classList.remove("active");
+    byId("intro-road-title").after(renderRoadmap({ introduction: true }));
+    intro.dataset.focusInput = "initial";
+    intro.addEventListener("keydown", event => {
+      if (event.isTrusted && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        intro.dataset.focusInput = "keyboard";
+      }
+    }, true);
+    intro.addEventListener("pointerdown", () => {
+      intro.dataset.focusInput = "pointer";
+    }, true);
+    intro.querySelector("[data-intro-start]").addEventListener("click", () => {
+      if (app.dataset.mode !== "intro") return;
+      try {
+        doc.defaultView.localStorage.setItem("applab-intro-seen", "1");
+      } catch {
+        // Storage is optional for starting the game.
+      }
+      openOrder();
+    });
+    intro.hidden = false;
+    app.hidden = false;
+    byId("intro-title").focus({ preventScroll: true });
+  }
 }
 
 if (typeof document !== "undefined") mountApp(document);
