@@ -537,7 +537,7 @@ function mountApp(doc) {
   const content = byId("content");
   const start = byId("start");
   const actionBar = byId("action-bar");
-  const gameChrome = [doc.querySelector(".chrome"), byId("scenario-card"), actionBar];
+  const gameChrome = [doc.querySelector(".chrome"), byId("process-map"), byId("scenario-card"), actionBar];
   const gameRoots = [...gameChrome, ...content.querySelectorAll(".screen")];
   const actionSlot = byId("action-slot");
   const band = byId("result-band");
@@ -598,10 +598,11 @@ function mountApp(doc) {
     return avatar;
   }
 
-  function choice(label, mark, handler, className = "") {
-    const button = element("button", `choice ${className}`.trim());
+  function choice(label, mark, handler, className = "choice") {
+    const button = element("button", className);
     button.type = "button";
-    button.append(element("span", "choice-copy", label), icon(mark));
+    button.append(element("span", "choice-copy", label));
+    if (mark) button.append(icon(mark));
     if (handler) button.addEventListener("click", () => {
       if (button.isConnected && !button.disabled) handler(button);
     });
@@ -655,7 +656,7 @@ function mountApp(doc) {
       const options = element("div", "choice-group");
       options.id = "order-options";
       for (const [key, label] of Object.entries(orderOptions)) {
-        const button = choice(label, "icon-arrow", () => {
+        const button = choice(label, "icon-radio", () => {
           if (game.placeOrder(key)) draw({ focus: "heading" });
         });
         button.dataset.order = key;
@@ -745,7 +746,7 @@ function mountApp(doc) {
     const group = element("div", "evidence-group");
     evidence.forEach(([value, observation], index) => {
       const inspected = seen.has(value);
-      const button = choice(index === 0 ? "Önce" : "Sonra", inspected ? "icon-check" : "icon-arrow", () => {
+      const button = choice(index === 0 ? "Önce" : "Sonra", inspected ? "icon-check" : "icon-radio", () => {
         if (!game.inspect(value)) return;
         draw({ focus: game.state.caught ? "primary" : "evidence" });
       });
@@ -811,7 +812,7 @@ function mountApp(doc) {
       row.dataset.fieldIndex = String(index);
       row.dataset.pass = String(pass);
       const status = element("span", "field-status", pass ? "Uygun" : "Uygun değil");
-      status.prepend(icon(pass ? "icon-check" : "icon-cross"));
+      status.append(icon(pass ? "icon-check" : "icon-cross"));
       const heading = element("div", "field-result-heading");
       heading.append(element("strong", "", requestFields[index]), status);
       row.append(
@@ -872,7 +873,7 @@ function mountApp(doc) {
     group.setAttribute("aria-labelledby", title.id);
     requestData[game.current.key][field].forEach((_, option) => {
       const tried = state.tried[field].has(option);
-      const button = choice(fieldOption(field, option), tried ? "icon-cross" : "icon-arrow", () => {
+      const button = choice(fieldOption(field, option), tried ? "icon-cross" : "icon-radio", () => {
         if (game.selectField(field, option)) draw({ focus: game.view === "edit" ? "field" : "primary" });
       });
       button.dataset.requestField = String(field);
@@ -983,7 +984,7 @@ function mountApp(doc) {
   function renderGate(body) {
     const question = game.view === "question";
     byId("b3-kapi-title").textContent = question ? "Ödemeye hazır mısın?" : "Bu bir araştırma testiydi";
-    appendTask(body);
+    if (!question) appendTask(body);
     const wrapper = element("div", "gate");
     wrapper.id = "b3-sahte-kapi-yeri";
     const intents = element("div", "gate-actions");
@@ -997,11 +998,11 @@ function mountApp(doc) {
       const prompt = element("p", "", gatePrompt);
       prompt.dataset.gatePrompt = "";
       wrapper.append(prompt);
-      const choices = [["evet", "Evet, devamını istiyorum"], ["simdiDegil", "Şimdi değil"]];
-      for (const [key, label] of choices) {
-        const button = choice(label, "icon-arrow", () => {
+      const choices = [["evet", "Evet, devamını istiyorum", "primary"], ["simdiDegil", "Şimdi değil", "secondary"]];
+      for (const [key, label, className] of choices) {
+        const button = choice(label, null, () => {
           if (game.answerGate(key)) draw({ focus: "explanation" });
-        });
+        }, className);
         button.dataset.gateChoice = key;
         intents.append(button);
       }
@@ -1027,8 +1028,7 @@ function mountApp(doc) {
   function renderChrome() {
     const { chapter, step, kind } = game.current;
     const gate = kind === "gate";
-    byId("chapter-label").textContent = `Bölüm ${chapter}/3`;
-    byId("progress-label").textContent = `Adım ${step}/5 · ${gate ? "Kapı" : stepLabels[step - 1]}`;
+    byId("progress-label").textContent = `${chapter}/3 · ${gate ? "Kapı" : stepLabels[step - 1]}`;
     for (const segment of doc.querySelectorAll("[data-segment]")) {
       const number = Number(segment.dataset.segment);
       segment.classList.toggle("is-current", number === chapter);
@@ -1062,6 +1062,7 @@ function mountApp(doc) {
 
   function renderScenario() {
     const card = byId("scenario-card");
+    card.hidden = game.current.kind === "gate";
     const [person, goal, outcome] = card.querySelectorAll("[data-scenario-value]");
     const content = chapterContent[game.current.key];
     const values = game.sport ? sportsScenario : content.scenario;
