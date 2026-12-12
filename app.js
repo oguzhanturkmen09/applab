@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "2026-12-12-pilot.3";
+const APP_VERSION = "2026-12-12-pilot.4";
 const ORDER_DELAY_MS = 2400;
 const PILOT_THEME = "kuafor";
 const SUMMARY_KEY = "applab-test-ozeti";
@@ -196,7 +196,8 @@ function newChapterState(previous) {
 }
 
 // Decisions survive retries. Evidence belongs to a single version and run.
-function recordDecision(state, step, action, passed, hintLevel = state.hintLevel) {
+function recordDecision(state, step, action, passed) {
+  const hintLevel = state.hintLevel;
   state.decisions.push({
     adim: step, secim: action, basarili: passed, ipuclu: hintLevel > 0,
     ipucuSeviyesi: hintLevel, tekrar: state.restarts, surum: state.version,
@@ -206,8 +207,7 @@ function recordDecision(state, step, action, passed, hintLevel = state.hintLevel
 
 function suggest(state, text) {
   state.feedback = text;
-  state.hintLevel = Math.min(2, state.hintLevel + 1);
-  state.hintsShown++;
+  state.feedbackKind = "feedback";
   return true;
 }
 
@@ -324,7 +324,12 @@ function createGame({
     },
     showHint() {
       const message = game.hints[game.state.hintLevel];
-      return message ? suggest(game.state, message) : false;
+      if (!message) return false;
+      game.state.hintLevel++;
+      game.state.hintsShown++;
+      game.state.feedback = message;
+      game.state.feedbackKind = "hint";
+      return true;
     },
     next() {
       if (current.kind !== "complete" || !game.state.completed) return false;
@@ -362,7 +367,6 @@ function createGame({
       const decision = order.name ? "denedi ama doğrulamadı" : "hiç denemedi";
       if (firstDecision === null) firstDecision = decision;
       recordDecision(game.state, "yayın", decision, false);
-      game.state.hintsShown++;
       return true;
     },
 
@@ -386,7 +390,7 @@ function createGame({
       if (current.id !== "start" || order.view !== "added" || !hasOwn(checks, method)) return false;
       if (firstDecision === null) firstDecision = "doğruladı";
       game.state.evidence.add(method);
-      recordDecision(game.state, "kontrol", method, true, launchedBlind ? 1 : 0);
+      recordDecision(game.state, "kontrol", method, true);
       order.check = method;
       order.view = "caught";
       return true;
@@ -404,7 +408,8 @@ function createGame({
         recordDecision(s, "kanıt", value, row[3]);
         if (!row[3]) {
           s.wrong.add(value);
-          return suggest(s, game.hints[Math.min(s.hintLevel, 1)]);
+          return suggest(s, value === 0 ? "İstek gönderilmiş. Peki kayıt saklanmış mı?"
+            : "Listede görünmesi, kaydın saklandığını göstermiyor.");
         }
         s.log = value;
         s.feedback = "";
@@ -667,10 +672,10 @@ function mountApp(doc) {
 
   function beginSession() {
     const run = createGame({ onReady: () => draw({ focus: "heading" }), storage, gateCounter });
-    run.checkpoint("intro");
+    run.checkpoint("start");
     return run;
   }
-  let game = beginSession();
+  let game = null;
   let screen = start;
   let primary = null;
   hint.addEventListener("click", () => {
@@ -1229,6 +1234,8 @@ function mountApp(doc) {
     const cancellation = summary.bolumler[chapterKeys.indexOf("b2")];
     const conflict = summary.bolumler[chapterKeys.indexOf("b3")];
     const discovery = conflict.kararlar.find(d => d.surum === 1 && d.adim === "kanıt" && d.basarili);
+    const neededFeedback = conflict.kararlar.some(d =>
+      d.surum === 1 && discovery && d.tekrar === discovery.tekrar && d.basarili === false);
     const notes = [
       first[summary.ilkYayinKarari],
       cancellation.gereksizHataBildirimi
@@ -1236,7 +1243,8 @@ function mountApp(doc) {
         : "Yarınki kaydı kontrol ettin. Gereksiz hata bildirmedin.",
       discovery && discovery.ipuclu
         ? "İpucu aldıktan sonra boş saatin de kapandığını gösterdin."
-        : "Boş saatin de kapandığını ipucu almadan yakaladın.",
+        : neededFeedback ? "Tekrar deneyince boş saatin de kapandığını gösterdin."
+        : "Boş saatin de kapandığını ipucu istemeden yakaladın.",
     ];
     const list = element("ol", "result-notes");
     notes.forEach((text, index) => {
@@ -1368,6 +1376,7 @@ function mountApp(doc) {
       pair(control("Hata bildir", "report", undefined, "outline"), main("Onayla", "approve"));
     }
     actionBar.dataset.empty = String(!actionSlot.children.length);
+    live.dataset.kind = s.feedbackKind || "feedback";
     live.textContent = s.feedback;
     live.hidden = !s.feedback;
   }
@@ -1448,7 +1457,6 @@ function mountApp(doc) {
   }
 
   function openGame() {
-    if (!game) game = beginSession();
     intro.hidden = true;
     intro.inert = true;
     app.dataset.mode = "game";
@@ -1479,7 +1487,8 @@ function mountApp(doc) {
   }
 
   win.addEventListener("pagehide", () => {
-    if (game && game.current.kind !== "gate") game.checkpoint(intro.hidden ? undefined : "intro");
+    if (game && !intro.hidden) return;
+    if (game && game.current.kind !== "gate") game.checkpoint();
   });
   win.applabTestOzeti = () => {
     try {
@@ -1500,6 +1509,7 @@ function mountApp(doc) {
   start.classList.remove("active");
   intro.querySelector("[data-intro-start]").addEventListener("click", () => {
     if (app.dataset.mode !== "intro" || intro.classList.contains("is-leaving")) return;
+    game = beginSession();
     const still = typeof win.matchMedia === "function" && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still) {
       openGame();
