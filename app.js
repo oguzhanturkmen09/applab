@@ -623,7 +623,7 @@ function createGame({
 
 function taskText(game) {
   return {
-    ready: "Ne yapmak istersin?", trying: "Uydurma bir ad yazıp kayıt ekle.",
+    trying: "Uydurma bir ad yazıp kayıt ekle.",
     added: "Kayıt gerçekten saklandı mı?",
   }[game.view];
 }
@@ -821,7 +821,7 @@ function mountApp(doc) {
     copy.append(element("span", "choice-label", label));
     if (detail) copy.append(element("span", "choice-detail", detail));
     button.append(copy);
-    if (mark) button.append(icon(mark));
+    if (mark) button.prepend(icon(mark));
     if (handler) {
       button.addEventListener("click", () => {
         if (button.isConnected && !button.disabled) handler(button);
@@ -851,7 +851,7 @@ function mountApp(doc) {
     if (notice) body.append(notice);
     const bar = element("div", "app-bar");
     bar.setAttribute("aria-hidden", "true");
-    bar.append(element("span", "app-icon", game.theme.app.charAt(0)), element("span", "app-name", game.theme.app));
+    bar.append(icon("icon-cut"), element("span", "app-name", game.theme.app));
     const screenArea = element("div", "app-screen");
     body.append(bar, screenArea);
     wrap.append(phone);
@@ -895,7 +895,7 @@ function mountApp(doc) {
       body.append(reward);
       screenArea.append(element("p", "app-title", day + " · " + time),
         element("h2", "sample-name", customer), element("p", "sample-service", service));
-      body.append(wrap, ai("Ece’nin randevusunu buldun. Şimdi bugünün takvimine geçelim.", { mood: "claim" }));
+      body.append(wrap, ai("Takvim doğru gösteriyor. Şimdi bugüne bakalım.", { mood: "claim" }));
       return;
     }
     const first = view === "calendar";
@@ -911,7 +911,7 @@ function mountApp(doc) {
     if (first) screenArea.append(element("p", "app-empty", "Bugün randevu yok."));
     else {
       const entry = control(customer, "openSample", undefined, "app-control slot");
-      entry.append(element("span", "slot-result", time + "   ›"));
+      entry.append(element("span", "slot-result", time), icon("icon-arrow"));
       screenArea.append(entry);
     }
     body.append(wrap);
@@ -922,18 +922,13 @@ function mountApp(doc) {
     const theme = game.theme;
 
     if (view === "order") {
-      body.append(ai("Senin için ne hazırlayayım?", { id: "order-ai" }));
-      const options = element("div", "choice-group");
-      options.id = "order-options";
-      const badge = element("span", "app-icon", theme.app.charAt(0));
-      badge.dataset.app = PILOT_THEME;
-      badge.setAttribute("aria-hidden", "true");
-      const button = choice(theme.option, null, () => {
-        if (game.placeOrder(PILOT_THEME)) draw({ focus: "heading" });
-      }, { lead: badge, detail: "Randevuları hem müşterilerim hem de ben görebileyim." });
-      button.dataset.order = PILOT_THEME;
-      options.append(button);
-      body.append(options);
+      body.append(ai("Salonun için ne hazırlayayım?", { id: "order-ai" }));
+      body.append(said("Müşterilerimin ve benim kullanabileceğimiz bir randevu uygulaması yap."));
+      const receipt = element("div", "order-slip");
+      const title = element("h2", "", theme.app);
+      title.prepend(icon("icon-cut"));
+      receipt.append(title, element("p", "", "Günlük takvim · Randevu kaydı"));
+      body.append(receipt);
       return;
     }
 
@@ -965,14 +960,13 @@ function mountApp(doc) {
       const { wrap, screenArea } = appFrame();
       bookingList(screenArea, [], "Henüz kayıt yok.");
       body.append(wrap);
-      appendTask(body);
       const group = element("div", "choice-group decision-group");
       group.id = "launch-decision";
-      const launch = choice("Yayına al", null, () => {
+      const launch = choice("Yayına al", "icon-send", () => {
         if (game.launch()) draw({ focus: "heading" });
       }, { detail: "Müşteriler hemen kullanmaya başlasın." });
       launch.dataset.decision = "launch";
-      const test = choice("Önce kendim deneyeyim", null, () => {
+      const test = choice("Önce kendim deneyeyim", "icon-look", () => {
         if (game.tryFirst()) draw({ focus: "field-input" });
       }, { detail: "Bir kayıt ekleyip bakayım." });
       test.dataset.decision = "try";
@@ -1049,14 +1043,14 @@ function mountApp(doc) {
         ["device", theme.ownerPhone, "İşletme sahibi kaydı görüyor mu?"],
       ];
       for (const [method, label, detail] of options) {
-        const button = choice(label, null, () => {
+        const button = choice(label, "icon-" + method, () => {
           if (game.checkBooking(method)) draw({ focus: "primary" });
         }, { detail });
         button.dataset.check = method;
         group.append(button);
       }
       if (!game.launchedBlind) {
-        const launch = choice("Yeterli, yayına al", null, () => {
+        const launch = choice("Yeterli, yayına al", "icon-send", () => {
           if (game.launch()) draw({ focus: "heading" });
         }, { detail: "Ekranda görünüyor, sorun yok." });
         launch.dataset.decision = "launch";
@@ -1082,6 +1076,7 @@ function mountApp(doc) {
     let changed;
     if (kind === "gate") changed = game.gateAction(action, value);
     else if (kind === "complete") changed = action === "next" ? game.next() : game.replay();
+    else if (action === "order") changed = game.placeOrder(PILOT_THEME);
     else if (game.current.id === "start" && warmupViews.includes(game.view)) changed = game.previewAction(action);
     else if (action === "rewind") changed = game.tryFirst();
     else if (key === "b1") changed = game.bookingAction(action, value);
@@ -1094,9 +1089,10 @@ function mountApp(doc) {
     const button = element("button", className, label);
     button.type = "button";
     button.dataset.action = action;
+    if (action === "report" || action === "approve") button.prepend(icon(action === "report" ? "icon-flag" : "icon-check"));
     if (value !== undefined) button.dataset.value = String(value);
-    button.onclick = event => {
-      if (button.isConnected && !button.disabled && event.detail <= 1) act(action, value);
+    button.onclick = () => {
+      if (button.isConnected && !button.disabled) act(action, value);
     };
     return button;
   }
@@ -1158,8 +1154,10 @@ function mountApp(doc) {
       bookingList(screenArea, records.map(r => [r.name, r.time]), "Listede kayıt yok.");
       for (const [key, label] of Object.entries(checks)) {
         const button = control(label, "test", key);
+        button.prepend(icon("icon-" + key));
         if (s.evidence.has(key)) {
-          button.prepend(icon("icon-check"));
+          button.dataset.checked = "true";
+          button.append(icon("icon-check"));
           button.setAttribute("aria-label", label + ", kontrol edildi");
         }
         screenArea.append(button);
@@ -1234,6 +1232,8 @@ function mountApp(doc) {
           const tried = hasOwn(board.attempts, time);
           const button = control(time, "try", time, "app-control slot");
           button.disabled = tried;
+          if (tried) button.dataset.response = board.attempts[time] ? "accepted" : "declined";
+          button.prepend(icon("icon-clock"));
           const status = tried ? (board.attempts[time] ? "Onaylandı" : "Reddedildi") : "Randevu iste";
           button.append(element("span", "slot-result", status));
           screenArea.append(button);
@@ -1255,11 +1255,13 @@ function mountApp(doc) {
     const data = chapterContent[game.current.key];
     const stamp = element("div", "verified", "DOĞRULANDI");
     stamp.prepend(icon("icon-pass"));
+    const celebration = element("div", "celebration");
+    celebration.append(icon("icon-star"), robot("claim"), icon("icon-star"), stamp);
     const lesson = element("div", "lesson");
     const rule = element("h2", "lesson-rule");
     rule.append(element("span", "", data.lesson));
     lesson.append(element("p", "lesson-why", data.outcome), rule);
-    body.append(stamp, lesson, renderRoadmap());
+    body.append(celebration, lesson, renderRoadmap());
   }
 
   function renderRoadmap() {
@@ -1414,6 +1416,11 @@ function mountApp(doc) {
       main(chapter === chapterKeys.length ? "Sonucumu gör" : "Sonraki bölüme geç", "next");
       actionSlot.append(control("Bölümü yeniden oyna", "replay", undefined, "secondary"));
     } else if (id === "start") {
+      if (game.view === "order") {
+        const orderButton = main("Siparişi gönder", "order");
+        orderButton.dataset.order = PILOT_THEME;
+        orderButton.append(icon("icon-send"));
+      }
       if (game.view === "found") main("Bugüne geç", "today");
       if (game.view === "launched") main("Geri sar, önce dene", "rewind");
       if (game.view === "trying") {
@@ -1443,9 +1450,9 @@ function mountApp(doc) {
   const startTitles = {
     order: "Uygulamanı sipariş et",
     making: "Uygulama hazırlanıyor",
-    calendar: "Ece ne zaman geliyor?",
+    calendar: "Ece’nin randevusunu bul",
     appointment: "Ece ne yaptıracak?",
-    found: "Yarın saat 14:00’te",
+    found: "Randevuyu buldun!",
     ready: "Yayına hazır mı?",
     launched: "Ertesi sabah",
     trying: "Önce sen dene",
@@ -1483,6 +1490,7 @@ function mountApp(doc) {
       screen.hidden = false;
     }
     screen.dataset.view = game.view;
+    screen.dataset.kind = game.current.kind;
     if (screen === start) byId("start-title").textContent = keepLastWords(startTitles[game.view]);
     else if (game.current.kind !== "gate") {
       const report = game.current.id === "b3-start" && game.state.schedule.report;
@@ -1522,6 +1530,7 @@ function mountApp(doc) {
     intro.hidden = true;
     intro.inert = true;
     app.dataset.mode = "game";
+    doc.querySelector('[name="theme-color"]').content = "#FFFAEF";
     for (const root of gameChrome) root.hidden = false;
     for (const root of gameRoots) root.inert = false;
     start.classList.add("active");
@@ -1536,6 +1545,7 @@ function mountApp(doc) {
     game = null;
     intro.classList.remove("is-leaving");
     app.dataset.mode = "intro";
+    doc.querySelector('[name="theme-color"]').content = "#FFDA4A";
     for (const root of gameRoots) {
       root.hidden = true;
       root.inert = true;
