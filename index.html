@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#FFFFFF">
   <title>AppLab — yapay zekânın hatasını yakala</title>
   <link rel="icon" href='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIGZpbGw9IiNFMkU2RkYiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzIDMuODc1KSBzY2FsZSgwLjg3NSkiPgogICAgICAKICAgICAgPGcgc3Ryb2tlPSIjMTkyMzM5IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgICAgICA8cGF0aCBkPSJNMjQgOXY2Ii8+CiAgICAgICAgPGNpcmNsZSBjeD0iMjQiIGN5PSI2IiByPSIzIiBmaWxsPSIjRTJFNkZGIi8+CiAgICAgICAgPHJlY3QgeD0iMS43NSIgeT0iMjMiIHdpZHRoPSI4IiBoZWlnaHQ9IjExIiByeD0iMyIgZmlsbD0iI0UyRTZGRiIvPgogICAgICAgIDxyZWN0IHg9IjM4LjI1IiB5PSIyMyIgd2lkdGg9IjgiIGhlaWdodD0iMTEiIHJ4PSIzIiBmaWxsPSIjRTJFNkZGIi8+CiAgICAgICAgPHJlY3QgeD0iNyIgeT0iMTQiIHdpZHRoPSIzNCIgaGVpZ2h0PSIyOSIgcng9IjkiIGZpbGw9IiMzQTQ0QjkiLz4KICAgICAgPC9nPgogICAgCiAgICAgIDxjaXJjbGUgY3g9IjE3IiBjeT0iMjUiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPgogICAgICA8Y2lyY2xlIGN4PSIzMSIgY3k9IjI1IiByPSIyLjUiIGZpbGw9IiNGRkZGRkYiLz4KICAgICAgPHBhdGggZD0iTTE4IDMycTYgOCAxMiAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDwvZz48L3N2Zz4='>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -20,19 +19,13 @@
     <symbol id="icon-radio-on" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
-    <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"/></symbol>
-    <symbol id="icon-heart-off" viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"/><path d="m4 4 16 16"/></symbol>
   </svg>
 
   <div class="shell" id="app" hidden>
     <header class="chrome">
       <div class="chrome-row">
-        <p id="chapter-label"><span id="slogan">Hatayı yakala</span> <span id="progress-label">Bölüm 1/3</span></p>
-        <p id="lives" role="img" aria-label="Kalan hak 3/3">
-          <svg class="life" data-life="1" data-on="true" aria-hidden="true"><use href="#icon-heart"/></svg>
-          <svg class="life" data-life="2" data-on="true" aria-hidden="true"><use href="#icon-heart"/></svg>
-          <svg class="life" data-life="3" data-on="true" aria-hidden="true"><use href="#icon-heart"/></svg>
-        </p>
+        <p id="chapter-label"><span id="slogan"></span> <span id="progress-label"></span></p>
+        <button type="button" id="hint" hidden aria-controls="hint-text">İpucu</button>
       </div>
       <div id="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
     </header>
@@ -42,85 +35,17 @@
         <p class="wordmark">AppLab</p>
         <div class="intro-hero">
           <div class="intro-scene" aria-hidden="true">
-            <span class="intro-robot" data-robot="wrong"></span>
-            <div class="ai intro-claim" data-mood="wrong">
+            <span class="intro-robot" data-robot="claim"></span>
+            <div class="ai intro-claim" data-mood="claim">
               <div class="ai-main">
                 <p class="ai-bubble"><span class="ai-quote">Hazır. Test ettim, sorunsuz çalışıyor.</span></p>
-                <p class="ai-verdict">Bu doğru çıkmadı.</p>
               </div>
             </div>
           </div>
           <h1 id="intro-title" tabindex="-1">Yapay zekâ “hazır” dedi. Gerçekten hazır&nbsp;mı?</h1>
-          <p id="intro-purpose">Bu oyunda yapay zekâ senin için küçük uygulamalar yapacak. Sen her birini yayına almadan önce deneyecek, hatayı bulacak ve doğru düzeltmeyi&nbsp;isteyeceksin.</p>
+          <p id="intro-purpose">Kuaför salonun için bir uygulama yaptır. Müşterilere açmaya hazır mı, sen karar ver.</p>
         </div>
-        <h2 id="intro-road-title">Üç kısa bölüm</h2>
-        <p id="intro-rule">Her bölümde 3 hakkın var. Yanlış seçim bir hak&nbsp;götürür.</p>
         <button type="button" class="primary" data-intro-start>Başla</button>
-      </section>
-
-      <section class="screen active" id="start" data-chapter="1" data-step="1" data-view="order" aria-labelledby="start-title">
-        <h1 id="start-title" tabindex="-1">Uygulamanı sipariş et</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="discovery" data-chapter="1" data-step="2" data-view="closed" aria-labelledby="discovery-title" hidden>
-        <h1 id="discovery-title" tabindex="-1">Kayıt nereye gitti?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="request" data-chapter="1" data-step="3" data-view="edit" aria-labelledby="request-title" hidden>
-        <h1 id="request-title" tabindex="-1">Yapay zekâya ne yazacaksın?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="solution" data-chapter="1" data-step="4" data-view="choose" aria-labelledby="solution-title" hidden>
-        <h1 id="solution-title" tabindex="-1">Kaydı nereye yazalım?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="complete" data-chapter="1" data-step="5" data-view="complete" aria-labelledby="complete-title" hidden>
-        <h1 id="complete-title" tabindex="-1">Kayıtlar artık kaybolmuyor</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b2-start" data-chapter="2" data-step="1" data-view="inspect" aria-labelledby="b2-start-title" hidden>
-        <h1 id="b2-start-title" tabindex="-1">Bir randevu eksik</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b2-discovery" data-chapter="2" data-step="2" data-view="closed" aria-labelledby="b2-discovery-title" hidden>
-        <h1 id="b2-discovery-title" tabindex="-1">10:30 nerede silindi?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b2-request" data-chapter="2" data-step="3" data-view="edit" aria-labelledby="b2-request-title" hidden>
-        <h1 id="b2-request-title" tabindex="-1">Yapay zekâya ne yazacaksın?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b2-solution" data-chapter="2" data-step="4" data-view="choose" aria-labelledby="b2-solution-title" hidden>
-        <h1 id="b2-solution-title" tabindex="-1">Randevular nasıl ayrı kalır?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b2-complete" data-chapter="2" data-step="5" data-view="complete" aria-labelledby="b2-complete-title" hidden>
-        <h1 id="b2-complete-title" tabindex="-1">Randevular artık silinmiyor</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b3-start" data-chapter="3" data-step="1" data-view="inspect" aria-labelledby="b3-start-title" hidden>
-        <h1 id="b3-start-title" tabindex="-1">Aynı saat, iki kişi</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b3-discovery" data-chapter="3" data-step="2" data-view="closed" aria-labelledby="b3-discovery-title" hidden>
-        <h1 id="b3-discovery-title" tabindex="-1">İkinci onay nereden geldi?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b3-request" data-chapter="3" data-step="3" data-view="edit" aria-labelledby="b3-request-title" hidden>
-        <h1 id="b3-request-title" tabindex="-1">Yapay zekâya ne yazacaksın?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b3-solution" data-chapter="3" data-step="4" data-view="choose" aria-labelledby="b3-solution-title" hidden>
-        <h1 id="b3-solution-title" tabindex="-1">Dolu saat nasıl korunur?</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b3-complete" data-chapter="3" data-step="5" data-view="complete" aria-labelledby="b3-complete-title" hidden>
-        <h1 id="b3-complete-title" tabindex="-1">Dolu saate ikinci onay yok</h1>
-        <div class="screen-body" data-body></div>
-      </section>
-      <section class="screen" id="b3-kapi" data-chapter="3" data-step="5" data-view="question" aria-labelledby="b3-kapi-title" hidden>
-        <h1 id="b3-kapi-title" tabindex="-1">Üç bölümü bitirdin</h1>
-        <div class="screen-body" data-body></div>
       </section>
     </main>
 

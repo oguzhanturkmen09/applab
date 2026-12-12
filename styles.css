@@ -30,7 +30,6 @@
   --ok-soft: #E5F3EB;
   --bad: #C2382D;
   --bad-soft: #FBEAE7;
-  --heart: #D6424A;
   --night: #17191F;
   --night-line: #2A2E37;
   --night-text: #E7E9EE;
@@ -98,7 +97,7 @@ button:disabled { cursor: default; }
 
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* Headings get focus only so screen readers announce the new screen. */
-h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outline: none; }
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 .visually-hidden,
 #result-band[data-result=none] #result-copy {
@@ -163,19 +162,16 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 
 #slogan { margin-right: 8px; color: var(--ink); font-weight: 650; }
 
-#lives { display: flex; flex: none; gap: 4px; }
-
-.life {
-  width: 18px;
-  height: 18px;
-  fill: var(--heart);
-  stroke: var(--heart);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  transition: fill var(--change) ease;
+#hint {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-callout);
+  font-weight: 650;
+  background: var(--marker-soft);
 }
-
-.life[data-on=false] { fill: none; stroke: #B5BAC3; }
 
 #progress {
   height: 4px;
@@ -394,6 +390,11 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   color: #FFFFFF;
 }
 
+/* Preserve the lock screen bezel. The working app needs the space for controls. */
+.phone:not(.phone-lock) { padding: 3px; border-radius: 22px; }
+.phone:not(.phone-lock) .phone-body { border-radius: 19px; }
+.phone:not(.phone-lock) .phone-status { display: none; }
+
 .phone-status {
   display: flex;
   align-items: center;
@@ -419,7 +420,7 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px 12px;
+  padding: 10px 14px;
   font-weight: 650;
 }
 
@@ -555,16 +556,6 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   to { transform: scaleX(1); }
 }
 
-.loss-line {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: var(--bad);
-  font-weight: 600;
-}
-
-.loss-line > .icon { margin-top: 2px; }
-
 /* Behind the scenes log */
 
 .console {
@@ -588,16 +579,15 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   border: 0;
   border-top: 1px solid var(--night-line);
   background: transparent;
-  font-family: var(--mono);
   font-size: var(--text-footnote);
   line-height: 1.4;
   text-align: left;
   transition: background-color var(--change) ease;
 }
 
-.log-time { grid-area: time; color: var(--night-muted); }
+.log-time { grid-area: time; font-family: var(--mono); color: var(--night-muted); }
 .log-event { grid-area: event; color: var(--marker); font-weight: 600; }
-.log-detail { grid-area: detail; overflow-wrap: break-word; overflow-wrap: anywhere; font-size: 0.875rem; }
+.log-detail { grid-area: detail; overflow-wrap: break-word; overflow-wrap: anywhere; font-size: var(--text-callout); }
 .log-mark { grid-area: mark; }
 
 .log-row:enabled:active { background: #232631; }
@@ -611,7 +601,7 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 .console-feedback {
   padding: 12px 16px 14px;
   border-top: 1px solid var(--night-line);
-  color: #F5C3BE;
+  color: var(--marker-soft);
   font-size: var(--text-callout);
 }
 
@@ -687,7 +677,6 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 .lesson-why { color: var(--ink-2); }
 .lesson-ask { display: grid; gap: 8px; }
 .lesson-ask-lead { color: var(--muted); font-size: var(--text-callout); font-weight: 600; }
-.score { color: var(--ink-2); }
 
 .roadmap { display: grid; gap: 4px; }
 
@@ -721,22 +710,6 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 /* Gate */
 
 .gate { display: grid; gap: 20px; }
-
-.next-cases { display: grid; gap: 10px; }
-.next-cases-title { color: var(--muted); font-size: var(--text-callout); font-weight: 600; }
-.next-cases ul { display: grid; gap: 10px; }
-.next-cases li { display: flex; gap: 12px; align-items: flex-start; font-weight: 600; }
-.next-cases li .icon { flex: none; margin-top: 1px; color: var(--ink); }
-
-.gate-question {
-  margin-bottom: -6px;
-  font-family: var(--display);
-  font-size: 1.375rem;
-  line-height: 1.22;
-  font-weight: 700;
-}
-
-.gate-disclosure { display: grid; gap: 10px; color: var(--ink-2); }
 
 .test-summary {
   padding: 4px 16px 12px;
@@ -810,7 +783,7 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 }
 
 #result-band[data-result=pass] { background: var(--ok-soft); color: var(--ok); }
-#result-band[data-result=fail], #result-band[data-result=lost] { background: var(--bad-soft); color: var(--bad); }
+#result-band[data-result=fail] { background: var(--bad-soft); color: var(--bad); }
 
 .result-heading { display: flex; align-items: center; gap: 8px; }
 .result-heading .icon { width: 24px; height: 24px; }
@@ -872,15 +845,25 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 .wordmark { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 1.125rem; font-weight: 700; }
 .wordmark::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--marker); box-shadow: inset 0 0 0 1.5px var(--ink); }
 
-.intro-hero { display: grid; gap: 18px; margin: auto 0 22px; padding-top: 16px; }
+.intro-hero { display: grid; gap: 18px; margin: auto 0; padding-top: 16px; }
 .intro-scene { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; gap: 10px; margin-bottom: 4px; }
 .intro-robot { display: block; width: 76px; height: 76px; }
 .intro-claim { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
 #intro-title { font-size: 2.25rem; line-height: 1.06; letter-spacing: -0.02em; }
 #intro-purpose { color: var(--ink-2); }
-#intro-road-title { color: var(--muted); font-size: var(--text-callout); font-weight: 600; }
-#intro-rule { color: var(--muted); font-size: var(--text-callout); }
 #intro [data-intro-start] { margin-top: 10px; }
+
+@media (max-height: 760px) {
+  .screen-body { gap: 14px; }
+  .screen > h1 { margin: 6px 0 12px; }
+  .decision-group .choice-detail { display: none; }
+  .app-screen { padding: 12px 14px; }
+  .app-bar { padding-block: 8px; }
+  .content { padding-bottom: 18px; }
+  .phone-lock .notice { padding-top: 8px; padding-bottom: 8px; }
+  #start[data-view=launched] .task { font-size: var(--text-callout); }
+  .intro-hero { gap: 14px; padding-top: 8px; }
+}
 
 /* Motion. Every resting state above is the end state, so reduced motion shows the finished picture. */
 
@@ -894,10 +877,8 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   .screen.is-entering .screen-body > :nth-child(4) { animation-delay: 210ms; }
   .screen.is-entering .screen-body > :nth-child(n+5) { animation-delay: 250ms; }
 
-  .life.is-lost-now { animation: life-lost 420ms ease-out both; }
   .log-row[data-state=wrong] { animation: nudge 260ms ease-out both; }
   .lesson-rule > span { animation: mark 640ms 420ms cubic-bezier(0.6, 0, 0.3, 1) both; }
-  .ai-admission { animation: enter 380ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
   /* Notifications drop in from the top of the phone, one after another. */
   #customer-message { animation: notice-in 460ms 700ms cubic-bezier(0.2, 0.8, 0.2, 1.1) both; }
@@ -923,24 +904,15 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   .robot[data-face=wrong] .robot-sweat { animation: drop 520ms 1000ms ease-in both; }
   .robot[data-face=wrong] { animation: shake 420ms 900ms ease-in-out both; }
 
-  /* Intro: one choreographed opening, then the same crossing out, a little slower. */
+  /* The cover presents the claim without revealing the outcome. */
   #intro > *, .intro-hero > * { animation: enter 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   #intro > .wordmark { animation-delay: 0ms; }
   .intro-scene > .intro-claim { animation: enter 520ms 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   .intro-hero > :nth-child(2) { animation-delay: 380ms; }
   .intro-hero > :nth-child(3) { animation-delay: 480ms; }
   #intro > :nth-child(3) { animation-delay: 540ms; }
-  #intro > :nth-child(4) { animation-delay: 600ms; }
-  #intro > :nth-child(5) { animation-delay: 660ms; }
-  #intro > :nth-child(6) { animation-delay: 720ms; }
   .intro-hero > .intro-scene, #intro > .intro-hero { animation: none; }
-  .intro-robot .robot[data-face=wrong] { animation: nod 620ms 60ms ease-out both, shake 460ms 1800ms ease-in-out; }
   .intro-robot .robot .robot-bulb { animation: bulb 700ms linear 3 1000ms; }
-  .intro-claim[data-mood=wrong] .ai-quote { animation-delay: 1050ms; animation-duration: 760ms; }
-  .intro-robot .robot[data-face=wrong] .face-claim { animation-delay: 1800ms; }
-  .intro-robot .robot[data-face=wrong] .face-wrong { animation-delay: 1800ms; }
-  .intro-robot .robot[data-face=wrong] .robot-sweat { animation-delay: 1900ms; }
-  .intro-claim[data-mood=wrong] .ai-verdict { animation-delay: 1880ms; }
   #intro.is-leaving { animation: leave 220ms ease-in both; }
 }
 
@@ -1010,11 +982,6 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
   from { opacity: 0; transform: translateY(-4px); }
   30% { opacity: 1; }
   to { opacity: 1; transform: none; }
-}
-
-@keyframes life-lost {
-  0% { transform: scale(1.3); }
-  100% { transform: scale(1); }
 }
 
 @keyframes nudge {
