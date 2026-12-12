@@ -29,7 +29,7 @@ After chapter 3 an optional screen names two full-version cases and asks whether
 - **No dependencies, no build, no network.** Three static files: `index.html`, `app.js`, `styles.css`.
 - **Everything runs in the browser.** `localStorage` keeps a flag for the intro and, after the full-version question, a small test summary on that phone only: `applab-test-ozeti` (latest) and `applab-test-ozetleri` (last 50). The summary holds the answer, the business picked, whether the app was launched untested, mistakes and restarts per chapter. A tester can read it under "Test özeti" on the last screen or with `applabTestOzeti()` in the browser console.
 - **Works on older iPhones.** No `Object.hasOwn`; the code uses `Object.prototype.hasOwnProperty.call`.
-- **One embedded font.** The interface uses [Onest](https://github.com/google/fonts/tree/main/ofl/onest) (SIL Open Font License 1.1), subset to Turkish and embedded in `styles.css`, so it needs no network and no extra file.
+- **Two embedded fonts.** Body text uses [Onest](https://github.com/google/fonts/tree/main/ofl/onest) and headings use [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) (both SIL Open Font License 1.1). Each is subset to Turkish and embedded in `styles.css`, so they need no network and no extra file.
 - **Built for small screens.** Phone-first layout, 44 px minimum touch targets, and motion that respects `prefers-reduced-motion`.
 - **Accessible structure.** Screens use labelled sections, one progress bar with ARIA values, lives announced as an image label, and focus moves to each new screen's title.
 - **Explains every choice.** Right and wrong options both get a short reason, so the game teaches the check, not just the answer.
