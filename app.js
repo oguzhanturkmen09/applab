@@ -693,7 +693,7 @@ function primaryAction(game) {
         active("Devam et", { next: "b3-kapi" }),
       ][chapter - 1];
     case "gate":
-      return view === "question" ? null : active("Bölüm 3’e dön", { next: "b3-complete" });
+      return view === "question" ? null : active("Ana ekrana dön", { id: "to-intro", perform: "returnHome" });
   }
   return null;
 }
@@ -1390,9 +1390,7 @@ function mountApp(doc) {
       add("Yeniden başlatma", String(summary.bolumler.reduce((sum, item) => sum + item.yenidenBaslatma, 0)));
       add("Kayıt", game.summarySaved ? "Bu telefona kaydedildi" : "Kaydedilemedi");
       details.append(rows);
-      const returns = element("div", "gate-returns");
-      returns.append(secondary("Bölüm 1’i yeniden oyna", "start"));
-      wrapper.append(copy, details, returns);
+      wrapper.append(copy, details);
     }
     body.append(wrapper);
   }
@@ -1479,6 +1477,10 @@ function mountApp(doc) {
     const button = primary;
     button.onclick = action.form ? null : event => {
       if (button !== primary || button.disabled || event.detail > 1) return;
+      if (action.perform === "returnHome") {
+        returnHome();
+        return;
+      }
       if (action.perform) {
         if (!game[action.perform]()) return;
         const focus = {
@@ -1592,6 +1594,23 @@ function mountApp(doc) {
     byId("start-title").focus({ preventScroll: true });
   }
 
+  // "Ana ekrana dön": fresh run (chapter 1 start also renews the session id) back on the cover.
+  function returnHome() {
+    game.enter("start");
+    intro.classList.remove("is-leaving");
+    app.dataset.mode = "intro";
+    for (const root of gameRoots) {
+      root.hidden = true;
+      root.inert = true;
+    }
+    start.classList.remove("active");
+    intro.inert = false;
+    intro.hidden = false;
+    content.scrollTop = 0;
+    intro.scrollTop = 0;
+    byId("intro-title").focus({ preventScroll: true });
+  }
+
   win.applabKapiSayac = game.gateCounts;
   win.applabTestOzeti = () => {
     try {
@@ -1601,47 +1620,32 @@ function mountApp(doc) {
     }
   };
 
-  let introSeen = false;
-  try {
-    introSeen = storage !== null && storage.getItem("applab-intro-seen") === "1";
-  } catch {
-    // A blocked store defaults to the first-visit view.
-  }
-
   for (const slot of doc.querySelectorAll("[data-robot]")) slot.append(robot(slot.dataset.robot));
 
-  if (introSeen) {
-    openGame();
-  } else {
-    app.dataset.mode = "intro";
-    for (const root of gameRoots) {
-      root.hidden = true;
-      root.inert = true;
-    }
-    start.classList.remove("active");
-    byId("intro-road-title").after(renderRoadmap({ introduction: true }));
-    intro.querySelector("[data-intro-start]").addEventListener("click", () => {
-      if (app.dataset.mode !== "intro" || intro.classList.contains("is-leaving")) return;
-      try {
-        if (storage) storage.setItem("applab-intro-seen", "1");
-      } catch {
-        // Storage is optional for starting the game.
-      }
-      const still = typeof win.matchMedia === "function" && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (still) {
-        openGame();
-        return;
-      }
-      intro.classList.add("is-leaving");
-      win.setTimeout(() => {
-        intro.classList.remove("is-leaving");
-        openGame();
-      }, 220);
-    });
-    intro.hidden = false;
-    app.hidden = false;
-    byId("intro-title").focus({ preventScroll: true });
+  // The cover screen opens every visit, so the next tester on the same phone sees it too.
+  app.dataset.mode = "intro";
+  for (const root of gameRoots) {
+    root.hidden = true;
+    root.inert = true;
   }
+  start.classList.remove("active");
+  byId("intro-road-title").after(renderRoadmap({ introduction: true }));
+  intro.querySelector("[data-intro-start]").addEventListener("click", () => {
+    if (app.dataset.mode !== "intro" || intro.classList.contains("is-leaving")) return;
+    const still = typeof win.matchMedia === "function" && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) {
+      openGame();
+      return;
+    }
+    intro.classList.add("is-leaving");
+    win.setTimeout(() => {
+      intro.classList.remove("is-leaving");
+      openGame();
+    }, 220);
+  });
+  intro.hidden = false;
+  app.hidden = false;
+  byId("intro-title").focus({ preventScroll: true });
 }
 
 if (typeof document !== "undefined") mountApp(document);

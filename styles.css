@@ -784,7 +784,6 @@ h1[tabindex="-1"]:focus, .gate-disclosure:focus, h2[tabindex="-1"]:focus { outli
 .test-summary dt { color: var(--muted); }
 .test-summary dd { font-weight: 600; overflow-wrap: break-word; overflow-wrap: anywhere; }
 
-.gate-returns { display: grid; justify-items: start; }
 
 /* Action bar */
 
