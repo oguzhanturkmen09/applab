@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "2026-12-12-pilot.2";
+const APP_VERSION = "2026-12-12-pilot.3";
 const ORDER_DELAY_MS = 2400;
 const PILOT_THEME = "kuafor";
 const SUMMARY_KEY = "applab-test-ozeti";
@@ -71,7 +71,8 @@ const chapterContent = {
     outcome: "İlk düzeltme bütün saatleri kapattı. Son sürümde Elif 10:30’da kaldı, Can 11:00’e randevu aldı.",
   },
 };
-const gateChoices = { evet: "İlgileniyorum", hayir: "İlgilenmiyorum", gec: "Geç" };
+const gateChoices = { evet: "Evet, oynamak isterim", hayir: "Hayır, istemem", gec: "Geç" };
+const replayChoices = { tekrar: "Tekrar oyna", gec: "Geç" };
 const chapterKeys = Object.keys(chapterContent);
 const screenId = (chapter, kind) => chapter === 1 ? kind : chapterKeys[chapter - 1] + "-" + kind;
 const screens = {};
@@ -119,14 +120,11 @@ function createGateCounter() {
       counts[key]++;
       return true;
     },
-    decrement(key) {
-      if (hasOwn(counts, key) && counts[key] > 0) counts[key]--;
-    },
     snapshot() { return { ...counts }; },
   };
 }
 
-function buildTestSummary({ chapters, theme, firstDecision, answer, time, session, started, step }) {
+function buildTestSummary({ chapters, theme, firstDecision, finish, time, session, started, step }) {
   return {
     surum: APP_VERSION,
     oturum: session,
@@ -134,8 +132,17 @@ function buildTestSummary({ chapters, theme, firstDecision, answer, time, sessio
     zaman: time,
     sureSaniye: Math.max(0, Math.floor((Date.parse(time) - Date.parse(started)) / 1000)),
     sonAdim: step,
-    kapiCevabi: answer,
-    kapiCevabiMetni: gateChoices[answer] || null,
+    anaOyunSaniye: finish.seconds,
+    devamTercihi: finish.choice,
+    devamBasladi: finish.practice.evidence.size > 0,
+    devamTamamlandi: finish.practice.completed,
+    devamYaridaGecti: finish.skipped,
+    devamSurumu: finish.practice.version || null,
+    devamKararlari: finish.practice.decisions.slice(),
+    yeniVakaSorusuGoruldu: finish.view === "question" || finish.view === "end",
+    yeniVakaIlgisi: finish.interest,
+    kapiCevabi: finish.interest,
+    kapiCevabiMetni: gateChoices[finish.interest] || null,
     isletme: theme,
     ilkYayinKarari: firstDecision,
     testEtmedenYayin: firstDecision === null ? null : firstDecision !== "doğruladı",
@@ -244,11 +251,13 @@ function createGame({
   const initialOrder = () => ({ view: "order", theme: PILOT_THEME, name: "", check: null });
   let order = initialOrder();
   let firstDecision = null;
-  let gateView = "question";
+  const finish = {
+    view: "result", seconds: null, choice: null, skipped: false, interest: null,
+    practice: newChapterState(),
+  };
   let launchedBlind = false;
   let summary = null;
   let summarySaved = false;
-  let gateAnswer = null;
   const session = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const started = now().toISOString();
 
@@ -270,7 +279,7 @@ function createGame({
   const game = {
     chapters,
     get current() { return current; },
-    get state() { return chapters[current.chapter - 1]; },
+    get state() { return finish.view === "practice" ? finish.practice : chapters[current.chapter - 1]; },
     get order() { return order; },
     get theme() { return orderThemes[order.theme]; },
     get launchedBlind() { return launchedBlind; },
@@ -278,14 +287,14 @@ function createGame({
     get summarySaved() { return summarySaved; },
     checkpoint(step = current.id + "." + game.view) {
       summary = buildTestSummary({
-        chapters, theme: order.theme, firstDecision, answer: gateAnswer, time: now().toISOString(),
+        chapters, theme: order.theme, firstDecision, finish, time: now().toISOString(),
         session, started, step,
       });
       summarySaved = saveTestSummary(storage, summary);
     },
     get view() {
       const s = game.state;
-      if (current.kind === "gate") return gateView;
+      if (current.kind === "gate") return finish.view;
       if (current.kind === "complete") return "complete";
       if (current.kind === "discovery") return s.log === null ? "find" : "found";
       if (current.kind === "verify") return s.preview ? "checking" : "repeat";
@@ -320,6 +329,7 @@ function createGame({
     next() {
       if (current.kind !== "complete" || !game.state.completed) return false;
       current = current.chapter === chapterKeys.length ? screens.gate : screens[screenId(current.chapter + 1, "start")];
+      if (current.kind === "gate") finish.seconds = Math.max(0, Math.floor((now() - Date.parse(started)) / 1000));
       return true;
     },
     replay() {
@@ -472,7 +482,8 @@ function createGame({
 
     // B3: version 0 accepts everything, 1 refuses everything, 2 checks capacity.
     slotAction(action, value) {
-      if (current.id !== "b3-start") return false;
+      const practice = finish.view === "practice";
+      if (current.id !== "b3-start" && !practice) return false;
       const s = game.state;
       const board = s.schedule;
       const trials = board.attempts;
@@ -528,6 +539,17 @@ function createGame({
         recordDecision(s, "deneme", value + (accepted ? " kabul" : " ret"), null);
         return true;
       }
+      if (practice) {
+        if (action !== "approve" && action !== "report") return false;
+        if (!both || !s.evidence.has("elif")) {
+          recordDecision(s, "eksik kontrol", action, false);
+          return suggest(s, !both ? "İki saati de dene." : "Takvimde 10:30 kaydını aç.");
+        }
+        recordDecision(s, "karar", action, (action === "approve") === (!trials[BUSY] && trials[FREE] && preserved));
+        s.completed = true;
+        finish.view = "verdict";
+        return true;
+      }
       if (action === "report") {
         if (!hasOwn(trials, BUSY) || (s.version === 1 && !both)) {
           recordDecision(s, "bildirim", "eksik kanıt", false);
@@ -546,10 +568,31 @@ function createGame({
         "Takvimde 10:30’u aç. Kayıt kimin adına?");
     },
 
-    answerGate(choice) {
-      if (current.kind !== "gate" || gateView !== "question" || !gateCounter.increment(choice)) return false;
-      gateAnswer = choice;
-      gateView = "explanation";
+    // The optional replay uses a separate calendar and never overwrites the pilot run.
+    gateAction(action, value) {
+      if (current.kind !== "gate") return false;
+      if (finish.view === "result" && action === "continue" && hasOwn(replayChoices, value)) {
+        finish.choice = value;
+        if (value === "tekrar") {
+          finish.practice.version = Math.random() < 0.5 ? 1 : 2;
+          finish.practice.schedule = newSchedule(["Elif"]);
+          finish.view = "practice";
+        } else finish.view = "question";
+        return true;
+      }
+      if (finish.view === "practice") {
+        if (action !== "skip") return game.slotAction(action, value);
+        finish.skipped = true;
+        finish.view = "question";
+        return true;
+      }
+      if (finish.view === "verdict" && action === "finish") {
+        finish.view = "question";
+        return true;
+      }
+      if (finish.view !== "question" || action !== "interest" || !gateCounter.increment(value)) return false;
+      finish.interest = value;
+      finish.view = "end";
       return true;
     },
   };
@@ -604,6 +647,9 @@ function mountApp(doc) {
   }
   const start = byId("start");
   const hint = byId("hint");
+  const skipPractice = control("Geç", "skip", undefined, "secondary");
+  skipPractice.hidden = true;
+  hint.parentElement.append(skipPractice);
   const actionBar = byId("action-bar");
   const gameChrome = [doc.querySelector(".chrome"), actionBar];
   const gameRoots = [...gameChrome, ...content.querySelectorAll(".screen")];
@@ -974,7 +1020,8 @@ function mountApp(doc) {
   function act(action, value) {
     const { kind, key } = game.current;
     let changed;
-    if (kind === "complete") changed = action === "next" ? game.next() : game.replay();
+    if (kind === "gate") changed = game.gateAction(action, value);
+    else if (kind === "complete") changed = action === "next" ? game.next() : game.replay();
     else if (action === "rewind") changed = game.tryFirst();
     else if (key === "b1") changed = game.bookingAction(action, value);
     else if (key === "b2") changed = game.cancelAction(action, value);
@@ -1109,7 +1156,7 @@ function mountApp(doc) {
     if (board.report) return renderReport(body);
     const hasElif = board.slots[BUSY].length > 0;
     const claim = ["Saatleri kontrol ettim.", "Düzelttim. Çakışma yok.", "Yeni sürüm hazır."][s.version];
-    body.append(ai(claim, { mood: "claim" }));
+    if (game.view !== "practice") body.append(ai(claim, { mood: "claim" }));
     const task = !hasElif ? "Salonda tek koltuk var. Elif 10:30’a randevu istiyor."
       : board.tab !== "book" ? "10:30’da kimin randevusu var?"
       : "Elif 10:30’u aldı. Can da o saati istiyor. Olmazsa 11:00’e gelebilir.";
@@ -1173,45 +1220,101 @@ function mountApp(doc) {
     return road;
   }
 
+  function renderResult(body, summary) {
+    const first = {
+      "hiç denemedi": "Önce yayına aldın. Geri sarınca kaydın kaybolduğunu gördün.",
+      "denedi ama doğrulamadı": "Kaydı ekledin ama kontrol etmeden yayına aldın. Sonra kaybı fark ettin.",
+      "doğruladı": "Yayına almadan önce kaydın kaybolduğunu fark ettin.",
+    };
+    const cancellation = summary.bolumler[chapterKeys.indexOf("b2")];
+    const conflict = summary.bolumler[chapterKeys.indexOf("b3")];
+    const discovery = conflict.kararlar.find(d => d.surum === 1 && d.adim === "kanıt" && d.basarili);
+    const notes = [
+      first[summary.ilkYayinKarari],
+      cancellation.gereksizHataBildirimi
+        ? "Önce hata bildirdin. Sonra yarınki kaydın korunduğunu onayladın."
+        : "Yarınki kaydı kontrol ettin. Gereksiz hata bildirmedin.",
+      discovery && discovery.ipuclu
+        ? "İpucu aldıktan sonra boş saatin de kapandığını gösterdin."
+        : "Boş saatin de kapandığını ipucu almadan yakaladın.",
+    ];
+    const list = element("ol", "result-notes");
+    notes.forEach((text, index) => {
+      const item = element("li");
+      item.append(element("span", "roadmap-marker", String(index + 1)), element("p", "", text));
+      list.append(item);
+    });
+    body.append(list, ai("Son vakayı tekrar oynayalım mı? Bu kez sürümü sen bul."));
+    const actions = element("div", "decision-pair");
+    for (const [key, label] of Object.entries(replayChoices)) {
+      actions.append(control(label, "continue", key, "choice"));
+    }
+    body.append(actions);
+  }
+
   function renderGate(body) {
-    const question = game.view === "question";
-    byId("gate-title").textContent = question ? "Tüm bölümleri bitirdin" : "Teşekkürler";
-    const wrapper = element("div", "gate");
-    if (question) {
-      wrapper.append(element("p", "lead", "Yeni vakalar hazırlarsak ilgini çeker mi?"));
-      const group = element("div", "choice-group gate-actions");
+    const summary = game.summary;
+    const titles = {
+      result: "Neleri fark ettin?",
+      practice: "Bu sürüm hazır mı?",
+      verdict: "Tekrarın sonucu",
+      question: "Yeni vakalar çıkarsa oynamak ister misin?",
+      end: "Sıra senin uygulamanda",
+    };
+    byId("gate-title").textContent = keepLastWords(titles[game.view]);
+    if (game.view === "result") return renderResult(body, summary);
+    if (game.view === "practice") return renderSlots(body);
+    if (game.view === "verdict") {
+      const decisions = summary.devamKararlari;
+      const last = decisions[decisions.length - 1];
+      const reason = summary.devamSurumu === 1
+        ? "11:00 boştu ama Can randevu alamadı. Bu sürümde hata vardı."
+        : "Elif’in saati korundu, Can 11:00’i aldı. Bu sürüm hazırdı.";
+      body.append(said(last.secim === "approve" ? "Sürümü onayladım." : "Hata bildirdim."),
+        ai(reason), element("h2", "lesson-rule", last.basarili ? "Doğru karar verdin." : "Bu kez sonuç farklı çıktı."));
+      return;
+    }
+    if (game.view === "question") {
+      body.append(element("p", "lead", game.summarySaved
+        ? "Bu soru isteğe bağlı. Yanıtın yalnızca bu cihazda saklanır."
+        : "Bu soru isteğe bağlı. Bu cihazda yanıtın kaydedilemiyor."));
+      const group = element("div", "choice-group");
       for (const [key, label] of Object.entries(gateChoices)) {
-        const button = choice(label, null, () => {
-          if (game.answerGate(key)) draw({ focus: "heading" });
-        });
+        const button = control(label, "interest", key, "choice");
         button.dataset.gateChoice = key;
         group.append(button);
       }
-      wrapper.append(group);
-    } else {
-      const details = element("details", "test-summary");
-      details.append(element("summary", "", "Test özeti"));
-      const rows = element("dl");
-      const add = (label, value) => rows.append(element("dt", "", label), element("dd", "", value));
-      add("İlk karar", game.summary.ilkYayinKarari || "—");
-      add("İpucu", String(game.summary.ipucuSayisi));
-      add("Kayıt", game.summarySaved ? "Bu telefona kaydedildi" : "Kaydedilemedi");
-      details.append(rows);
-      wrapper.append(details);
+      body.append(group);
+      return;
     }
-    body.append(wrapper);
+    const rule = element("h2", "lesson-rule");
+    rule.append(element("span", "", "“Düzelttim” dediğinde aynı işlemi tekrar dene."));
+    body.append(rule, element("p", "lead", "Sonra daha önce çalışan bir şeyi kontrol et. Hâlâ çalışıyor mu?"));
+    const details = element("details", "test-summary");
+    details.append(element("summary", "", "Test özeti"));
+    const rows = element("dl");
+    const add = (label, value) => rows.append(element("dt", "", label), element("dd", "", value));
+    add("İlk karar", summary.ilkYayinKarari);
+    add("İpucu", String(summary.ipucuSayisi));
+    add("Tekrar", summary.devamTamamlandi ? "Tamamlandı" : summary.devamYaridaGecti ? "Yarıda bırakıldı" : "Geçildi");
+    add("Yeni vakalar", summary.kapiCevabiMetni);
+    add("Kayıt", game.summarySaved ? "Bu cihaza kaydedildi" : "Kaydedilemedi");
+    details.append(rows);
+    body.append(details);
   }
 
   function renderChrome() {
     const { chapter, kind, key } = game.current;
     const gate = kind === "gate";
-    const labels = { discovery: "Kanıtı incele", request: "Düzeltme iste", verify: "Yeni sürüm", complete: "Bölüm sonu", gate: "Son adım" };
+    const gateLabels = { result: "Sonucun", practice: "Tekrar", verdict: "Tekrar", question: "Görüşün", end: "AppLab" };
+    const labels = { discovery: "Kanıtı incele", request: "Düzeltme iste", verify: "Yeni sürüm", complete: "Bölüm sonu", gate: gateLabels[game.view] };
     const round = key === "b3" && game.state.version ? game.state.version + ". düzeltme" : "Kuaför";
     byId("slogan").textContent = labels[kind] || round;
     byId("progress-label").textContent = gate ? "" : "Bölüm " + chapter + "/" + chapterKeys.length;
     const ratio = Math.round(progressRatio(game) * 100);
     byId("progress").setAttribute("aria-valuenow", String(ratio));
     byId("progress-fill").style.width = ratio + "%";
+    skipPractice.hidden = game.view !== "practice";
     hint.hidden = game.state.hintLevel >= game.hints.length;
     hint.textContent = game.state.hintLevel ? "Bir ipucu daha" : "İpucu";
   }
@@ -1236,7 +1339,11 @@ function mountApp(doc) {
       actionSlot.append(row);
     }
     if (kind === "gate") {
-      if (game.view === "explanation") main("Ana ekrana dön", "home").onclick = returnHome;
+      if (game.view === "end") main("Ana ekrana dön", "home").onclick = returnHome;
+      if (game.view === "verdict") main("Tekrarı bitir", "finish");
+      if (game.view === "practice") {
+        pair(control("Hata bildir", "report", undefined, "outline"), main("Onayla", "approve"));
+      }
     } else if (kind === "complete") {
       main(chapter === chapterKeys.length ? "Sonucumu gör" : "Sonraki bölüme geç", "next");
       actionSlot.append(control("Bölümü yeniden oyna", "replay", undefined, "secondary"));
@@ -1280,7 +1387,7 @@ function mountApp(doc) {
   let enterTimer = null;
   function markEntering() {
     let page = game.current.id;
-    if (page === "start") page += "|" + game.view;
+    if (page === "start" || page === "gate") page += "|" + game.view;
     if (page === "b3-start") page += "|" + game.state.version + "|" + game.state.schedule.report;
     const entering = page !== shownPage;
     shownPage = page;

@@ -690,7 +690,18 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Gate */
 
-.gate { display: grid; gap: 20px; }
+.result-notes { display: grid; gap: 12px; }
+.result-notes li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  font-size: 1rem;
+}
+.result-notes li + li { padding-top: 12px; border-top: 1px solid var(--line); }
+.result-notes .roadmap-marker { border: 0; background: var(--marker); }
+#gate .decision-pair .choice { justify-content: center; text-align: center; }
+#gate[data-view=end] .lesson-rule { margin-top: 10px; }
 
 .test-summary {
   padding: 4px 16px 12px;
