@@ -531,7 +531,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   background: var(--ink);
   transform: scaleX(0.66);
   transform-origin: left center;
-  animation: making 2400ms linear both;
+  animation: making 1650ms linear both;
 }
 
 @keyframes making {
@@ -687,6 +687,14 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 [data-status=done] .roadmap-marker { border-color: var(--ok); background: var(--ok); color: #FFFFFF; }
 [data-status=next] { color: var(--ink); font-weight: 600; }
 [data-status=next] .roadmap-marker { border-color: var(--ink); background: var(--ink); color: #FFFFFF; }
+
+/* The sample calendar uses the same surface as the real cases. */
+.sample-tab, .warm-win { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.sample-tab { min-height: 44px; justify-content: center; font-size: var(--text-callout); }
+.sample-tab[aria-current=true] { background: var(--app); color: white; border-radius: 10px; }
+.warm-win { color: var(--ok); }
+.sample-name { font-family: var(--display); font-size: var(--text-title); }
+.sample-service { color: var(--ink-2); }
 
 /* Gate */
 
@@ -886,9 +894,9 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   .robot[data-face=claim] { animation: nod 520ms 150ms ease-out both; }
 
   /* Building: each step spins, then ticks, one after another. */
-  .build-step { animation: enter 300ms calc(var(--i) * 700ms) both; }
-  .build-spin { animation: spin 700ms linear infinite, hold 1ms calc(var(--i) * 700ms + 600ms) both reverse; }
-  .build-state .icon { animation: pop 260ms calc(var(--i) * 700ms + 600ms) cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  .build-step { animation: enter 300ms calc(var(--i) * 480ms) both; }
+  .build-spin { animation: spin 700ms linear infinite, hold 1ms calc(var(--i) * 480ms + 420ms) both reverse; }
+  .build-state .icon { animation: pop 260ms calc(var(--i) * 480ms + 420ms) cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 
   /* The one deliberate moment: the claim is crossed out and the robot's face falls. */
   .ai[data-mood=wrong] .ai-quote { animation: strike 640ms 420ms cubic-bezier(0.6, 0, 0.3, 1) both; }

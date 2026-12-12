@@ -1,7 +1,7 @@
 "use strict";
 
 const APP_VERSION = "2026-12-12-pilot.4";
-const ORDER_DELAY_MS = 2400;
+const ORDER_DELAY_MS = 1650;
 const PILOT_THEME = "kuafor";
 const SUMMARY_KEY = "applab-test-ozeti";
 const SUMMARY_LIST_KEY = "applab-test-ozetleri";
@@ -90,6 +90,8 @@ const conditions = {
   refresh: "Sayfayı yenileyince kayıt kalsın.",
   device: "Salon sahibi de kaydı görebilsin.",
 };
+const preview = { customer: "Ece", day: "Yarın", time: "14:00", service: "Saç kesimi" };
+const warmupViews = ["order", "making", "calendar", "appointment", "found"];
 const BUSY = "10:30";
 const FREE = "11:00";
 
@@ -133,6 +135,7 @@ function buildTestSummary({ chapters, theme, firstDecision, finish, time, sessio
     sureSaniye: Math.max(0, Math.floor((Date.parse(time) - Date.parse(started)) / 1000)),
     sonAdim: step,
     anaOyunSaniye: finish.seconds,
+    ilkKontrolSaniye: finish.warmupSeconds,
     devamTercihi: finish.choice,
     devamBasladi: finish.practice.evidence.size > 0,
     devamTamamlandi: finish.practice.completed,
@@ -252,7 +255,7 @@ function createGame({
   let order = initialOrder();
   let firstDecision = null;
   const finish = {
-    view: "result", seconds: null, choice: null, skipped: false, interest: null,
+    view: "result", seconds: null, warmupSeconds: null, choice: null, skipped: false, interest: null,
     practice: newChapterState(),
   };
   let launchedBlind = false;
@@ -260,6 +263,10 @@ function createGame({
   let summarySaved = false;
   const session = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const started = now().toISOString();
+
+  function elapsedSeconds() {
+    return Math.max(0, Math.floor((now() - Date.parse(started)) / 1000));
+  }
 
   function move(kind) {
     current = screens[screenId(current.chapter, kind)];
@@ -334,7 +341,7 @@ function createGame({
     next() {
       if (current.kind !== "complete" || !game.state.completed) return false;
       current = current.chapter === chapterKeys.length ? screens.gate : screens[screenId(current.chapter + 1, "start")];
-      if (current.kind === "gate") finish.seconds = Math.max(0, Math.floor((now() - Date.parse(started)) / 1000));
+      if (current.kind === "gate") finish.seconds = elapsedSeconds();
       return true;
     },
     replay() {
@@ -354,9 +361,19 @@ function createGame({
       const pending = order;
       setTimer(() => {
         if (current.id !== "start" || order !== pending || order.view !== "making") return;
-        order.view = "ready";
+        order.view = finish.warmupSeconds === null ? "calendar" : "ready";
         onReady();
       }, ORDER_DELAY_MS);
+      return true;
+    },
+
+    // Reading a sample appointment never counts as a B1 publication test.
+    previewAction(action) {
+      if (current.id !== "start") return false;
+      const steps = { calendar: "tomorrow", appointment: "openSample", found: "today" };
+      if (!hasOwn(steps, order.view) || steps[order.view] !== action) return false;
+      if (action === "openSample") finish.warmupSeconds = elapsedSeconds();
+      order.view = { tomorrow: "appointment", openSample: "found", today: "ready" }[action];
       return true;
     },
 
@@ -614,10 +631,15 @@ function taskText(game) {
 function progressRatio(game) {
   const { chapter, kind, key } = game.current;
   if (kind === "gate") return 1;
+  const leadIn = 0.12;
+  if (key === "b1" && kind === "start") {
+    const stage = warmupViews.indexOf(game.view);
+    if (stage >= 0) return leadIn * stage / warmupViews.length;
+  }
   const pages = Object.keys(chapterContent[key].pages);
   const portion = kind === "complete" ? 1 : key === "b3" ? game.state.version / 3
     : key === "b2" && game.state.cancelled ? 0.6 : pages.indexOf(kind) / pages.length;
-  return (chapter - 1 + portion) / chapterKeys.length;
+  return leadIn + (1 - leadIn) * (chapter - 1 + portion) / chapterKeys.length;
 }
 
 function roadmapStatus(chapters, index) {
@@ -864,6 +886,37 @@ function mountApp(doc) {
     if (!rows.length) screenArea.append(element("p", "app-empty", emptyText));
   }
 
+  function renderPreview(body, view) {
+    const { wrap, screenArea } = appFrame();
+    const { customer, day, time, service } = preview;
+    if (view === "found") {
+      const reward = element("p", "warm-win", "İlk kontrol tamam");
+      reward.prepend(icon("icon-pass"));
+      body.append(reward);
+      screenArea.append(element("p", "app-title", day + " · " + time),
+        element("h2", "sample-name", customer), element("p", "sample-service", service));
+      body.append(wrap, ai("Ece’nin randevusunu buldun. Şimdi bugünün takvimine geçelim.", { mood: "claim" }));
+      return;
+    }
+    const first = view === "calendar";
+    body.append(ai(first ? "Ece yarın geliyor. Takvimde yarını aç." : "Yarını açtın! Şimdi Ece’nin adına dokun.",
+      { mood: first ? "plain" : "claim" }));
+    const days = element("div", "app-tabs");
+    const today = element("span", "sample-tab", "Bugün");
+    today.setAttribute("aria-current", String(first));
+    const tomorrow = first ? control(day, "tomorrow") : element("span", "sample-tab", day);
+    tomorrow.setAttribute("aria-current", String(!first));
+    days.append(today, tomorrow);
+    screenArea.append(days);
+    if (first) screenArea.append(element("p", "app-empty", "Bugün randevu yok."));
+    else {
+      const entry = control(customer, "openSample", undefined, "app-control slot");
+      entry.append(element("span", "slot-result", time + "   ›"));
+      screenArea.append(entry);
+    }
+    body.append(wrap);
+  }
+
   function renderOrder(body) {
     const { view, name } = game.order;
     const theme = game.theme;
@@ -887,7 +940,7 @@ function mountApp(doc) {
     if (view === "making") {
       body.append(ai("Yapıyorum…", { id: "order-ai", mood: "work" }));
       const steps = element("ol", "build-steps");
-      const stepNames = [`${theme.app} ekranını çiziyorum`, "Kayıt butonunu bağlıyorum", "Kendimi test ediyorum"];
+      const stepNames = ["Takvimi hazırlıyorum", "Randevuları ekliyorum", "Uygulamayı açıyorum"];
       stepNames.forEach((name, index) => {
         const step = element("li", "build-step");
         step.style.setProperty("--i", String(index));
@@ -904,6 +957,8 @@ function mountApp(doc) {
       body.append(track);
       return;
     }
+
+    if (warmupViews.includes(view)) return renderPreview(body, view);
 
     if (view === "ready") {
       body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", mood: "claim" }));
@@ -1027,6 +1082,7 @@ function mountApp(doc) {
     let changed;
     if (kind === "gate") changed = game.gateAction(action, value);
     else if (kind === "complete") changed = action === "next" ? game.next() : game.replay();
+    else if (game.current.id === "start" && warmupViews.includes(game.view)) changed = game.previewAction(action);
     else if (action === "rewind") changed = game.tryFirst();
     else if (key === "b1") changed = game.bookingAction(action, value);
     else if (key === "b2") changed = game.cancelAction(action, value);
@@ -1317,8 +1373,10 @@ function mountApp(doc) {
     const gateLabels = { result: "Sonucun", practice: "Tekrar", verdict: "Tekrar", question: "Görüşün", end: "AppLab" };
     const labels = { discovery: "Kanıtı incele", request: "Düzeltme iste", verify: "Yeni sürüm", complete: "Bölüm sonu", gate: gateLabels[game.view] };
     const round = key === "b3" && game.state.version ? game.state.version + ". düzeltme" : "Kuaför";
-    byId("slogan").textContent = labels[kind] || round;
-    byId("progress-label").textContent = gate ? "" : "Bölüm " + chapter + "/" + chapterKeys.length;
+    const warmup = game.current.id === "start" && warmupViews.includes(game.view);
+    const warmLabel = { calendar: "1 / 2", appointment: "2 / 2", found: "2 / 2" };
+    byId("slogan").textContent = warmup ? "İlk kontrol" : labels[kind] || round;
+    byId("progress-label").textContent = warmup ? warmLabel[game.view] || "" : gate ? "" : "Vaka " + chapter + "/" + chapterKeys.length;
     const ratio = Math.round(progressRatio(game) * 100);
     byId("progress").setAttribute("aria-valuenow", String(ratio));
     byId("progress-fill").style.width = ratio + "%";
@@ -1356,6 +1414,7 @@ function mountApp(doc) {
       main(chapter === chapterKeys.length ? "Sonucumu gör" : "Sonraki bölüme geç", "next");
       actionSlot.append(control("Bölümü yeniden oyna", "replay", undefined, "secondary"));
     } else if (id === "start") {
+      if (game.view === "found") main("Bugüne geç", "today");
       if (game.view === "launched") main("Geri sar, önce dene", "rewind");
       if (game.view === "trying") {
         const add = main("Kayıt ekle", "add");
@@ -1384,7 +1443,10 @@ function mountApp(doc) {
   const startTitles = {
     order: "Uygulamanı sipariş et",
     making: "Uygulama hazırlanıyor",
-    ready: "Uygulama hazır",
+    calendar: "Ece ne zaman geliyor?",
+    appointment: "Ece ne yaptıracak?",
+    found: "Yarın saat 14:00’te",
+    ready: "Yayına hazır mı?",
     launched: "Ertesi sabah",
     trying: "Önce sen dene",
     added: "Kayıt eklendi",
