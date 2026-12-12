@@ -256,7 +256,7 @@ const gateExplanation = [
 
 const chapterKeys = Object.keys(chapterContent);
 const stepKeys = ["start", "discovery", "request", "solution", "complete"];
-const stepLabels = ["Yakala", "Bul", "İste", "Kontrol et", "Bitir"];
+const stepLabels = ["Hatayı yakala", "Nedenini bul", "Düzeltme iste", "Çözümü kontrol et", "Bölüm sonu"];
 const TOTAL_STEPS = chapterKeys.length * stepKeys.length;
 
 function screenId(chapter, step) {
@@ -744,7 +744,7 @@ function mountApp(doc) {
     const text = element("p", "", message);
     if (id) text.id = id;
     if (confirmed) text.append(" ", icon("icon-check", "icon icon-inline"));
-    bubble.append(element("span", "ai-label", "Yapay zekâ"), text);
+    bubble.append(element("span", "visually-hidden", "Yapay zekâ: "), text);
     const avatar = icon(embarrassed ? "avatar-embarrassed" : "avatar-confident", "avatar");
     avatar.setAttribute("viewBox", "0 0 48 48");
     line.append(avatar, bubble);
@@ -825,7 +825,7 @@ function mountApp(doc) {
       const options = element("div", "choice-group");
       options.id = "order-options";
       for (const [key, value] of Object.entries(orderThemes)) {
-        const button = choice(value.option, "icon-arrow", () => {
+        const button = choice(value.option, null, () => {
           if (game.placeOrder(key)) draw({ focus: "heading" });
         });
         button.dataset.order = key;
@@ -852,11 +852,11 @@ function mountApp(doc) {
       appendTask(body);
       const group = element("div", "choice-group decision-group");
       group.id = "launch-decision";
-      const launch = choice("Yayına al", "icon-arrow", () => {
+      const launch = choice("Yayına al", null, () => {
         if (game.launch()) draw({ focus: "heading" });
       }, { detail: "Müşteriler hemen kullanmaya başlasın." });
       launch.dataset.decision = "launch";
-      const test = choice("Önce kendim deneyeyim", "icon-arrow", () => {
+      const test = choice("Önce kendim deneyeyim", null, () => {
         if (game.tryFirst()) draw({ focus: "field-input" });
       }, { detail: "Bir kayıt ekleyip bakayım." });
       test.dataset.decision = "try";
@@ -932,14 +932,14 @@ function mountApp(doc) {
         ["device", theme.ownerPhone, "İşletme sahibi kaydı görüyor mu?"],
       ];
       for (const [method, label, detail] of options) {
-        const button = choice(label, "icon-arrow", () => {
+        const button = choice(label, null, () => {
           if (game.checkBooking(method)) draw({ focus: "primary" });
         }, { detail });
         button.dataset.check = method;
         group.append(button);
       }
       if (!game.launchedBlind) {
-        const launch = choice("Yeterli, yayına al", "icon-arrow", () => {
+        const launch = choice("Yeterli, yayına al", null, () => {
           if (game.launch()) draw({ focus: "heading" });
         }, { detail: "Ekranda görünüyor, sorun yok." });
         launch.dataset.decision = "launch";
@@ -1185,7 +1185,7 @@ function mountApp(doc) {
       marker.setAttribute("aria-hidden", "true");
       if (status === "done") marker.append(icon("icon-check"));
       else marker.textContent = String(index + 1);
-      const suffix = introduction ? "" : { done: " · bitti", next: " · sıradaki", later: "" }[status];
+      const suffix = introduction ? "" : { done: ", bitti", next: ", sıradaki", later: "" }[status];
       stop.append(marker, element("span", "", chapterContent[key].road + suffix));
       road.append(stop);
     });
@@ -1204,9 +1204,13 @@ function mountApp(doc) {
     };
     stats.append(tile("Kalan hak", `${state.lives}/${MAX_LIVES}`), tile("Yanlış seçim", String(state.totalMistakes)));
     const lesson = element("div", "lesson");
-    const prefixes = ["Öğrendin:", "Neden önemli:", "Gerçek hayatta sor:"];
-    chapterContent[key].lesson.forEach((sentence, index) => lesson.append(labeledLine("p", prefixes[index], sentence)));
-    body.append(stats, lesson, renderRoadmap());
+    const [rule, why, ask] = chapterContent[key].lesson;
+    lesson.append(
+      element("h2", "lesson-rule", rule),
+      labeledLine("p", "Neden önemli:", why),
+      labeledLine("p", "Gerçek hayatta sor:", ask),
+    );
+    body.append(lesson, stats, renderRoadmap());
   }
 
   function renderGate(body) {
@@ -1268,7 +1272,8 @@ function mountApp(doc) {
   function renderChrome() {
     const { chapter, step, kind } = game.current;
     const gate = kind === "gate";
-    byId("progress-label").textContent = gate ? "Son" : `Bölüm ${chapter}/3 · ${stepLabels[step - 1]}`;
+    byId("slogan").textContent = gate ? "Son adım" : stepLabels[step - 1];
+    byId("progress-label").textContent = gate ? "" : `Bölüm ${chapter}/3`;
     const ratio = Math.round(progressRatio(game) * 100);
     const bar = byId("progress");
     bar.setAttribute("aria-valuenow", String(ratio));
