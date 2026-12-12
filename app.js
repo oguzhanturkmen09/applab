@@ -1,208 +1,263 @@
 "use strict";
 
+const APP_VERSION = "2026-12-12";
 const ORDER_DELAY_MS = 2400;
+const MAX_LIVES = 3;
+const SUMMARY_KEY = "applab-test-ozeti";
+const SUMMARY_LIST_KEY = "applab-test-ozetleri";
+const SUMMARY_LIMIT = 50;
+
+// Object.hasOwn is missing before iOS 15.4, so the older form keeps the game running there.
+function hasOwn(object, key) {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
 const orderThemes = {
-  kuafor: { title: "Bugünkü randevular", label: "Müşteri adı" },
-  klinik: { title: "Bugünkü randevular", label: "Hasta adı" },
-  spor: { title: "Bugünkü dersler", label: "Üye adı" },
+  kuafor: {
+    option: "Kuaförüm için randevu uygulaması",
+    app: "Kuaför Randevu",
+    title: "Bugünkü randevular",
+    label: "Müşteri adı",
+    role: "müşterin",
+    owner: "Salon sahibi",
+    ownerPhone: "Salon sahibinin telefonunda aç",
+    damage: "10:30 randevuma geldim ama kaydım yokmuş.",
+    missing: "Randevu almıştım ama listede görünmüyor.",
+  },
+  klinik: {
+    option: "Kliniğim için randevu uygulaması",
+    app: "Klinik Randevu",
+    title: "Bugünkü randevular",
+    label: "Hasta adı",
+    role: "hastan",
+    owner: "Klinik sorumlusu",
+    ownerPhone: "Klinik sorumlusunun telefonunda aç",
+    damage: "Muayeneye geldim ama kaydım yokmuş.",
+    missing: "Randevu almıştım ama listede görünmüyor.",
+  },
+  spor: {
+    option: "Spor salonum için ders kayıt uygulaması",
+    app: "Spor Salonu Dersleri",
+    title: "Bugünkü dersler",
+    label: "Üye adı",
+    role: "üyen",
+    owner: "Salon yöneticisi",
+    ownerPhone: "Salon yöneticisinin telefonunda aç",
+    damage: "Derse geldim ama adım listede yokmuş.",
+    missing: "Derse yazılmıştım ama adım listede görünmüyor.",
+  },
 };
-const bookingRoles = { kuafor: "müşterin", klinik: "hastan", spor: "üyen" };
-const orderOptions = {
-  kuafor: "Kuaförüm için randevu uygulaması",
-  klinik: "Kliniğim için randevu uygulaması",
-  spor: "Spor salonum için randevu uygulaması",
-};
+
 const requestFields = ["Ne istiyorsun?", "Nasıl çalışmalı?", "1. kontrol", "2. kontrol"];
-const validRequests = { b1: [1, 0, 1, 0], b2: [2, 0, 0, 1], b3: [1, 2, 0, 1] };
-const requestPassReason = "Dört parça sorunu ve çözümü nasıl kontrol edeceğini anlatıyor.";
+const validRequests = { b1: [1, 2, 0, 1], b2: [0, 1, 2, 1], b3: [2, 1, 0, 2] };
+const requestPassReason = "Dört parça sorunu, çözümü ve iki kontrolü net anlatıyor.";
 
-const solutions = {
-  b1: {
-    "memory": {
-      label: "Sayfa yenilenince silinir",
-      reason: "Sayfa yenilenince kayıt silindiği için liste boşalır.",
-      checks: [[false, "Yenileyince kayıt silindi."], [false, "Diğer cihazda kayıt yok."]],
-    },
-    "browser": {
-      label: "Bu telefonda kalır",
-      reason: "Kayıt yalnız bu telefonda kaldığı için başka cihazda görünmez.",
-      checks: [[true, "Yenileyince kayıt kaldı."], [false, "Diğer cihazda kayıt yok."]],
-    },
-    "shared": {
-      label: "Herkes için ortak kalır",
-      reason: "Kayıt ortak yerde durduğu için her cihazda görünür.",
-      checks: [[true, "Yenileyince kayıt kaldı."], [true, "Diğer cihazda kayıt var."]],
-    },
-  },
-  b2: {
-    "refresh-ui": {
-      label: "Ekranı yenile",
-      reason: "Ekranda iki satır görünse de eksik kayıt geri gelmedi.",
-      checks: [[false, "Saklanan kayıtlarda 10:30 yok."], [true, "Ekranda iki kayıt var."]],
-    },
-    "protect-record": {
-      label: "Kaydı koru ve kontrol et",
-      reason: "İki kayıt da korununca takvimde ikisi de görünür.",
-      checks: [[true, "İki randevu da saklanmış."], [true, "Ekranda iki kayıt var."]],
-    },
-    "manual-ui": {
-      label: "Satırı elle ekle",
-      reason: "Elle eklenen satır yalnız ekranda göründüğü için kayıt hâlâ eksik.",
-      checks: [[false, "Saklanan kayıtlarda 10:30 yok."], [true, "Ekranda iki kayıt var."]],
-    },
-  },
-  b3: {
-    "replace-old": {
-      label: "Eski kaydı sil",
-      reason: "İlk kayıt silinince dolu saate ikinci istek kabul edildi.",
-      checks: [[false, "Dolu saat için ikinci istek yine kabul edildi."], [true, "Boş saat için istek kabul edildi."]],
-    },
-    "mark-clash": {
-      label: "Çakışmayı işaretle",
-      reason: "İşaret çakışmayı gösterse de ikinci onayı engellemedi.",
-      checks: [[false, "Dolu saat için ikinci istek yine kabul edildi."], [true, "Boş saat için istek kabul edildi."]],
-    },
-    "reject-second": {
-      label: "İkinci isteği reddet",
-      reason: "Dolu saat korundu ve boş saat için randevu verildi.",
-      checks: [[true, "Dolu saat için ikinci istek reddedildi."], [true, "Boş saat için istek kabul edildi."]],
-    },
-  },
-};
-
+// Wrong options are plausible but incomplete, so the answer cannot be found by ruling out nonsense.
 const requestData = {
   b1: [
     [
-      ["Randevu ekranının tasarımını değiştir", "Tasarımı değiştirmek kaybolan kaydı geri getirmez."],
-      ["Randevuların kaybolmasını önle", "Kaybolan kaydı anlatıyor."],
-      ["Takvime renk ekle", "Takvim rengi kaybolan kaydı açıklamıyor."],
+      ["Randevu ekranındaki hatayı düzelt", "Ekran düzgün çalışıyor. Bu istek sorunun nerede olduğunu söylemiyor."],
+      ["Kayıtlar sayfa kapansa da kaybolmasın", "Sorunu tam adıyla söylüyor: kayıt kalıcı olmalı."],
+      ["Liste boş kalırsa uyarı göster", "Uyarı kaybı haber verir ama kaydı korumaz."],
     ],
     [
-      ["Sayfayı yenileyince kayıt kalsın, başka cihazda da görünsün", "Kayıt hem yenilemeden sonra hem de başka cihazda görünmeli."],
-      ["Yalnız açık ekranda görünsün", "Kaydın ekranda görünmesi yenilemeden sonra kalacağını göstermez."],
-      ["Onay mesajı uzasın", "Uzun bir onay mesajı kaydı korumuyor."],
+      ["Kayıt bu telefonun hafızasına yazılsın", "Yenilemeye dayanır ama işletme sahibi kaydı kendi telefonunda göremez."],
+      ["Kayıt eklenince ekran kendiliğinden yenilensin", "Ekranı yenilemek kaydı saklamaz."],
+      ["Kayıt ortak bir veritabanına yazılsın, her cihazdan görünsün", "Kayıt hem kalıcı olur hem de her telefonda görünür."],
     ],
     [
-      ["Logoyu kontrol et", "Logo kaydın durumunu göstermiyor."],
-      ["Sayfayı yenileyip kaydı kontrol et", "Yenileyince kaydın kalıp kalmadığını gösterir."],
-      ["Rengi karşılaştır", "Renge bakmak kaybı ortaya çıkarmaz."],
+      ["Kayıt ekle, sayfayı yenile, kayıt hâlâ orada mı bak", "Kaydın yenilemeden sonra kalıp kalmadığını gösterir."],
+      ["Kayıt ekleyince listede göründüğüne bak", "Bunu zaten gördün ve kayıt yine kayboldu. Ekranda görünmek yetmez."],
+      ["Yapay zekâya kaydın saklanıp saklanmadığını sor", "Yapay zekâ “test ettim” demişti. Kontrolü kendin yapmalısın."],
     ],
     [
-      ["Başka cihazdan açıp kaydı kontrol et", "Kaydın başka cihazda da görünüp görünmediğini gösterir."],
-      ["Başlığı oku", "Başlık kaydın saklandığını göstermez."],
-      ["Düğmeye iki kez bas", "İki kez dokunmak kaydın başka cihazda görünüp görünmediğini göstermez."],
+      ["Aynı telefonda ikinci bir kayıt ekle", "İkinci kayıt da aynı telefonda kalır. Başka cihazı denemiyor."],
+      ["Kaydı başka bir telefondan açıp kontrol et", "İşletme sahibinin de kaydı görüp görmediğini gösterir."],
+      ["Uygulamayı kapatıp aynı telefonda yeniden aç", "Bu, ilk kontrolle aynı şeyi ölçer. Başka cihazı denemiyor."],
     ],
   ],
   b2: [
     [
-      ["Takvimin rengini değiştir", "Takvim rengi eksik saati açıklamıyor."],
-      ["Eksik satırı gizle", "Satırı gizlemek kaybı görünmez kılıyor."],
-      ["Randevuların kaybolmasını önle", "Kaybolan randevuya odaklanıyor."],
+      ["Yeni randevu eski randevunun üstüne yazılmasın", "Kaybın nedenini söylüyor: yeni kayıt eskisini siliyor."],
+      ["Takvimdeki eksik randevuyu geri getir", "Yalnız bugünkü kaydı kurtarır. Yeni kayıtlar yine silinebilir."],
+      ["Takvim görünümünü düzelt", "Takvim doğru gösteriyor. Eksik olan, saklanan kayıt."],
     ],
     [
-      ["Kayıt saklanır ve ekranda görünür", "Kaydın hem saklanmasını hem de ekranda görünmesini istiyor."],
-      ["Yalnız ekranda satır görünür", "Satır görünse de kayıt eksik kalabilir."],
-      ["Kayda yeni ad verilir", "Yeni ad eksilen saati geri getirmiyor."],
+      ["Aynı numara gelirse eski kayıt güncellensin", "Bugünkü hatanın kendisi: güncellemek eski kaydı siler."],
+      ["Her randevu kendi numarasıyla ayrı saklansın", "Her kayıt ayrı durunca biri ötekini silemez."],
+      ["Kayıtlar gün sonunda toplu kaydedilsin", "Toplu kaydetmek numara çakışmasını çözmez, gün içinde kayıp riskini artırır."],
     ],
     [
-      ["İki randevunun da saklandığını kontrol et", "İki randevunun da saklanıp saklanmadığını gösterir."],
-      ["Başlığı kontrol et", "Başlık kayıt sayısını doğrulamıyor."],
-      ["Rengi kontrol et", "Renk kayıp saatin durumunu göstermiyor."],
+      ["Takvimde iki satır göründüğüne bak", "Ekran düzgün görünse de saklanan kayıt eksik olabilir."],
+      ["Yapay zekânın kontrol raporunu oku", "Rapor “hata yok” diyordu. Kendi kontrolün gerekli."],
+      ["İki randevu ekle, saklanan kayıtlarda ikisi de var mı bak", "Perde arkasında iki kaydın da durduğunu gösterir."],
     ],
     [
-      ["Düğmeyi kontrol et", "Düğme takvimdeki kayıt sayısını göstermiyor."],
-      ["Takvimde iki randevuyu kontrol et", "İki randevunun takvimde görünüp görünmediğini gösterir."],
-      ["Saati seç", "Saat seçmek iki randevunun göründüğünü doğrulamıyor."],
+      ["Onay mesajı gelmiş mi bak", "Onay mesajı kaydın saklandığını göstermez."],
+      ["Sayfayı yenile, takvimde iki randevu da duruyor mu bak", "Müşterinin gördüğü takvimde iki kaydın da olduğunu gösterir."],
+      ["Yalnız ilk randevuyu tekrar kontrol et", "Tek kayda bakmak, ikinci kaydın ilkini silip silmediğini göstermez."],
     ],
   ],
   b3: [
     [
-      ["Takvime etiket ekle", "Etiket ikinci onayı engellemiyor."],
-      ["Çakışan randevuları önle", "Aynı saate verilen iki onayı ele alıyor."],
-      ["Saatleri boya", "Saatlerin rengi çakışmayı önlemiyor."],
+      ["Çakışan randevular takvimde kırmızı görünsün", "Renk çakışmayı gösterir ama ikinci onayı engellemez."],
+      ["Onay mesajı daha net yazılsın", "Mesaj net olsa da iki kişi aynı saate gelir."],
+      ["Aynı saate iki onay verilmesin", "Asıl sorunu söylüyor: dolu saate ikinci onay."],
     ],
     [
-      ["İki kayıt kabul edilir", "İki onay aynı saati iki kişiye veriyor."],
-      ["Eski kayıt silinir", "Eski kaydı silmek ilk kişinin randevusunu iptal eder."],
-      ["Dolu saatte istek reddedilir, boş saatte kabul edilir", "Dolu ve boş saatlerde isteğin nasıl yanıtlanacağını söylüyor."],
+      ["Saat doluysa yeni istek eskisinin yerine geçsin", "Bu, Elif’in randevusunu sessizce iptal eder."],
+      ["Kaydetmeden önce saat dolu mu bakılsın, doluysa istek reddedilsin", "Dolu saati korur, boş saate izin verir."],
+      ["Çakışma olursa işletme sahibine e-posta gitsin", "Haber vermek önlemek değil. İki onay yine gider."],
     ],
     [
-      ["İkinci isteğin dolu saatte reddedildiğini kontrol et", "Dolu saatte ikinci isteğe ne olduğunu gösterir."],
-      ["Rengi kontrol et", "Renk ikinci isteğe verilen yanıtı göstermiyor."],
-      ["Başlığı kontrol et", "Başlık dolu saatin korunduğunu göstermiyor."],
+      ["Dolu bir saate ikinci istek gönder, reddedildiğini gör", "Kuralın dolu saati koruduğunu gösterir."],
+      ["Tek bir randevu al, onay geldiğini gör", "Tek istek çakışmayı hiç denemez."],
+      ["Takvimde Elif’in kaydının durduğuna bak", "Elif’in kaydı zaten duruyordu. Sorun, Can’a verilen ikinci onay."],
     ],
     [
-      ["İsteği yinele", "İsteği tekrarlamak boş saatte randevu alınabildiğini göstermez."],
-      ["İsteğin boş saatte kabul edildiğini kontrol et", "Boş saatte randevu alınabildiğini gösterir."],
-      ["Etiketi kontrol et", "Etiket boş saate verilen yanıtı doğrulamıyor."],
+      ["Aynı dolu saati bir kez daha dene", "Bu, ilk kontrolün tekrarı. Boş saatlerin hâlâ alınabildiğini görmelisin."],
+      ["Takvimdeki bütün saatlerin dolu göründüğüne bak", "Bu, kuralın boş saate izin verip vermediğini göstermez."],
+      ["Boş bir saate istek gönder, kabul edildiğini gör", "Kuralın boş saatleri engellemediğini gösterir."],
     ],
   ],
 };
 
+const solutions = {
+  b1: {
+    browser: {
+      label: "Kaydı bu telefonun tarayıcısına kaydet",
+      reason: "Kayıt yenilemeye dayandı ama yalnız bu telefonda kaldı.",
+      checks: [[true, "Yenileyince kayıt kaldı."], [false, "Diğer telefonda kayıt yok."]],
+    },
+    shared: {
+      label: "Kaydı internetteki ortak veritabanına yaz",
+      reason: "Kayıt ortak yerde durduğu için her telefonda görünüyor.",
+      checks: [[true, "Yenileyince kayıt kaldı."], [true, "Diğer telefonda kayıt var."]],
+    },
+    memory: {
+      label: "Kaydı sayfada tut, ekranı daha sık yenile",
+      reason: "Kayıt hâlâ sayfa belleğinde. Yenileyince yine siliniyor.",
+      checks: [[false, "Yenileyince kayıt silindi."], [false, "Diğer telefonda kayıt yok."]],
+    },
+  },
+  b2: {
+    "refresh-ui": {
+      label: "Takvimi her açılışta yeniden çiz",
+      reason: "Ekran yeniden çizildi ama yeni kayıt yine eskisinin üstüne yazıldı.",
+      checks: [[false, "Saklanan kayıtlarda yalnız biri var."], [false, "Takvimde tek randevu görünüyor."]],
+    },
+    "manual-ui": {
+      label: "Kaybolan 10:30’u takvime elle ekle",
+      reason: "Bugünkü kayıt geri geldi ama yeni randevular yine eskisini siliyor.",
+      checks: [[false, "Yeni bir randevu eskisinin üstüne yazıldı."], [true, "Takvimde iki randevu var."]],
+    },
+    "protect-record": {
+      label: "Her randevuya ayrı kayıt numarası ver",
+      reason: "Her kayıt ayrı saklandığı için ikisi de duruyor.",
+      checks: [[true, "İki randevu da saklanmış."], [true, "Takvimde iki randevu var."]],
+    },
+  },
+  b3: {
+    "reject-second": {
+      label: "Kaydetmeden önce saate bak, doluysa reddet",
+      reason: "Dolu saat korundu, boş saate randevu verildi.",
+      checks: [[true, "Dolu saate ikinci istek reddedildi."], [true, "Boş saate istek kabul edildi."]],
+    },
+    "replace-old": {
+      label: "Son gelen istek geçerli olsun",
+      reason: "Can’ın isteği Elif’in randevusunu sildi.",
+      checks: [[false, "Dolu saate ikinci istek yine kabul edildi."], [true, "Boş saate istek kabul edildi."]],
+    },
+    "mark-clash": {
+      label: "Çakışan kayıtları sarıyla işaretle",
+      reason: "İşaret çakışmayı gösterdi ama ikinci onayı engellemedi.",
+      checks: [[false, "Dolu saate ikinci istek yine kabul edildi."], [true, "Boş saate istek kabul edildi."]],
+    },
+  },
+};
+
 const chapterContent = {
   b1: {
-    scenario: ["İlk müşterin", "randevu almak", "randevusu listede yok"],
-    pending: "hazırlık sürüyor",
-    frames: ["randevu listede", "liste boş"],
-    discovery: ["Kaydın nereye gittiğine bak.", "Bulguları göster"],
-    findings: ["Kayıt sırasında randevu onaylandı.", "Yenileme sonrası: liste boş"],
-    flow: [["Ekran", "Randevu göründü"], ["İstek", "Kayıt istendi"], ["Saklama yeri", "Sayfa yenilenince kayıt siliniyor"]],
-    solution: ["Kaydın kalacağı yeri seç.", "apply-solution", "b1-retry", "to-complete"],
-    finishTask: "Bu bölümde öğrendiklerini oku.",
+    road: "Kaybolan kayıt",
+    log: {
+      prompt: "Sorunun nedenini gösteren satıra dokun.",
+      rows: [
+        { time: "10:30:02", event: "Ekran", detail: "Kayıt listede gösterildi", reason: "Ekranda görünmesi kaydın saklandığını göstermez." },
+        { time: "10:30:02", event: "İstek", detail: "Kaydet isteği alındı, saat 10:30", reason: "İstek doğru gelmiş. Sorun bundan sonra başlıyor." },
+        { time: "10:30:03", event: "Saklama", detail: "Yer: sayfa belleği", correct: true, reason: "Kayıt yalnız açık sayfanın belleğinde duruyor. Sayfa yenilenince siliniyor." },
+        { time: "10:31:15", event: "Yenileme", detail: "Liste yüklendi: 0 kayıt", reason: "Bu satır sonucu gösteriyor: liste boş. Nedeni daha önce." },
+      ],
+    },
+    solutionTask: "Yapay zekânın önerdiği yollardan birini seç.",
     lesson: [
       "Yapay zekâ “çalışıyor” dediğinde kendin dene.",
-      "Yapay zekâ emin göründüğünde de yanılabilir.",
+      "Ekranda görünen her şey saklanmış değildir.",
       "“Sayfayı yenilesem kayıt kalır mı?”",
     ],
   },
   b2: {
-    scenario: ["İki kişi", "10:30 ve 14:30 için randevu", "10:30 randevusu yok"],
-    pending: "takvim inceleniyor",
-    inspect: ["Takvimin iki hâline bak.", "b2-to-xray"],
+    road: "Silinen randevu",
+    brief: "Uygulama yayında. Ayşe 10:30, Mert 14:30 için randevu aldı.",
     claim: "Kayıtları kontrol ettim. Hiçbiri silinmiyor.",
-    evidence: [["before", "10:30 ve 14:30 kayıtlıydı."], ["now", "Yalnız 14:30 görünüyor."]],
-    frames: ["iki kayıt vardı", "10:30 yok"],
-    discovery: ["Eksik kaydı incele.", "Bulguları göster"],
-    findings: ["Kesin neden henüz belli değil."],
-    flow: [["Ekran", "Bir kayıt görünüyor"], ["Saklama yeri", "10:30 kaydı bulunamadı"]],
-    solution: ["Kaybı önleyecek yolu seç.", "b2-run-tests", "b2-retry", "b2-finish"],
-    finishTask: "Bu bölümde öğrendiklerini oku.",
+    evidence: [["before", "Önce", "Ayşe 10:30 ve Mert 14:30 kayıtlıydı."], ["now", "Şimdi", "Takvimde yalnız Mert 14:30 var."]],
+    log: {
+      prompt: "Ayşe’nin kaydını silen satırı bul.",
+      rows: [
+        { time: "09:12", event: "Kaydet", detail: "Kayıt #1 yazıldı: Ayşe, 10:30", reason: "İlk kayıt doğru yazılmış." },
+        { time: "09:40", event: "Kaydet", detail: "Kayıt #1 yazıldı: Mert, 14:30", correct: true, reason: "Mert’in randevusu da #1 numarasıyla yazılmış ve Ayşe’nin kaydının üstüne geçmiş." },
+        { time: "09:40", event: "Ekran", detail: "Takvim yüklendi: 1 randevu", reason: "Bu satır sonucu gösteriyor: takvimde tek kayıt var. Nedeni başka satırda." },
+        { time: "09:41", event: "Yapay zekâ", detail: "Kontrol raporu: hata yok", reason: "Yapay zekânın kendi raporu kanıt değildir." },
+      ],
+    },
+    solutionTask: "Kaybı kalıcı olarak önleyecek yolu seç.",
     lesson: [
       "Ekranda görüneni ve saklananı ayrı ayrı kontrol et.",
-      "Ekranın düzelmiş görünmesi kaybolan kaydı geri getirmez.",
+      "Yapay zekânın “kontrol ettim” demesi kanıt değildir.",
       "“Kayıt gerçekten saklandı mı?”",
     ],
   },
   b3: {
-    scenario: ["Elif ile Can", "ikisi de 10:30 için randevu", "ikisi de onay aldı"],
-    pending: "istekler inceleniyor",
-    inspect: ["İki saat isteğini incele.", "b3-to-discovery"],
+    road: "Aynı saate iki kişi",
+    brief: "Elif ile Can aynı gün 10:30 için randevu istedi.",
     claim: "Aynı saate iki kişiye randevu verilmez. Kontrol ettim.",
-    evidence: [["first", "Elif’in 10:30 isteği onaylandı."], ["second", "Can’ın 10:30 isteği de onaylandı."]],
-    frames: ["Elif’e onay", "Can’a da onay"],
-    discovery: ["Saat çakışmasını incele.", "Bulguları göster"],
-    findings: ["İki istek de saat kontrol edilmeden kaydedildi."],
-    flow: [["Ekran", "İki onay gösterdi"], ["İstek", "İki istek gönderildi"], ["Saklama yeri", "Saat kontrol edilmedi"]],
-    solution: ["Dolu saati koruyacak yolu seç.", "b3-run-tests", "b3-retry", "b3-finish"],
-    finishTask: "Bu bölümde öğrendiklerini oku.",
+    evidence: [["first", "Elif", "10:30 isteği onaylandı."], ["second", "Can", "10:30 isteği de onaylandı."]],
+    log: {
+      prompt: "İkinci onayın neden verildiğini gösteren satırı bul.",
+      rows: [
+        { time: "10:02", event: "İstek", detail: "Elif 10:30 istedi", reason: "Bir saat istemek normal." },
+        { time: "10:02", event: "Kaydet", detail: "Elif 10:30 onaylandı", reason: "Saat boştu, bu onay doğru." },
+        { time: "10:05", event: "İstek", detail: "Can 10:30 istedi", reason: "Aynı saati istemek normal. Önemli olan sistemin yanıtı." },
+        { time: "10:05", event: "Kaydet", detail: "Can 10:30 onaylandı, doluluk bakılmadı", correct: true, reason: "Sistem saatin dolu olup olmadığına bakmadan ikinci onayı vermiş." },
+      ],
+    },
+    solutionTask: "Dolu saati koruyacak yolu seç.",
     lesson: [
-      "Kuralı iki zıt örnekle dene.",
+      "Kuralı iki zıt örnekle dene: dolu saat ve boş saat.",
       "Onay mesajı çakışmanın önlendiğini göstermez.",
       "“Dolu saat yeniden seçilebilir mi?”",
     ],
   },
 };
-const sportsScenario = ["İlk üyen", "derse katılmak", "ders kaydı listede yok"];
-const sportsFrames = ["ders listede", "liste boş"];
-const gatePrompt = "Üç ücretsiz bölümü bitirdin.";
-const gateExplanation = [
-  "Bu ödeme ekranı bir denemeydi. Devam bölümleri için ödeme yapmaya ne kadar istekli olduğunu anlamak istedik.",
-  "Senden para alınmadı ve ödeme bilgisi istenmedi.",
-  "Seçimini değiştirmek ya da yanıtının araştırma verilerinden çıkarılmasını istersen test yapan kişiye söyleyebilirsin.",
+
+const gateChoices = {
+  evet: "Evet, tam sürüm için öderim",
+  fiyataGore: "Fiyata göre düşünürüm",
+  hayir: "Hayır",
+};
+const fullVersionCases = [
+  "Yapay zekâ “SMS gönderildi” diyor ama mesaj gitmiyor",
+  "Paylaşılan linkte başka müşterinin bilgisi görünüyor",
 ];
+const gateExplanation = [
+  "Tam sürüm için ödeme yapmaya ne kadar istekli olduğunu anlamak istedik.",
+  "Senden para alınmadı, ödeme bilgisi istenmedi. Cevabın yalnız bu telefonda saklandı.",
+  "Cevabını değiştirmek ya da silinmesini istersen test yapan kişiye söyleyebilirsin.",
+];
+
 const chapterKeys = Object.keys(chapterContent);
 const stepKeys = ["start", "discovery", "request", "solution", "complete"];
 const stepLabels = ["Yakala", "Bul", "İste", "Kontrol et", "Bitir"];
+const TOTAL_STEPS = chapterKeys.length * stepKeys.length;
 
 function screenId(chapter, step) {
   return chapter === 1 ? step : `b${chapter}-${step}`;
@@ -218,7 +273,9 @@ const screens = Object.fromEntries(chapterKeys.flatMap((key, index) => {
 screens["b3-kapi"] = { id: "b3-kapi", key: "b3", chapter: 3, step: 5, kind: "gate" };
 
 function keepLastWords(text) {
-  return text.replace(/(\S)\s+(?=\S+\s*$)/u, "$1\u00a0");
+  // Short labels wrap better on their own; only longer lines get the joined last words.
+  if (String(text).length < 32) return text;
+  return text.replace(/(\S)\s+(?=\S+\s*$)/u, "$1 ");
 }
 
 function normalizeCustomerName(value) {
@@ -226,12 +283,12 @@ function normalizeCustomerName(value) {
 }
 
 function evaluateRequest(chapter, values) {
-  const fields = values.map((option, field) => ({
-    pass: option === validRequests[chapter][field],
-    reason: requestData[chapter][field][option]?.[1] || "",
-  }));
-  const firstFailure = fields.find(field => !field.pass);
-  return { pass: !firstFailure, reason: firstFailure ? firstFailure.reason : requestPassReason, fields };
+  const fields = values.map((option, field) => {
+    const entry = requestData[chapter][field][option];
+    return { pass: option === validRequests[chapter][field], reason: entry ? entry[1] : "" };
+  });
+  const failures = fields.filter(field => !field.pass);
+  return { pass: failures.length === 0, reason: failures.length ? failures[0].reason : requestPassReason, fields };
 }
 
 function evaluateSolution(chapter, choice) {
@@ -240,10 +297,10 @@ function evaluateSolution(chapter, choice) {
 }
 
 function createGateCounter() {
-  const counts = { evet: 0, simdiDegil: 0 };
+  const counts = Object.fromEntries(Object.keys(gateChoices).map(key => [key, 0]));
   return {
     increment(key) {
-      if (!Object.hasOwn(counts, key)) return false;
+      if (!hasOwn(counts, key)) return false;
       counts[key]++;
       return true;
     },
@@ -251,44 +308,109 @@ function createGateCounter() {
   };
 }
 
-function newChapterState() {
+function buildTestSummary({ chapters, theme, launchedBlind, answer, time }) {
   return {
-    caught: false,
+    surum: APP_VERSION,
+    zaman: time,
+    kapiCevabi: answer,
+    kapiCevabiMetni: gateChoices[answer],
+    isletme: theme || null,
+    testEtmedenYayin: Boolean(launchedBlind),
+    toplamYanlis: chapters.reduce((sum, chapter) => sum + chapter.totalMistakes, 0),
+    bolumler: chapters.map((chapter, index) => ({
+      bolum: index + 1,
+      tamamlandi: chapter.completed,
+      yanlis: chapter.totalMistakes,
+      yenidenBaslatma: chapter.restarts,
+    })),
+  };
+}
+
+function saveTestSummary(storage, summary) {
+  if (!storage) return false;
+  try {
+    let list = [];
+    try {
+      const parsed = JSON.parse(storage.getItem(SUMMARY_LIST_KEY) || "[]");
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      list = [];
+    }
+    list.push(summary);
+    storage.setItem(SUMMARY_LIST_KEY, JSON.stringify(list.slice(-SUMMARY_LIMIT)));
+    storage.setItem(SUMMARY_KEY, JSON.stringify(summary));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function newChapterState(previous) {
+  return {
+    caught: Boolean(previous),
     completed: false,
+    lost: false,
+    lives: MAX_LIVES,
+    mistakes: 0,
+    totalMistakes: previous ? previous.totalMistakes : 0,
+    restarts: previous ? previous.restarts + 1 : 0,
     seen: new Set(),
-    xrayOpen: false,
+    log: { found: false, wrong: new Set(), last: null },
     request: { values: Array(4).fill(null), tried: requestFields.map(() => new Set()), attempt: 1, result: null },
     solution: { selected: null, tried: new Set(), attempt: 1, result: null },
   };
 }
 
-function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady = () => {} } = {}) {
-  const chapters = chapterKeys.map(newChapterState);
+function loseLife(state) {
+  state.lives = Math.max(0, state.lives - 1);
+  state.mistakes++;
+  state.totalMistakes++;
+  if (state.lives === 0) state.lost = true;
+}
+
+function createGame({
+  setTimer = setTimeout, clearTimer = clearTimeout, onReady = () => {}, storage = null, now = () => new Date(),
+} = {}) {
+  const chapters = chapterKeys.map(() => newChapterState());
   const gateCounter = createGateCounter();
   let current = screens.start;
-  let order = { view: "order", theme: null, name: "" };
+  let order = { view: "order", theme: null, name: "", check: null };
   let orderTimer = null;
   let gateView = "question";
+  let launchedBlind = false;
+  let summary = null;
+  let summarySaved = false;
 
   const game = {
     chapters,
     get current() { return current; },
     get state() { return chapters[current.chapter - 1]; },
     get order() { return order; },
-    get sport() { return current.chapter === 1 && order.theme === "spor"; },
+    get theme() { return orderThemes[order.theme] || orderThemes.kuafor; },
+    get launchedBlind() { return launchedBlind; },
+    get summary() { return summary; },
+    get summarySaved() { return summarySaved; },
     get result() {
       const { kind } = current;
       return kind === "request" || kind === "solution" ? game.state[kind].result : null;
     },
     get view() {
+      const state = game.state;
       switch (current.kind) {
-        case "start": return current.chapter === 1 ? order.view : game.state.caught ? "caught" : "inspect";
-        case "discovery": return game.state.xrayOpen ? "open" : "closed";
-        case "request": return game.result ? resultView(game.result) : game.state.request.values.includes(null) ? "edit" : "summary";
-        case "solution": return game.result ? resultView(game.result) : "choose";
+        case "start": return current.chapter === 1 ? order.view : state.caught ? "caught" : "inspect";
+        case "discovery": return state.lost ? "lost" : state.log.found ? "found" : "find";
+        case "request":
+        case "solution": {
+          if (state.lost) return "lost";
+          const result = state[current.kind].result;
+          if (result) return resultView(result);
+          if (current.kind === "solution") return "choose";
+          return state.request.values.includes(null) ? "edit" : "summary";
+        }
         case "complete": return "complete";
         case "gate": return gateView;
       }
+      return "";
     },
 
     enter(id) {
@@ -301,14 +423,21 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
         for (let index = next.chapter - 1; index < chapters.length; index++) {
           chapters[index] = newChapterState();
         }
-        if (next.chapter === 1) order = { view: "order", theme: null, name: "" };
+        if (next.chapter === 1) {
+          order = { view: "order", theme: null, name: "", check: null };
+          launchedBlind = false;
+        }
       }
-      if (next.kind === "gate") gateView = "question";
+      if (next.kind === "gate") {
+        gateView = "question";
+        summary = null;
+        summarySaved = false;
+      }
       return true;
     },
 
     placeOrder(theme) {
-      if (current.id !== "start" || order.view !== "order" || !Object.hasOwn(orderThemes, theme)) return false;
+      if (current.id !== "start" || order.view !== "order" || !hasOwn(orderThemes, theme)) return false;
       order.theme = theme;
       order.view = "making";
       const pending = order;
@@ -321,16 +450,31 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
       return true;
     },
 
+    launch() {
+      if (current.id !== "start" || launchedBlind || !["ready", "added"].includes(order.view)) return false;
+      launchedBlind = true;
+      order.view = "launched";
+      loseLife(chapters[0]);
+      return true;
+    },
+
+    tryFirst() {
+      if (current.id !== "start" || !["ready", "launched"].includes(order.view)) return false;
+      order.view = "trying";
+      return true;
+    },
+
     addBooking(value) {
       const name = normalizeCustomerName(value);
-      if (current.id !== "start" || order.view !== "ready" || !name) return false;
+      if (current.id !== "start" || order.view !== "trying" || !name) return false;
       order.name = name;
       order.view = "added";
       return true;
     },
 
-    refreshBooking() {
-      if (current.id !== "start" || order.view !== "added") return false;
+    checkBooking(method) {
+      if (current.id !== "start" || order.view !== "added" || !["refresh", "device"].includes(method)) return false;
+      order.check = method;
       order.view = "caught";
       game.state.caught = true;
       return true;
@@ -344,9 +488,17 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
       return true;
     },
 
-    openXray() {
-      if (current.kind !== "discovery" || game.state.xrayOpen) return false;
-      game.state.xrayOpen = true;
+    pickLogRow(index) {
+      const state = game.state;
+      if (current.kind !== "discovery" || game.view !== "find") return false;
+      const row = chapterContent[current.key].log.rows[index];
+      if (!row || state.log.wrong.has(index)) return false;
+      state.log.last = index;
+      if (row.correct) state.log.found = true;
+      else {
+        state.log.wrong.add(index);
+        loseLife(state);
+      }
       return true;
     },
 
@@ -367,7 +519,7 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
     selectSolution(key) {
       const state = game.state.solution;
       if (current.kind !== "solution" || game.view !== "choose" || state.tried.has(key)) return false;
-      if (!Object.hasOwn(solutions[current.key], key)) return false;
+      if (!hasOwn(solutions[current.key], key)) return false;
       state.selected = key;
       return true;
     },
@@ -376,11 +528,13 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
       if (current.kind === "request" && game.view === "summary") {
         const state = game.state.request;
         state.result = evaluateRequest(current.key, state.values);
+        if (!state.result.pass) loseLife(game.state);
         return true;
       }
       if (current.kind === "solution" && game.view === "choose" && game.state.solution.selected) {
         const state = game.state.solution;
         state.result = evaluateSolution(current.key, state.selected);
+        if (!state.result.pass) loseLife(game.state);
         return true;
       }
       return false;
@@ -404,6 +558,13 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
       return true;
     },
 
+    restartChapter() {
+      if (!game.state.lost) return false;
+      chapters[current.chapter - 1] = newChapterState(game.state);
+      current = screens[screenId(current.chapter, "discovery")];
+      return true;
+    },
+
     finishChapter() {
       if (current.kind !== "solution" || game.view !== "pass") return false;
       game.state.completed = true;
@@ -412,6 +573,8 @@ function createGame({ setTimer = setTimeout, clearTimer = clearTimeout, onReady 
 
     answerGate(choice) {
       if (current.kind !== "gate" || gateView !== "question" || !gateCounter.increment(choice)) return false;
+      summary = buildTestSummary({ chapters, theme: order.theme, launchedBlind, answer: choice, time: now().toISOString() });
+      summarySaved = saveTestSummary(storage, summary);
       gateView = "explanation";
       return true;
     },
@@ -425,44 +588,34 @@ function resultView(result) {
 }
 
 function taskText(game) {
-  const { id, key, kind } = game.current;
+  const { id, kind } = game.current;
   const { view } = game;
-  const content = chapterContent[key];
   switch (kind) {
     case "start":
       if (id === "start") {
         return {
           order: "Bir işletme seç.",
-          making: "Hazır olmasını bekle.",
-          ready: "Uydurma bir ad yaz.",
-          added: "Listeyi yenile.",
-          caught: "Kaybı incele.",
+          making: "",
+          ready: "Yayına mı alırsın, önce kendin mi denersin?",
+          launched: "",
+          trying: "Uydurma bir ad yazıp kayıt ekle.",
+          added: "Kaydı nasıl test edersin?",
+          caught: "",
         }[view];
       }
-      return view === "caught" ? "İki kartı karşılaştır." : content.inspect[0];
-    case "discovery": return view === "open" ? "Bulguları oku." : content.discovery[0];
-    case "request":
-      return { edit: "İsteğin için dört parça seç.", summary: "İsteğini gönder." }[view] || "Dört parçayı incele.";
-    case "solution": return view === "choose" ? content.solution[0] : "İki kontrolü incele.";
-    case "complete": return content.finishTask;
-    case "gate": return view === "question" ? "Devam etmek ister misin?" : "Açıklamayı oku.";
+      return view === "caught" ? "" : "İki karta da dokun, farkı bul.";
+    case "discovery": return view === "find" ? chapterContent[game.current.key].log.prompt : "";
+    case "request": return view === "edit" ? "Her parça için en doğru seçeneği seç." : "";
+    case "solution": return view === "choose" ? chapterContent[game.current.key].solutionTask : "";
+    default: return "";
   }
 }
 
-function processOf(game) {
-  if (game.current.id === "start") {
-    if (game.view === "order") return "fikir";
-    if (game.view === "making") return "yap";
-  }
-  return ["request", "complete", "gate"].includes(game.current.kind) ? "duzelt" : "dene";
-}
-
-function progressFill(game, chapter, step) {
-  const state = game.chapters[chapter - 1];
-  if (state.completed) return "done";
-  if (chapter !== game.current.chapter || step > game.current.step) return "empty";
-  if (step < game.current.step || game.result?.pass) return "done";
-  return "current";
+function progressRatio(game) {
+  const { chapter, step, kind } = game.current;
+  if (kind === "gate") return 1;
+  const done = (chapter - 1) * stepKeys.length + step - 1 + (kind === "complete" ? 1 : 0);
+  return done / TOTAL_STEPS;
 }
 
 function roadmapStatus(chapters, index) {
@@ -471,13 +624,12 @@ function roadmapStatus(chapters, index) {
 }
 
 function primaryAction(game) {
-  const { id, kind, chapter, key } = game.current;
+  const { id, kind, chapter } = game.current;
   const { view } = game;
   const localId = name => screenId(chapter, name);
   const active = (label, options = {}) => ({ label, state: "aktif", ...options });
-  const submit = (label, ready, options = {}) => ({
-    label, state: ready ? "aktif" : "pasif", perform: "submit", ...options,
-  });
+
+  if (view === "lost") return { label: "Bölümü yeniden oyna", state: "tekrar", id: "restart-chapter", perform: "restartChapter" };
 
   switch (kind) {
     case "start":
@@ -485,32 +637,26 @@ function primaryAction(game) {
         return {
           order: null,
           making: null,
-          ready: active(game.sport ? "Ders ekle" : "Randevu ekle", { form: "booking-form" }),
-          added: active("Yenile", { id: "refresh-once", perform: "refreshBooking" }),
+          ready: null,
+          launched: active("Geri sar, önce dene", { id: "rewind", perform: "tryFirst" }),
+          trying: active("Kayıt ekle", { form: "booking-form" }),
+          added: null,
           caught: active("Nedenine bak", { id: "to-discovery", next: "discovery" }),
         }[view];
       }
-      return active("Devam", {
-        id: chapterContent[key].inspect[1], next: localId("discovery"),
-        state: view === "caught" ? "aktif" : "pasif",
-      });
-    case "discovery": {
-      const open = view === "open";
-      return active(open ? "Devam" : chapterContent[key].discovery[1], {
-        id: localId("xray-toggle"), controls: localId("xray-panel"), expanded: open,
-        ...open ? { next: localId("request") } : { perform: "openXray" },
-      });
-    }
+      return active("Nedenine bak", { id: `${localId("to-discovery")}`, next: localId("discovery"), state: view === "caught" ? "aktif" : "pasif" });
+    case "discovery":
+      return active("Devam", { id: localId("to-request"), next: localId("request"), state: view === "found" ? "aktif" : "pasif" });
     case "request":
-      if (!game.result) return submit("İsteği gönder", view === "summary");
+      if (!game.result) return { label: "İsteği gönder", state: view === "summary" ? "aktif" : "pasif", perform: "submit" };
       if (view === "fail") return { label: "Tekrar dene", state: "tekrar", perform: "retry" };
       return { label: "Devam", state: "devam", next: localId("solution") };
-    case "solution": {
-      const [, checkId, retryId, finishId] = chapterContent[key].solution;
-      if (view === "choose") return submit("Kontrol et", game.state.solution.selected !== null, { id: checkId });
-      if (view === "fail") return { label: "Tekrar dene", state: "tekrar", id: retryId, perform: "retry" };
-      return { label: "Devam", state: "devam", id: finishId, next: localId("complete"), perform: "finishChapter" };
-    }
+    case "solution":
+      if (view === "choose") {
+        return { label: "Kontrol et", state: game.state.solution.selected !== null ? "aktif" : "pasif", perform: "submit", id: localId("run-tests") };
+      }
+      if (view === "fail") return { label: "Tekrar dene", state: "tekrar", id: localId("retry"), perform: "retry" };
+      return { label: "Devam", state: "devam", id: localId("finish"), perform: "finishChapter" };
     case "complete":
       return [
         active("Bölüm 2’ye geç", { next: "b2-start" }),
@@ -520,32 +666,42 @@ function primaryAction(game) {
     case "gate":
       return view === "question" ? null : active("Bölüm 3’e dön", { next: "b3-complete" });
   }
+  return null;
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    ORDER_DELAY_MS, orderThemes, keepLastWords, normalizeCustomerName, evaluateRequest, evaluateSolution,
-    createGateCounter, createGame, screens, requestData, solutions, validRequests,
-    taskText, processOf, progressFill, roadmapStatus, primaryAction, chapterContent,
+    APP_VERSION, ORDER_DELAY_MS, MAX_LIVES, SUMMARY_KEY, SUMMARY_LIST_KEY, orderThemes, hasOwn, keepLastWords,
+    normalizeCustomerName, evaluateRequest, evaluateSolution, createGateCounter, buildTestSummary, saveTestSummary,
+    createGame, screens, requestData, solutions, validRequests, chapterContent, gateChoices, fullVersionCases,
+    taskText, progressRatio, roadmapStatus, primaryAction,
   };
 }
 
 function mountApp(doc) {
+  const win = doc.defaultView;
   const byId = id => doc.getElementById(id);
   const app = byId("app");
   const intro = byId("intro");
   const content = byId("content");
   const start = byId("start");
   const actionBar = byId("action-bar");
-  const gameChrome = [doc.querySelector(".chrome"), byId("process-map"), byId("scenario-card"), actionBar];
+  const gameChrome = [doc.querySelector(".chrome"), actionBar];
   const gameRoots = [...gameChrome, ...content.querySelectorAll(".screen")];
   const actionSlot = byId("action-slot");
   const band = byId("result-band");
   const live = byId("result-copy");
   const svgNamespace = doc.querySelector(".svg-library").namespaceURI;
-  const game = createGame({ onReady: () => draw({ focus: "heading" }) });
+  let storage = null;
+  try {
+    storage = win.localStorage;
+  } catch {
+    storage = null;
+  }
+  const game = createGame({ onReady: () => draw({ focus: "heading" }), storage });
   let screen = start;
   let primary = null;
+  let shownLives = MAX_LIVES;
 
   actionBar.addEventListener("keydown", event => {
     if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
@@ -575,37 +731,39 @@ function mountApp(doc) {
   }
 
   function appendTask(body) {
-    const line = element("p", "task");
+    const text = taskText(game);
+    if (!text) return;
+    const line = element("p", "task", text);
     line.dataset.task = "";
-    line.append(element("span", "task-prefix", "Sıra sende:"), " ", keepLastWords(taskText(game)));
     body.append(line);
   }
 
-  function ai(message, embarrassed = false, id = "", making = false, confirmed = false) {
+  function ai(message, { embarrassed = false, id = "", confirmed = false } = {}) {
     const line = element("div", "ai");
-    const copy = element("div", "ai-bubble");
-    const text = element("p", making ? "is-making" : "", message);
+    const bubble = element("div", "ai-bubble");
+    const text = element("p", "", message);
     if (id) text.id = id;
-    if (confirmed) text.append(" ", icon("icon-check"));
-    copy.append(element("span", "ai-label", "Yapay zekâ geliştirici"), text);
-    line.append(robotAvatar(embarrassed ? "avatar-embarrassed" : "avatar-confident"), copy);
+    if (confirmed) text.append(" ", icon("icon-check", "icon icon-inline"));
+    bubble.append(element("span", "ai-label", "Yapay zekâ"), text);
+    const avatar = icon(embarrassed ? "avatar-embarrassed" : "avatar-confident", "avatar");
+    avatar.setAttribute("viewBox", "0 0 48 48");
+    line.append(avatar, bubble);
     return line;
   }
 
-  function robotAvatar(symbol) {
-    const avatar = icon(symbol, "avatar");
-    avatar.setAttribute("viewBox", "0 0 48 48");
-    return avatar;
-  }
-
-  function choice(label, mark, handler, className = "choice") {
+  function choice(label, mark, handler, { className = "choice", detail = "" } = {}) {
     const button = element("button", className);
     button.type = "button";
-    button.append(element("span", "choice-copy", label));
+    const copy = element("span", "choice-copy");
+    copy.append(element("span", "choice-label", label));
+    if (detail) copy.append(element("span", "choice-detail", detail));
+    button.append(copy);
     if (mark) button.append(icon(mark));
-    if (handler) button.addEventListener("click", () => {
-      if (button.isConnected && !button.disabled) handler(button);
-    });
+    if (handler) {
+      button.addEventListener("click", () => {
+        if (button.isConnected && !button.disabled) handler(button);
+      });
+    }
     return button;
   }
 
@@ -621,42 +779,53 @@ function mountApp(doc) {
     return button;
   }
 
-  function beforeAfter(animate = false) {
-    const frames = game.sport ? sportsFrames : chapterContent[game.current.key].frames;
-    const card = element("div", animate ? "before-after catch-cue" : "before-after");
-    card.dataset.beforeAfter = "";
-    for (const [index, frame] of ["before", "after"].entries()) {
-      const cell = labeledLine("div", index === 0 ? "Önce:" : "Sonra:", frames[index]);
-      cell.dataset.frame = frame;
-      card.append(cell);
-    }
-    return card;
-  }
-
-  function catchBanner(message, id = "") {
+  function catchBanner(message) {
     const banner = element("p", "catch-banner");
-    if (id) banner.id = id;
     banner.append(icon("icon-fail"), element("strong", "", message));
     return banner;
   }
 
+  // The app under test gets its own frame so it never reads as part of the game interface.
+  function appFrame(caption) {
+    const wrap = element("figure", "app-under-test");
+    const label = element("figcaption", "app-caption", "Test edilen uygulama");
+    const frame = element("div", "app-frame");
+    const bar = element("div", "app-bar");
+    bar.setAttribute("aria-hidden", "true");
+    bar.append(element("span", "app-dots"), element("span", "app-name", game.theme.app));
+    if (caption) bar.append(element("span", "app-context", caption));
+    const screenArea = element("div", "app-screen");
+    frame.append(bar, screenArea);
+    wrap.append(label, frame);
+    return { wrap, screenArea };
+  }
+
+  function bookingList(screenArea, rows, emptyText) {
+    const title = element("p", "app-title", game.theme.title);
+    const list = element("ul", "app-list");
+    list.id = "appointment-list";
+    for (const [name, detail] of rows) {
+      const row = element("li", "app-row");
+      const customer = element("strong");
+      customer.textContent = name;
+      row.append(customer, element("span", "app-row-detail", detail));
+      list.append(row);
+    }
+    screenArea.append(title, list);
+    if (!rows.length) screenArea.append(element("p", "app-empty", emptyText));
+  }
+
   function renderOrder(body) {
-    const { view, theme, name } = game.order;
-    const messages = {
-      order: "Uygulamayı hazırlayabilirim.",
-      making: "Yapıyorum…",
-      ready: "Hazır, test ettim",
-      added: "Gördün mü? Çalışıyor.",
-      caught: "Haklısın, kaçırmışım. Neden oldu?",
-    };
-    body.append(ai(messages[view], view === "caught", "order-ai", view === "making", view === "ready"));
-    appendTask(body);
+    const { view, name } = game.order;
+    const theme = game.theme;
 
     if (view === "order") {
+      body.append(ai("Hangi işletme için uygulama yapayım?", { id: "order-ai" }));
+      appendTask(body);
       const options = element("div", "choice-group");
       options.id = "order-options";
-      for (const [key, label] of Object.entries(orderOptions)) {
-        const button = choice(label, "icon-radio", () => {
+      for (const [key, value] of Object.entries(orderThemes)) {
+        const button = choice(value.option, "icon-arrow", () => {
           if (game.placeOrder(key)) draw({ focus: "heading" });
         });
         button.dataset.order = key;
@@ -666,21 +835,59 @@ function mountApp(doc) {
       return;
     }
 
-    if (view === "making") return;
-    const booking = element("div", "booking-card");
-    booking.id = "ready-app";
-    const title = element("h2", "", orderThemes[theme].title);
-    title.id = "booking-title";
-    const list = element("div", "appointment-list");
-    list.id = "appointment-list";
-    booking.append(title, list);
-    body.append(booking);
+    if (view === "making") {
+      body.append(ai("Yapıyorum…", { id: "order-ai" }));
+      const track = element("div", "making-track");
+      track.setAttribute("aria-hidden", "true");
+      track.append(element("span", "making-fill"));
+      body.append(track);
+      return;
+    }
 
     if (view === "ready") {
+      body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", confirmed: true }));
+      const { wrap, screenArea } = appFrame();
+      bookingList(screenArea, [], "Henüz kayıt yok.");
+      body.append(wrap);
+      appendTask(body);
+      const group = element("div", "choice-group decision-group");
+      group.id = "launch-decision";
+      const launch = choice("Yayına al", "icon-arrow", () => {
+        if (game.launch()) draw({ focus: "heading" });
+      }, { detail: "Müşteriler hemen kullanmaya başlasın." });
+      launch.dataset.decision = "launch";
+      const test = choice("Önce kendim deneyeyim", "icon-arrow", () => {
+        if (game.tryFirst()) draw({ focus: "field-input" });
+      }, { detail: "Bir kayıt ekleyip bakayım." });
+      test.dataset.decision = "try";
+      group.append(launch, test);
+      body.append(group);
+      return;
+    }
+
+    if (view === "launched") {
+      const feed = element("div", "message-feed");
+      feed.id = "launch-damage";
+      const messages = [["Zeynep", theme.damage], [theme.owner, "Dünkü kayıtların hiçbiri görünmüyor. Üç kişi kapıdan döndü."]];
+      for (const [sender, text] of messages) {
+        const card = element("div", "message-card");
+        card.append(element("strong", "message-sender", sender), element("p", "", text));
+        feed.append(card);
+      }
+      const loss = element("p", "loss-line");
+      loss.append(icon("icon-heart-off"), element("span", "", "Bir hak kaybettin. Yayından önce denesen bu olmazdı."));
+      body.append(element("p", "lead", "Uygulamayı denemeden yayına aldın. Ertesi sabah gelen mesajlar:"), feed, loss);
+      return;
+    }
+
+    if (view === "trying") {
+      body.append(ai("Dene bakalım.", { id: "order-ai" }));
+      appendTask(body);
+      const { wrap, screenArea } = appFrame();
+      bookingList(screenArea, [], "Henüz kayıt yok.");
       const form = element("form", "booking-form");
       form.id = "booking-form";
-      const label = element("label", "", orderThemes[theme].label);
-      label.id = "customer-label";
+      const label = element("label", "", theme.label);
       label.htmlFor = "customer-name";
       const input = element("input");
       input.id = "customer-name";
@@ -690,7 +897,8 @@ function mountApp(doc) {
       input.maxLength = 24;
       input.placeholder = "Örn. Ayşe";
       input.autocomplete = "off";
-      const missingNameMessage = keepLastWords("Bir ad yaz.");
+      input.value = game.order.name;
+      const missingNameMessage = "Bir ad yaz.";
       input.addEventListener("invalid", () => {
         if (input.validity.valueMissing) input.setCustomValidity(missingNameMessage);
       });
@@ -699,110 +907,139 @@ function mountApp(doc) {
         event.preventDefault();
         if (!form.isConnected) return;
         if (game.addBooking(input.value)) {
-          draw({ focus: "primary" });
+          draw({ focus: "choice" });
         } else {
           input.setCustomValidity(missingNameMessage);
           input.reportValidity();
         }
       });
       form.append(label, input);
-      booking.append(form);
+      screenArea.append(form);
+      body.append(wrap);
+      return;
     }
 
     if (view === "added") {
-      const row = element("div", "appointment");
-      const customer = element("strong");
-      customer.textContent = name;
-      row.append(customer, keepLastWords(" · 10:30 · Onaylandı"));
-      list.append(row);
+      body.append(ai("Gördün mü? Çalışıyor.", { id: "order-ai", confirmed: true }));
+      const { wrap, screenArea } = appFrame();
+      bookingList(screenArea, [[name, "10:30 · Onaylandı"]], "");
+      body.append(wrap);
+      appendTask(body);
+      const group = element("div", "choice-group decision-group");
+      group.id = "test-actions";
+      const options = [
+        ["refresh", "Sayfayı yenile, tekrar bak", "Kayıt yenilemeden sonra da duruyor mu?"],
+        ["device", theme.ownerPhone, "İşletme sahibi kaydı görüyor mu?"],
+      ];
+      for (const [method, label, detail] of options) {
+        const button = choice(label, "icon-arrow", () => {
+          if (game.checkBooking(method)) draw({ focus: "primary" });
+        }, { detail });
+        button.dataset.check = method;
+        group.append(button);
+      }
+      if (!game.launchedBlind) {
+        const launch = choice("Yeterli, yayına al", "icon-arrow", () => {
+          if (game.launch()) draw({ focus: "heading" });
+        }, { detail: "Ekranda görünüyor, sorun yok." });
+        launch.dataset.decision = "launch";
+        group.append(launch);
+      }
+      body.append(group);
+      return;
     }
 
-    if (view === "caught") {
-      const customerMessage = element("p", "customer-message");
-      const message = game.sport ? "Derse yazılmıştım ama adım listede görünmüyor." : "Randevu almıştım ama listede görünmüyor.";
-      customerMessage.textContent = `${name}: ${keepLastWords(message)}`;
-      customerMessage.id = "customer-message";
-      const emptyCopy = game.sport ? "Listede ders kaydı yok." : "Listede randevu yok.";
-      booking.append(element("p", "booking-empty", emptyCopy));
-      const goal = element("p", "goal", "AppLab’de yapay zekâ hata yapar. Sen hatayı yakalayıp düzelttirirsin.");
-      goal.id = "goal-sentence";
-      body.append(
-        customerMessage,
-        catchBanner(game.sport ? "Yapay zekâ yanıldı: ders kaydı kayboldu" : "Yapay zekâ yanıldı: randevu kayboldu", "catch-banner"),
-        goal,
-        beforeAfter(true),
-      );
-    }
+    // caught
+    body.append(ai("Haklısın, kaçırmışım. Neden oldu?", { id: "order-ai", embarrassed: true }));
+    const caption = game.order.check === "device" ? theme.owner : "Yenilendi";
+    const { wrap, screenArea } = appFrame(caption);
+    bookingList(screenArea, [], "Listede kayıt yok.");
+    const message = element("p", "customer-message");
+    message.id = "customer-message";
+    message.append(element("strong", "", `${name}:`), " ", keepLastWords(theme.missing));
+    body.append(catchBanner("Yapay zekâ yanıldı: kayıt kayboldu"), wrap, message);
   }
 
   function renderEvidence(body) {
     const { key } = game.current;
     const { caught, seen } = game.state;
-    const { claim, evidence } = chapterContent[key];
-    body.append(ai(claim, caught));
+    const { brief, claim, evidence } = chapterContent[key];
+    body.append(element("p", "lead", brief), ai(claim, { embarrassed: caught }));
     appendTask(body);
-    if (caught) body.append(catchBanner("Yapay zekâ yanıldı"), beforeAfter(true));
-
+    if (caught) body.append(catchBanner("Yapay zekâ yanıldı"));
     const group = element("div", "evidence-group");
-    evidence.forEach(([value, observation], index) => {
+    for (const [value, label, observation] of evidence) {
       const inspected = seen.has(value);
-      const button = choice(index === 0 ? "Önce" : "Sonra", inspected ? "icon-check" : "icon-radio", () => {
+      const button = choice(label, inspected ? "icon-check" : "icon-eye", () => {
         if (!game.inspect(value)) return;
         draw({ focus: game.state.caught ? "primary" : "evidence" });
-      });
-      button.setAttribute(`data-${key}-evidence`, value);
+      }, { className: "choice evidence-card" });
+      button.dataset.evidence = value;
       button.setAttribute("aria-pressed", String(inspected));
       button.disabled = caught;
-
-      button.firstElementChild.classList.add("evidence-label");
-      const detail = element("span", "", observation);
-      detail.dataset.observation = "";
-      button.append(detail);
-      if (inspected) button.append(element("span", "inspected", "İncelendi"));
+      const detail = element("span", "evidence-detail", inspected ? observation : "Dokun ve bak");
+      button.querySelector(".choice-copy").append(detail);
       group.append(button);
-    });
+    }
     body.append(group);
   }
 
   function renderDiscovery(body) {
+    const { key, chapter } = game.current;
+    const { log } = chapterContent[key];
+    const state = game.state.log;
+    const locked = game.view !== "find";
+    body.append(ai("Perde arkasındaki kayıtları açtım. Her şey normal görünüyor."));
     appendTask(body);
-    const { chapter, key } = game.current;
-    const { flow, findings } = chapterContent[key];
-    const panel = element("div", "xray");
-    panel.id = screenId(chapter, "xray-panel");
-    panel.hidden = game.view !== "open";
-    if (!panel.hidden) {
-      const stages = element("ol", "flow");
-      for (const [name, text] of flow) {
-        const row = element("li");
-        const value = game.sport && name === "Ekran" ? "Ders kaydı göründü" : text;
-        row.append(element("strong", "", name), element("span", "", value));
-        stages.append(row);
-      }
-      const notes = findings.map((note, index) => element("p", "finding", game.sport && index === 0
-        ? "Kayıt sırasında derse katılım onaylandı."
-        : note));
-      if (key === "b1") panel.append(...notes, stages);
-      else panel.append(stages, ...notes);
-    } else {
-      body.append(beforeAfter());
-    }
-    body.append(panel);
-  }
 
-  function attemptLabel(attempt) {
-    const line = element("p", "attempt", `${attempt}. deneme`);
-    line.dataset.attempt = String(attempt);
-    line.hidden = attempt === 1;
-    return line;
+    const panel = element("section", "console");
+    panel.id = screenId(chapter, "console");
+    panel.setAttribute("aria-label", "Perde arkası kayıt günlüğü");
+    const head = element("div", "console-head");
+    head.append(element("span", "console-title", "Perde arkası"), element("span", "console-sub", "kayıt günlüğü"));
+    const rows = element("ol", "console-rows");
+    log.rows.forEach((row, index) => {
+      const item = element("li");
+      const button = element("button", "log-row");
+      button.type = "button";
+      button.dataset.logRow = String(index);
+      const status = state.wrong.has(index) ? "wrong" : state.found && row.correct ? "correct" : "idle";
+      button.dataset.state = status;
+      button.disabled = locked || status !== "idle";
+      button.append(
+        element("span", "log-time", row.time),
+        element("span", "log-event", row.event),
+        element("span", "log-detail", row.detail),
+      );
+      if (status !== "idle") button.append(icon(status === "correct" ? "icon-check" : "icon-cross", "icon log-mark"));
+      button.addEventListener("click", () => {
+        if (!button.isConnected || button.disabled) return;
+        if (game.pickLogRow(index)) draw({ focus: game.view === "find" ? "log" : "primary", resetScroll: false });
+      });
+      item.append(button);
+      rows.append(item);
+    });
+    const feedback = element("p", "console-feedback");
+    feedback.setAttribute("aria-live", "polite");
+    const last = state.last === null ? null : log.rows[state.last];
+    if (last && !last.correct) {
+      feedback.dataset.state = "wrong";
+      feedback.textContent = keepLastWords(`${last.reason} Bir hak kaybettin.`);
+    }
+    panel.append(head, rows, feedback);
+    body.append(panel);
+
+    if (state.found) {
+      const cause = log.rows.find(row => row.correct);
+      const card = element("div", "cause-card");
+      card.id = screenId(chapter, "cause");
+      card.append(element("p", "cause-label", "Kanıtı buldun"), element("p", "", cause.reason));
+      body.append(card);
+    }
   }
 
   function fieldOption(field, option) {
-    const text = requestData[game.current.key][field][option][0];
-    if (!game.sport || field !== 0) return text;
-    return text
-      .replace("Randevu ekranının", "Ders ekranının")
-      .replace("Randevuların kaybolmasını önle", "Ders kayıtlarının kaybolmasını önle");
+    return requestData[game.current.key][field][option][0];
   }
 
   function requestResult(state) {
@@ -812,14 +1049,11 @@ function mountApp(doc) {
       row.dataset.fieldIndex = String(index);
       row.dataset.pass = String(pass);
       const status = element("span", "field-status", pass ? "Uygun" : "Uygun değil");
-      status.append(icon(pass ? "icon-check" : "icon-cross"));
+      status.prepend(icon(pass ? "icon-check" : "icon-cross"));
       const heading = element("div", "field-result-heading");
       heading.append(element("strong", "", requestFields[index]), status);
-      row.append(
-        heading,
-        element("p", "field-selection", fieldOption(index, state.values[index])),
-        element("p", "field-reason", reason),
-      );
+      row.append(heading, element("p", "field-selection", fieldOption(index, state.values[index])));
+      if (!pass) row.append(element("p", "field-reason", reason));
       list.append(row);
     });
     return list;
@@ -828,7 +1062,7 @@ function mountApp(doc) {
   function markTried(button) {
     button.dataset.tried = "true";
     button.disabled = true;
-    button.firstElementChild.append(element("span", "tried-label", "Denendi"));
+    button.querySelector(".choice-copy").append(element("span", "tried-label", "Denendi"));
   }
 
   function renderRequest(body) {
@@ -837,7 +1071,6 @@ function mountApp(doc) {
     const builder = element("div", "request-builder");
     builder.id = screenId(game.current.chapter, "request-builder");
     body.append(builder);
-    builder.append(attemptLabel(state.attempt));
 
     if (state.result) {
       builder.append(requestResult(state));
@@ -845,20 +1078,25 @@ function mountApp(doc) {
     }
 
     const filled = state.values.filter(value => value !== null).length;
-    builder.append(element("p", "request-count", `${filled}/4 parça seçildi`));
+    const meter = element("div", "request-meter");
+    meter.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 4; index++) {
+      const part = element("span");
+      part.dataset.filled = String(index < filled);
+      meter.append(part);
+    }
+    builder.append(meter, element("p", "request-count", `${filled}/4 parça seçildi`));
+
     if (filled) {
-      const summary = element("ul", "request-summary");
+      const summary = element("ol", "request-summary");
       state.values.forEach((value, index) => {
-        if (value !== null) {
-          const label = requestFields[index] + (index < 2 ? "" : ":");
-          summary.append(labeledLine("li", label, fieldOption(index, value)));
-        }
+        if (value !== null) summary.append(labeledLine("li", `${requestFields[index]}`, fieldOption(index, value)));
       });
       builder.append(summary);
     }
 
     if (game.view === "summary") {
-      builder.append(secondary("Son parçayı düzelt", null, () => {
+      builder.append(secondary("Son parçayı değiştir", null, () => {
         if (game.editLastField()) draw({ focus: "field" });
       }));
       return;
@@ -888,26 +1126,24 @@ function mountApp(doc) {
     const { key, chapter } = game.current;
     const state = game.state.solution;
     const { result, selected, tried } = state;
-    body.append(ai(result ? "İki kontrolü de çalıştırdım." : "Üç yol önerdim.", result?.pass === false));
+    const message = result ? "İki kontrolü de çalıştırdım." : "Üç yol önerdim. Hangisini uygulayayım?";
+    body.append(ai(message, { embarrassed: result ? !result.pass : false }));
     appendTask(body);
-    body.append(attemptLabel(state.attempt));
     const group = element("div", "choice-group solution-group");
     const choices = result ? [selected] : Object.keys(solutions[key]);
     for (const value of choices) {
-      const label = solutions[key][value].label;
       const pressed = selected === value;
       const mark = result
         ? result.pass ? "icon-check" : "icon-cross"
-        : tried.has(value) ? "icon-cross" : pressed ? "icon-check" : "icon-radio";
-      const button = choice(label, mark, () => {
-        if (game.selectSolution(value)) draw({ focus: "selected" });
+        : tried.has(value) ? "icon-cross" : pressed ? "icon-radio-on" : "icon-radio";
+      const button = choice(solutions[key][value].label, mark, () => {
+        if (game.selectSolution(value)) draw({ focus: "selected", resetScroll: false });
       });
       button.setAttribute(`data-${screenId(chapter, "solution")}`, value);
       button.setAttribute("aria-pressed", String(pressed));
       if (result) {
         button.disabled = true;
         button.dataset.outcome = resultView(result);
-        if (!result.pass) button.dataset.tried = "true";
       } else if (tried.has(value)) markTried(button);
       group.append(button);
     }
@@ -920,8 +1156,12 @@ function mountApp(doc) {
         const row = element("li", "check-row");
         row.dataset.checkIndex = String(index + 1);
         row.dataset.pass = String(pass);
-        const mark = icon(pass ? "icon-check" : "icon-cross");
-        row.append(mark, element("span", "visually-hidden", pass ? "Geçti. " : "Geçmedi. "), element("span", "", text));
+        row.append(
+          icon(pass ? "icon-check" : "icon-cross"),
+          element("span", "check-name", `${index + 1}. kontrol`),
+          element("span", "visually-hidden", pass ? "Geçti. " : "Geçmedi. "),
+          element("span", "check-text", text),
+        );
         checks.append(row);
       });
       body.append(checks);
@@ -936,18 +1176,17 @@ function mountApp(doc) {
     } else {
       road.dataset.roadmap = "";
     }
-    const firstRole = introduction ? bookingRoles.kuafor : bookingRoles[game.order.theme] ?? bookingRoles.kuafor;
-    const stops = [`İlk ${firstRole}`, "Kaybolan kayıtlar", "Çifte rezervasyon"];
-    stops.forEach((name, index) => {
-      const status = roadmapStatus(game.chapters, index);
+    chapterKeys.forEach((key, index) => {
+      const status = introduction ? (index === 0 ? "next" : "later") : roadmapStatus(game.chapters, index);
       const stop = element("li", "roadmap-stop");
       stop.dataset[introduction ? "introStop" : "stop"] = String(index + 1);
       stop.dataset.status = status;
       const marker = element("span", "roadmap-marker");
       marker.setAttribute("aria-hidden", "true");
       if (status === "done") marker.append(icon("icon-check"));
-      const suffix = introduction ? "" : { done: " — bitti", next: " — sıradaki", later: "" }[status];
-      stop.append(marker, element("span", "", name + suffix));
+      else marker.textContent = String(index + 1);
+      const suffix = introduction ? "" : { done: " · bitti", next: " · sıradaki", later: "" }[status];
+      stop.append(marker, element("span", "", chapterContent[key].road + suffix));
       road.append(stop);
     });
     return road;
@@ -955,164 +1194,124 @@ function mountApp(doc) {
 
   function renderComplete(body) {
     const { key } = game.current;
-    appendTask(body);
-
-    const count = game.chapters.filter(chapter => chapter.caught).length;
-    const badges = element("div", "badges");
-    badges.dataset.badges = "";
-    badges.setAttribute("role", "img");
-    badges.setAttribute("aria-label", `Yakalanan hata ${count}/3`);
-    badges.append(element("strong", "", `Yakalanan hata ${count}/3`));
-    game.chapters.forEach((chapter, index) => {
-      const badge = element("span", "badge");
-      badge.dataset.badge = String(index + 1);
-      badge.dataset.earned = String(chapter.caught);
-      badge.setAttribute("aria-hidden", "true");
-      badges.append(badge);
-    });
-
-    const road = renderRoadmap();
-
+    const state = game.state;
+    const stats = element("div", "stats");
+    stats.dataset.stats = "";
+    const tile = (label, value) => {
+      const node = element("div", "stat");
+      node.append(element("span", "stat-value", value), element("span", "stat-label", label));
+      return node;
+    };
+    stats.append(tile("Kalan hak", `${state.lives}/${MAX_LIVES}`), tile("Yanlış seçim", String(state.totalMistakes)));
     const lesson = element("div", "lesson");
-    const prefixes = ["Öğrendin:", "Neden önemli:", "Gerçek hayatta şunu sor:"];
-    chapterContent[key].lesson.forEach((sentence, index) => {
-      lesson.append(labeledLine("p", prefixes[index], sentence));
-    });
-    body.append(badges, road, lesson);
+    const prefixes = ["Öğrendin:", "Neden önemli:", "Gerçek hayatta sor:"];
+    chapterContent[key].lesson.forEach((sentence, index) => lesson.append(labeledLine("p", prefixes[index], sentence)));
+    body.append(stats, lesson, renderRoadmap());
   }
 
   function renderGate(body) {
     const question = game.view === "question";
-    byId("b3-kapi-title").textContent = question ? "Ödemeye hazır mısın?" : "Bu bir araştırma testiydi";
-    if (!question) appendTask(body);
+    byId("b3-kapi-title").textContent = question ? "Tam sürümü ister misin?" : "Bu bir araştırma sorusuydu";
     const wrapper = element("div", "gate");
-    wrapper.id = "b3-sahte-kapi-yeri";
-    const intents = element("div", "gate-actions");
-    intents.id = "b3-kapi-secimler";
-    intents.hidden = !question;
-    const explanation = element("div", "gate-explanation");
-    explanation.id = "b3-kapi-aciklama";
-    explanation.hidden = question;
+    wrapper.id = "b3-kapi-icerik";
 
     if (question) {
-      const prompt = element("p", "", gatePrompt);
-      prompt.dataset.gatePrompt = "";
-      wrapper.append(prompt);
-      const choices = [["evet", "Evet, devamını istiyorum", "primary"], ["simdiDegil", "Şimdi değil", "secondary"]];
-      for (const [key, label, className] of choices) {
+      const mistakes = game.chapters.reduce((sum, chapter) => sum + chapter.totalMistakes, 0);
+      const score = mistakes === 0
+        ? "Üç ücretsiz bölümü hiç hak kaybetmeden bitirdin."
+        : `Üç ücretsiz bölümü bitirdin. Toplam ${mistakes} yanlış seçim yaptın.`;
+      const cases = element("div", "next-cases");
+      cases.append(element("p", "next-cases-title", "Tam sürümde seni bekleyen yeni vakalar"));
+      const list = element("ul");
+      for (const name of fullVersionCases) {
+        const item = element("li");
+        item.append(icon("icon-lock"), element("span", "", name));
+        list.append(item);
+      }
+      cases.append(list);
+      const prompt = element("p", "gate-question", "Bu vakalar için tam sürüme ödeme yapar mıydın?");
+      prompt.id = "gate-question";
+      const choices = element("div", "choice-group gate-actions");
+      choices.setAttribute("role", "group");
+      choices.setAttribute("aria-labelledby", prompt.id);
+      for (const [key, label] of Object.entries(gateChoices)) {
         const button = choice(label, null, () => {
           if (game.answerGate(key)) draw({ focus: "explanation" });
-        }, className);
+        });
         button.dataset.gateChoice = key;
-        intents.append(button);
+        choices.append(button);
       }
+      wrapper.append(element("p", "lead", score), cases, prompt, choices);
     } else {
       const copy = element("div", "gate-disclosure");
       copy.tabIndex = -1;
-      copy.setAttribute("role", "group");
-      const paragraphs = gateExplanation.map((text, index) => {
-        const paragraph = element("p", "", text);
-        paragraph.id = `gate-disclosure-${index + 1}`;
-        return paragraph;
-      });
-      copy.setAttribute("aria-labelledby", paragraphs.map(paragraph => paragraph.id).join(" "));
-      copy.append(paragraphs[0], " ", paragraphs[1], " ", paragraphs[2]);
+      for (const text of gateExplanation) copy.append(element("p", "", text));
+      const summary = game.summary;
+      const details = element("details", "test-summary");
+      details.append(element("summary", "", "Test özeti (test yapan kişi için)"));
+      const rows = element("dl");
+      const add = (label, value) => rows.append(element("dt", "", label), element("dd", "", value));
+      add("Cevap", summary.kapiCevabiMetni);
+      add("İşletme", summary.isletme ? orderThemes[summary.isletme].option : "-");
+      add("Denemeden yayın", summary.testEtmedenYayin ? "Evet" : "Hayır");
+      add("Toplam yanlış", String(summary.toplamYanlis));
+      add("Yeniden başlatma", String(summary.bolumler.reduce((sum, item) => sum + item.yenidenBaslatma, 0)));
+      add("Kayıt", game.summarySaved ? "Bu telefona kaydedildi" : "Kaydedilemedi");
+      details.append(rows);
       const returns = element("div", "gate-returns");
-      returns.append(secondary("Bölüm 2’ye dön", "b2-start"), secondary("Bölüm 1’e dön", "start"));
-      explanation.append(copy, returns);
+      returns.append(secondary("Bölüm 1’i yeniden oyna", "start"));
+      wrapper.append(copy, details, returns);
     }
-    wrapper.append(intents, explanation);
     body.append(wrapper);
   }
 
   function renderChrome() {
     const { chapter, step, kind } = game.current;
     const gate = kind === "gate";
-    byId("progress-label").textContent = `${chapter}/3 · ${gate ? "Kapı" : stepLabels[step - 1]}`;
-    for (const segment of doc.querySelectorAll("[data-segment]")) {
-      const number = Number(segment.dataset.segment);
-      segment.classList.toggle("is-current", number === chapter);
-      for (const mark of segment.querySelectorAll("[data-step-mark]")) {
-        const index = Number(mark.dataset.stepMark);
-        mark.dataset.fill = progressFill(game, number, index);
-        if (!gate && number === chapter && index === step) mark.setAttribute("aria-current", "step");
-        else mark.removeAttribute("aria-current");
-      }
-    }
+    byId("progress-label").textContent = gate ? "Son" : `Bölüm ${chapter}/3 · ${stepLabels[step - 1]}`;
+    const ratio = Math.round(progressRatio(game) * 100);
+    const bar = byId("progress");
+    bar.setAttribute("aria-valuenow", String(ratio));
+    byId("progress-fill").style.width = `${ratio}%`;
 
-    const gateNode = doc.querySelector("[data-gate-node]");
-    gateNode.hidden = chapter !== 3;
-    gateNode.dataset.fill = gate ? "current" : "empty";
-    if (gate) gateNode.setAttribute("aria-current", "step");
-    else gateNode.removeAttribute("aria-current");
-
-    const process = processOf(game);
-    const nodes = [...byId("process-map").querySelectorAll("[data-process]")];
-    const activeIndex = nodes.findIndex(node => node.dataset.process === process);
-    // Dene comes up again after the player has reached Düzelt in İste.
-    const reachedIndex = step >= 3 ? nodes.length - 1 : activeIndex;
-    nodes.forEach((node, index) => {
-      const active = index === activeIndex;
-      node.dataset.state = active ? "active" : index <= reachedIndex ? "done" : "todo";
-      node.classList.toggle("is-active", active);
-      if (active) node.setAttribute("aria-current", "step");
-      else node.removeAttribute("aria-current");
+    const lives = byId("lives");
+    lives.hidden = gate;
+    const count = game.state.lives;
+    lives.setAttribute("aria-label", `Kalan hak ${count}/${MAX_LIVES}`);
+    lives.querySelectorAll("[data-life]").forEach((node, index) => {
+      node.dataset.on = String(index < count);
+      node.classList.toggle("is-lost-now", index === count && count < shownLives);
     });
-  }
-
-  function renderScenario() {
-    const card = byId("scenario-card");
-    card.hidden = game.current.kind === "gate";
-    const [person, goal, outcome] = card.querySelectorAll("[data-scenario-value]");
-    const content = chapterContent[game.current.key];
-    const values = game.sport ? sportsScenario : content.scenario;
-    const role = bookingRoles[game.order.theme] ?? bookingRoles.kuafor;
-    const { caught } = game.state;
-    const outcomeRow = card.querySelector('[data-scenario-row="bozulan"]');
-    outcomeRow.dataset.state = caught ? "caught" : "pending";
-    outcomeRow.querySelector("strong").textContent = caught ? "Sorun:" : "Durum:";
-    const firstPerson = game.current.chapter === 1 && game.order.theme === "klinik" ? "İlk hastan" : values[0];
-    person.textContent = keepLastWords(firstPerson);
-    goal.textContent = keepLastWords(values[1]);
-    outcome.textContent = keepLastWords(caught ? values[2] : content.pending);
-
-    const name = game.current.chapter === 1 ? game.order.name : "";
-    if (name) {
-      const words = name.split(/\s+/);
-      const visibleName = words.length <= 5 ? name : `${words.slice(0, 5).join(" ")}…`;
-      const shortLabel = `${visibleName} (${role})`;
-      if (words.length > 5) {
-        // Keep the full text in the accessibility tree even on generic inline elements.
-        const short = element("span", "", shortLabel);
-        short.setAttribute("aria-hidden", "true");
-        person.replaceChildren(short, element("span", "visually-hidden", `${name} (${role})`));
-      } else {
-        person.textContent = keepLastWords(shortLabel);
-      }
-    }
+    shownLives = count;
   }
 
   function renderActions() {
     const { id, kind, chapter } = game.current;
     const action = primaryAction(game);
     const result = game.result;
-    const nextResult = result ? resultView(result) : "none";
+    const lost = game.view === "lost";
+    const nextResult = lost ? "lost" : result ? resultView(result) : "none";
     const changed = band.dataset.result !== nextResult;
     band.dataset.result = nextResult;
     actionBar.dataset.empty = String(!action);
 
     if (changed) {
       live.replaceChildren();
-      if (result) {
-        const mark = icon(result.pass ? "icon-pass" : "icon-fail");
-        mark.dataset.resultIcon = "";
-        const word = element("h2", "", result.pass ? "Doğru" : "Olmadı");
+      if (nextResult !== "none") {
+        const pass = nextResult === "pass";
+        const mark = icon(pass ? "icon-pass" : "icon-fail");
+        const word = element("h2", "", lost ? "Müşteri vazgeçti" : pass ? "Doğru" : "Olmadı");
         word.dataset.resultWord = "";
         const heading = element("div", "result-heading");
         heading.append(mark, word);
-        const reasonText = kind === "request" && !result.pass
-          ? `${result.fields.filter(field => !field.pass).length} parça uygun değil.`
-          : result.reason;
+        let reasonText;
+        if (lost) reasonText = "Üç hakkın da bitti. Bölümü yeniden oyna, bu kez her adımı kendin kontrol et.";
+        else if (pass) reasonText = result.reason;
+        else {
+          const lead = kind === "request" ? `${result.fields.filter(field => !field.pass).length} parça uygun değil.` : result.reason;
+          const left = game.state.lives;
+          reasonText = `${lead} Bir hak kaybettin, ${left} hak kaldı.`;
+        }
         const reason = element("p", "result-reason", reasonText);
         reason.dataset.resultReason = "";
         live.append(heading, reason);
@@ -1121,66 +1320,64 @@ function mountApp(doc) {
 
     const canReuse = action && primary && actionBar.dataset.owner === id && !changed && primary.id === (action.id || "");
     if (!canReuse) {
-      primary?.remove();
+      if (primary) primary.remove();
       primary = null;
     }
     actionBar.dataset.owner = id;
-    actionSlot.querySelector(".action-note")?.remove();
+    const note = actionSlot.querySelector(".action-note");
+    if (note) note.remove();
     if (!action) return;
 
     if (!primary) {
       primary = element("button", "primary");
       primary.dataset.primary = "";
     }
-    primary.id = action.id || "";
-    if (!action.id) primary.removeAttribute("id");
+    if (action.id) primary.id = action.id;
+    else primary.removeAttribute("id");
     primary.textContent = action.label;
     primary.dataset.state = action.state;
     primary.disabled = action.state === "pasif";
     primary.type = action.form ? "submit" : "button";
     if (action.form) primary.setAttribute("form", action.form);
+    else primary.removeAttribute("form");
     if (action.next) primary.dataset.next = action.next;
     else delete primary.dataset.next;
-    if (action.controls) {
-      primary.setAttribute("aria-controls", action.controls);
-      primary.setAttribute("aria-expanded", String(action.expanded));
-    }
 
     const button = primary;
     button.onclick = action.form ? null : event => {
       if (button !== primary || button.disabled || event.detail > 1) return;
       if (action.perform) {
-        const focused = doc.activeElement === button;
         if (!game[action.perform]()) return;
         const focus = {
-          submit: focused ? "primary" : "",
+          submit: "primary",
           retry: "choice",
           finishChapter: "heading",
-          refreshBooking: "primary",
+          restartChapter: "heading",
+          tryFirst: "field-input",
         }[action.perform];
-        draw({ focus, resetScroll: action.perform !== "openXray" });
+        draw({ focus });
       } else if (action.next) enter(action.next);
     };
 
-    const target = result ? band : actionSlot;
+    const target = nextResult !== "none" ? band : actionSlot;
     if (button.parentElement !== target) target.append(button);
-    let hintText;
-    if (kind === "solution" && action.state === "pasif") hintText = "Seçim bekleniyor";
-    if (kind === "start" && game.view === "inspect") {
-      hintText = game.state.seen.size === 0 ? "İki karta da bak" : "Diğer karta da bak";
-    }
-    if (hintText) {
-      const hint = element("div", "action-note");
-      hint.append(element("p", "hint", hintText));
-      actionSlot.prepend(hint);
-    }
     if (kind === "complete") {
       const suffix = ["1’i", "2’yi", "3’ü"][chapter - 1];
       const restart = element("div", "action-note");
-      restart.append(secondary(`Bölüm ${suffix} yeniden başlat`, screenId(chapter, "start")));
-      actionSlot.prepend(restart);
+      restart.append(secondary(`Bölüm ${suffix} yeniden oyna`, screenId(chapter, "start")));
+      actionSlot.append(restart);
     }
   }
+
+  const startTitles = {
+    order: "Uygulamanı sipariş et",
+    making: "Uygulama hazırlanıyor",
+    ready: "Uygulama hazır",
+    launched: "Ertesi sabah",
+    trying: "Önce sen dene",
+    added: "Kayıt eklendi",
+    caught: "Kayıt kayboldu",
+  };
 
   function draw({ focus, resetScroll = true } = {}) {
     const active = byId(game.current.id);
@@ -1193,16 +1390,7 @@ function mountApp(doc) {
       screen.hidden = false;
     }
     screen.dataset.view = game.view;
-    if (screen === start) {
-      const title = {
-        order: "Uygulamanı sipariş et",
-        making: "Uygulama hazırlanıyor",
-        ready: game.sport ? "Ders kaydı" : "Randevu kaydı",
-        added: "Kayıt eklendi",
-        caught: "Kayıt kayboldu",
-      }[game.view];
-      byId("start-title").textContent = keepLastWords(title);
-    }
+    if (screen === start) byId("start-title").textContent = keepLastWords(startTitles[game.view]);
     const body = screen.querySelector("[data-body]");
     body.replaceChildren();
     const renderers = {
@@ -1215,26 +1403,25 @@ function mountApp(doc) {
     };
     renderers[game.current.kind](body);
     renderChrome();
-    renderScenario();
     renderActions();
     if (resetScroll) content.scrollTop = 0;
 
     const selectors = {
       heading: "h1",
       field: ".field-title",
+      "field-input": "#customer-name",
       choice: ".choice:not(:disabled)",
       selected: ".choice[aria-pressed='true']",
       evidence: ".choice[aria-pressed='false']",
+      log: ".log-row:not(:disabled)",
       explanation: ".gate-disclosure",
     };
     const focusTarget = focus === "primary" ? primary : focus ? screen.querySelector(selectors[focus]) : null;
-    focusTarget?.focus({ preventScroll: true });
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
     if (focusTarget && focus !== "heading" && focus !== "primary") {
       const bounds = focusTarget.getBoundingClientRect();
       const area = content.getBoundingClientRect();
-      if (bounds.bottom > area.bottom || bounds.top < area.top) {
-        focusTarget.scrollIntoView({ block: "nearest", behavior: "instant" });
-      }
+      if (bounds.bottom > area.bottom || bounds.top < area.top) focusTarget.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -1242,10 +1429,9 @@ function mountApp(doc) {
     if (game.enter(next)) draw({ focus });
   }
 
-  function openOrder() {
+  function openGame() {
     intro.hidden = true;
     intro.inert = true;
-    delete intro.dataset.focusInput;
     app.dataset.mode = "game";
     for (const root of gameChrome) root.hidden = false;
     for (const root of gameRoots) root.inert = false;
@@ -1256,16 +1442,24 @@ function mountApp(doc) {
     byId("start-title").focus({ preventScroll: true });
   }
 
-  doc.defaultView.applabKapiSayac = game.gateCounts;
+  win.applabKapiSayac = game.gateCounts;
+  win.applabTestOzeti = () => {
+    try {
+      return JSON.parse(storage.getItem(SUMMARY_LIST_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  };
+
   let introSeen = false;
   try {
-    introSeen = doc.defaultView.localStorage.getItem("applab-intro-seen") === "1";
+    introSeen = storage !== null && storage.getItem("applab-intro-seen") === "1";
   } catch {
     // A blocked store defaults to the first-visit view.
   }
 
   if (introSeen) {
-    openOrder();
+    openGame();
   } else {
     app.dataset.mode = "intro";
     for (const root of gameRoots) {
@@ -1274,23 +1468,14 @@ function mountApp(doc) {
     }
     start.classList.remove("active");
     byId("intro-road-title").after(renderRoadmap({ introduction: true }));
-    intro.dataset.focusInput = "initial";
-    intro.addEventListener("keydown", event => {
-      if (event.isTrusted && !event.altKey && !event.ctrlKey && !event.metaKey) {
-        intro.dataset.focusInput = "keyboard";
-      }
-    }, true);
-    intro.addEventListener("pointerdown", () => {
-      intro.dataset.focusInput = "pointer";
-    }, true);
     intro.querySelector("[data-intro-start]").addEventListener("click", () => {
       if (app.dataset.mode !== "intro") return;
       try {
-        doc.defaultView.localStorage.setItem("applab-intro-seen", "1");
+        if (storage) storage.setItem("applab-intro-seen", "1");
       } catch {
         // Storage is optional for starting the game.
       }
-      openOrder();
+      openGame();
     });
     intro.hidden = false;
     app.hidden = false;
