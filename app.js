@@ -370,6 +370,10 @@ function createGame({
     // Reading a sample appointment never counts as a B1 publication test.
     previewAction(action) {
       if (current.id !== "start") return false;
+      if (order.view === "appointment" && action === "returnDay") {
+        order.view = "calendar";
+        return true;
+      }
       const steps = { calendar: "tomorrow", appointment: "openSample", found: "today" };
       if (!hasOwn(steps, order.view) || steps[order.view] !== action) return false;
       if (action === "openSample") finish.warmupSeconds = elapsedSeconds();
@@ -813,10 +817,9 @@ function mountApp(doc) {
     return bubble;
   }
 
-  function choice(label, mark, handler, { className = "choice", detail = "", lead = null } = {}) {
-    const button = element("button", className);
+  function choice(label, mark, handler, { detail = "" } = {}) {
+    const button = element("button", "choice");
     button.type = "button";
-    if (lead) button.append(lead);
     const copy = element("span", "choice-copy");
     copy.append(element("span", "choice-label", label));
     if (detail) copy.append(element("span", "choice-detail", detail));
@@ -878,6 +881,7 @@ function mountApp(doc) {
       const customer = element("strong", "app-row-name");
       customer.textContent = name;
       const when = element("span", "app-row-time", time);
+      if (game.current.key === "b2") row.append(icon("client-face", "portrait duru"));
       row.append(customer, when);
       if (status) row.append(element("span", "app-row-status", status));
       list.append(row);
@@ -892,17 +896,20 @@ function mountApp(doc) {
     if (view === "found") {
       const reward = element("p", "warm-win", "İlk kontrol tamam");
       reward.prepend(icon("icon-pass"));
-      body.append(reward);
-      screenArea.append(element("p", "app-title", day + " · " + time),
-        element("h2", "sample-name", customer), element("p", "sample-service", service));
-      body.append(wrap, ai("Takvim doğru gösteriyor. Şimdi bugüne bakalım.", { mood: "claim" }));
+      body.append(icon("win-art", "preview-art"), reward);
+      const details = element("div", "sample-entry");
+      details.append(icon("client-face", "portrait"), element("h2", "sample-name", customer),
+        element("p", "sample-service", service), element("strong", "sample-time", day + " · " + time));
+      screenArea.append(details);
+      body.append(wrap, ai("Ece yarın saç kesimine geliyor. Bugün için de takvimi açalım.", { mood: "claim" }));
       return;
     }
     const first = view === "calendar";
+    body.append(icon("booking-art", "preview-art"));
     body.append(ai(first ? "Ece yarın geliyor. Takvimde yarını aç." : "Yarını açtın! Şimdi Ece’nin adına dokun.",
       { mood: first ? "plain" : "claim" }));
     const days = element("div", "app-tabs");
-    const today = element("span", "sample-tab", "Bugün");
+    const today = first ? element("span", "sample-tab", "Bugün") : control("Bugün", "returnDay");
     today.setAttribute("aria-current", String(first));
     const tomorrow = first ? control(day, "tomorrow") : element("span", "sample-tab", day);
     tomorrow.setAttribute("aria-current", String(!first));
@@ -911,6 +918,7 @@ function mountApp(doc) {
     if (first) screenArea.append(element("p", "app-empty", "Bugün randevu yok."));
     else {
       const entry = control(customer, "openSample", undefined, "app-control slot");
+      entry.prepend(icon("client-face", "portrait"));
       entry.append(element("span", "slot-result", time), icon("icon-arrow"));
       screenArea.append(entry);
     }
@@ -959,6 +967,7 @@ function mountApp(doc) {
       body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", mood: "claim" }));
       const { wrap, screenArea } = appFrame();
       bookingList(screenArea, [], "Henüz kayıt yok.");
+      screenArea.querySelector(".app-empty").prepend(icon("icon-clock"));
       body.append(wrap);
       const group = element("div", "choice-group decision-group");
       group.id = "launch-decision";
@@ -996,6 +1005,7 @@ function mountApp(doc) {
       appendTask(body);
       const { wrap, screenArea } = appFrame();
       bookingList(screenArea, [], "Henüz kayıt yok.");
+      screenArea.querySelector(".app-empty").prepend(icon("icon-clock"));
       const form = element("form", "booking-form");
       form.id = "booking-form";
       const label = element("label", "", theme.label);
@@ -1341,13 +1351,14 @@ function mountApp(doc) {
       return;
     }
     if (game.view === "question") {
-      body.append(element("p", "lead", game.summarySaved
+      body.append(ai(game.summarySaved
         ? "Bu soru isteğe bağlı. Yanıtın yalnızca bu cihazda saklanır."
         : "Bu soru isteğe bağlı. Bu cihazda yanıtın kaydedilemiyor."));
       const group = element("div", "choice-group");
       for (const [key, label] of Object.entries(gateChoices)) {
         const button = control(label, "interest", key, "choice");
         button.dataset.gateChoice = key;
+        button.append(icon("icon-arrow"));
         group.append(button);
       }
       body.append(group);
@@ -1355,7 +1366,7 @@ function mountApp(doc) {
     }
     const rule = element("h2", "lesson-rule");
     rule.append(element("span", "", "“Düzelttim” dediğinde aynı işlemi tekrar dene."));
-    body.append(rule, element("p", "lead", "Sonra daha önce çalışan bir şeyi kontrol et. Hâlâ çalışıyor mu?"));
+    body.append(icon("salon-art", "end-art"), rule, element("p", "lead", "Sonra daha önce çalışan bir şeyi kontrol et. Hâlâ çalışıyor mu?"));
     const details = element("details", "test-summary");
     details.append(element("summary", "", "Test özeti"));
     const rows = element("dl");
@@ -1376,7 +1387,7 @@ function mountApp(doc) {
     const labels = { discovery: "Kanıtı incele", request: "Düzeltme iste", verify: "Yeni sürüm", complete: "Bölüm sonu", gate: gateLabels[game.view] };
     const round = key === "b3" && game.state.version ? game.state.version + ". düzeltme" : "Kuaför";
     const warmup = game.current.id === "start" && warmupViews.includes(game.view);
-    const warmLabel = { calendar: "1 / 2", appointment: "2 / 2", found: "2 / 2" };
+    const warmLabel = { calendar: "Adım 1 / 2", appointment: "Adım 2 / 2", found: "2 / 2 tamamlandı" };
     byId("slogan").textContent = warmup ? "İlk kontrol" : labels[kind] || round;
     byId("progress-label").textContent = warmup ? warmLabel[game.view] || "" : gate ? "" : "Vaka " + chapter + "/" + chapterKeys.length;
     const ratio = Math.round(progressRatio(game) * 100);
@@ -1466,6 +1477,7 @@ function mountApp(doc) {
   function markEntering() {
     let page = game.current.id;
     if (page === "start" || page === "gate") page += "|" + game.view;
+    if (page === "start|appointment") page = "start|calendar";
     if (page === "b3-start") page += "|" + game.state.version + "|" + game.state.schedule.report;
     const entering = page !== shownPage;
     shownPage = page;
@@ -1559,8 +1571,7 @@ function mountApp(doc) {
   }
 
   win.addEventListener("pagehide", () => {
-    if (game && !intro.hidden) return;
-    if (game && game.current.kind !== "gate") game.checkpoint();
+    if (game && intro.hidden && game.current.kind !== "gate") game.checkpoint();
   });
   win.applabTestOzeti = () => {
     try {
@@ -1570,7 +1581,6 @@ function mountApp(doc) {
     }
   };
 
-  for (const slot of doc.querySelectorAll("[data-robot]")) slot.append(robot(slot.dataset.robot));
 
   // The cover screen opens every visit, so the next tester on the same phone sees it too.
   app.dataset.mode = "intro";
