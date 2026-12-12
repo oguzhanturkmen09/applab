@@ -738,22 +738,84 @@ function mountApp(doc) {
     body.append(line);
   }
 
-  function ai(message, { embarrassed = false, id = "", confirmed = false } = {}) {
+  function svgNode(tag, attributes) {
+    const node = doc.createElementNS(svgNamespace, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+    return node;
+  }
+
+  // The AI's robot. Faces: plain, claim (sure of itself), work (busy building), wrong (caught out).
+  // A "wrong" robot also carries its "claim" face, so the screen can show it changing its mind.
+  const robotFaces = {
+    plain: () => [
+      svgNode("rect", { class: "robot-eye", x: 17, y: 21, width: 4, height: 7, rx: 2 }),
+      svgNode("rect", { class: "robot-eye", x: 27, y: 21, width: 4, height: 7, rx: 2 }),
+      svgNode("path", { class: "robot-line", d: "M20.5 30.5q3.5 2.4 7 0" }),
+    ],
+    claim: () => [
+      svgNode("path", { class: "robot-line", d: "M16.5 25.5q2.5-4 5 0M26.5 25.5q2.5-4 5 0" }),
+      svgNode("path", { class: "robot-line", d: "M19.5 29q4.5 4 9 0" }),
+    ],
+    work: () => {
+      const eyes = svgNode("g", { class: "robot-eyes" });
+      eyes.append(
+        svgNode("rect", { class: "robot-eye", x: 17, y: 21, width: 4, height: 7, rx: 2 }),
+        svgNode("rect", { class: "robot-eye", x: 27, y: 21, width: 4, height: 7, rx: 2 }),
+      );
+      return [eyes, svgNode("path", { class: "robot-line", d: "M21.5 31h5" })];
+    },
+    wrong: () => [
+      svgNode("path", { class: "robot-line", d: "M16.5 23.5l4.5-1.6M31.5 23.5L27 21.9" }),
+      svgNode("circle", { class: "robot-dot", cx: 19, cy: 26.5, r: 1.9 }),
+      svgNode("circle", { class: "robot-dot", cx: 29, cy: 26.5, r: 1.9 }),
+      svgNode("path", { class: "robot-line", d: "M19.5 31.5q1.5-1.6 3 0t3 0t3 0" }),
+    ],
+  };
+
+  function robot(mood = "plain") {
+    const face = hasOwn(robotFaces, mood) ? mood : "plain";
+    const svg = svgNode("svg", { class: "robot", viewBox: "0 0 48 48", "aria-hidden": "true", focusable: "false" });
+    svg.dataset.face = face;
+    svg.append(
+      svgNode("path", { class: "robot-stalk", d: "M24 11V7" }),
+      svgNode("circle", { class: "robot-bulb", cx: 24, cy: 5, r: 3 }),
+      svgNode("rect", { class: "robot-ear", x: 3.5, y: 21, width: 5, height: 10, rx: 2.5 }),
+      svgNode("rect", { class: "robot-ear", x: 39.5, y: 21, width: 5, height: 10, rx: 2.5 }),
+      svgNode("rect", { class: "robot-head", x: 7, y: 10, width: 34, height: 31, rx: 11 }),
+      svgNode("rect", { class: "robot-screen", x: 11.5, y: 15.5, width: 25, height: 19, rx: 7 }),
+    );
+    const faces = face === "wrong" ? ["claim", "wrong"] : [face];
+    for (const name of faces) {
+      const group = svgNode("g", { class: `robot-face face-${name}` });
+      group.append(...robotFaces[name]());
+      svg.append(group);
+    }
+    if (face === "wrong") svg.append(svgNode("path", { class: "robot-sweat", d: "M43 7c-1.7 2.4-2.5 3.8-2.5 4.8a2.5 2.5 0 0 0 5 0c0-1-.8-2.4-2.5-4.8z" }));
+    return svg;
+  }
+
+  // What the AI says. A "claim" is something the player should verify; a disproven claim is struck through.
+  function ai(message, { mood = "plain", id = "" } = {}) {
     const line = element("div", "ai");
-    const bubble = element("div", "ai-bubble");
-    const text = element("p", "", message);
+    line.dataset.mood = mood;
+    const avatar = element("span", "ai-avatar");
+    avatar.append(robot(mood));
+    const main = element("div", "ai-main");
+    const who = element("p", "ai-who");
+    who.append(element("span", "ai-name", "Yapay zekâ"));
+    if (mood === "wrong") who.append(element("span", "ai-verdict", "Doğru çıkmadı"));
+    const text = element("p", "ai-text");
     if (id) text.id = id;
-    if (confirmed) text.append(" ", icon("icon-check", "icon icon-inline"));
-    bubble.append(element("span", "visually-hidden", "Yapay zekâ: "), text);
-    const avatar = icon(embarrassed ? "avatar-embarrassed" : "avatar-confident", "avatar");
-    avatar.setAttribute("viewBox", "0 0 48 48");
-    line.append(avatar, bubble);
+    text.append(element("span", "ai-quote", message));
+    main.append(who, text);
+    line.append(avatar, main);
     return line;
   }
 
-  function choice(label, mark, handler, { className = "choice", detail = "" } = {}) {
+  function choice(label, mark, handler, { className = "choice", detail = "", lead = null } = {}) {
     const button = element("button", className);
     button.type = "button";
+    if (lead) button.append(lead);
     const copy = element("span", "choice-copy");
     copy.append(element("span", "choice-label", label));
     if (detail) copy.append(element("span", "choice-detail", detail));
@@ -790,9 +852,10 @@ function mountApp(doc) {
     const wrap = element("figure", "app-under-test");
     const label = element("figcaption", "app-caption", "Test edilen uygulama");
     const frame = element("div", "app-frame");
+    frame.dataset.app = game.order.theme || "kuafor";
     const bar = element("div", "app-bar");
     bar.setAttribute("aria-hidden", "true");
-    bar.append(element("span", "app-dots"), element("span", "app-name", game.theme.app));
+    bar.append(element("span", "app-icon", game.theme.app.charAt(0)), element("span", "app-name", game.theme.app));
     if (caption) bar.append(element("span", "app-context", caption));
     const screenArea = element("div", "app-screen");
     frame.append(bar, screenArea);
@@ -825,9 +888,12 @@ function mountApp(doc) {
       const options = element("div", "choice-group");
       options.id = "order-options";
       for (const [key, value] of Object.entries(orderThemes)) {
+        const badge = element("span", "app-icon", value.app.charAt(0));
+        badge.dataset.app = key;
+        badge.setAttribute("aria-hidden", "true");
         const button = choice(value.option, null, () => {
           if (game.placeOrder(key)) draw({ focus: "heading" });
-        });
+        }, { lead: badge });
         button.dataset.order = key;
         options.append(button);
       }
@@ -836,7 +902,19 @@ function mountApp(doc) {
     }
 
     if (view === "making") {
-      body.append(ai("Yapıyorum…", { id: "order-ai" }));
+      body.append(ai("Yapıyorum…", { id: "order-ai", mood: "work" }));
+      const steps = element("ol", "build-steps");
+      const stepNames = [`${theme.app} ekranını çiziyorum`, "Kayıt butonunu bağlıyorum", "Kendimi test ediyorum"];
+      stepNames.forEach((name, index) => {
+        const step = element("li", "build-step");
+        step.style.setProperty("--i", String(index));
+        const state = element("span", "build-state");
+        state.setAttribute("aria-hidden", "true");
+        state.append(element("span", "build-spin"), icon("icon-check"));
+        step.append(state, element("span", "", name));
+        steps.append(step);
+      });
+      body.append(steps);
       const track = element("div", "making-track");
       track.setAttribute("aria-hidden", "true");
       track.append(element("span", "making-fill"));
@@ -845,7 +923,7 @@ function mountApp(doc) {
     }
 
     if (view === "ready") {
-      body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", confirmed: true }));
+      body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", mood: "claim" }));
       const { wrap, screenArea } = appFrame();
       bookingList(screenArea, [], "Henüz kayıt yok.");
       body.append(wrap);
@@ -920,7 +998,7 @@ function mountApp(doc) {
     }
 
     if (view === "added") {
-      body.append(ai("Gördün mü? Çalışıyor.", { id: "order-ai", confirmed: true }));
+      body.append(ai("Gördün mü? Çalışıyor.", { id: "order-ai", mood: "claim" }));
       const { wrap, screenArea } = appFrame();
       bookingList(screenArea, [[name, "10:30 · Onaylandı"]], "");
       body.append(wrap);
@@ -950,7 +1028,7 @@ function mountApp(doc) {
     }
 
     // caught
-    body.append(ai("Haklısın, kaçırmışım. Neden oldu?", { id: "order-ai", embarrassed: true }));
+    body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", mood: "wrong" }));
     const caption = game.order.check === "device" ? theme.owner : "Yenilendi";
     const { wrap, screenArea } = appFrame(caption);
     bookingList(screenArea, [], "Listede kayıt yok.");
@@ -964,7 +1042,7 @@ function mountApp(doc) {
     const { key } = game.current;
     const { caught, seen } = game.state;
     const { brief, claim, evidence } = chapterContent[key];
-    body.append(element("p", "lead", brief), ai(claim, { embarrassed: caught }));
+    body.append(element("p", "lead", brief), ai(claim, { mood: caught ? "wrong" : "claim" }));
     appendTask(body);
     if (caught) body.append(catchBanner("Yapay zekâ yanıldı"));
     const group = element("div", "evidence-group");
@@ -989,7 +1067,7 @@ function mountApp(doc) {
     const { log } = chapterContent[key];
     const state = game.state.log;
     const locked = game.view !== "find";
-    body.append(ai("Perde arkasındaki kayıtları açtım. Her şey normal görünüyor."));
+    body.append(ai("Perde arkasındaki kayıtları açtım. Her şey normal görünüyor.", { mood: state.found ? "wrong" : "claim" }));
     appendTask(body);
 
     const panel = element("section", "console");
@@ -1127,7 +1205,7 @@ function mountApp(doc) {
     const state = game.state.solution;
     const { result, selected, tried } = state;
     const message = result ? "İki kontrolü de çalıştırdım." : "Üç yol önerdim. Hangisini uygulayayım?";
-    body.append(ai(message, { embarrassed: result ? !result.pass : false }));
+    body.append(ai(message));
     appendTask(body);
     const group = element("div", "choice-group solution-group");
     const choices = result ? [selected] : Object.keys(solutions[key]);
@@ -1384,10 +1462,26 @@ function mountApp(doc) {
     caught: "Kayıt kayboldu",
   };
 
+  // A new screen, or a new page of the first screen, slides in; redraws on the same page do not.
+  let shownPage = "";
+  let enterTimer = null;
+  function markEntering() {
+    const page = `${game.current.id}|${game.current.kind === "start" ? game.view : ""}`;
+    const entering = page !== shownPage;
+    shownPage = page;
+    screen.classList.remove("is-entering");
+    if (!entering) return;
+    void screen.offsetWidth;
+    screen.classList.add("is-entering");
+    if (enterTimer) win.clearTimeout(enterTimer);
+    const entered = screen;
+    enterTimer = win.setTimeout(() => entered.classList.remove("is-entering"), 1000);
+  }
+
   function draw({ focus, resetScroll = true } = {}) {
     const active = byId(game.current.id);
     if (screen !== active) {
-      screen.classList.remove("active");
+      screen.classList.remove("active", "is-entering");
       screen.hidden = true;
       screen.querySelector("[data-body]").replaceChildren();
       screen = active;
@@ -1396,6 +1490,7 @@ function mountApp(doc) {
     }
     screen.dataset.view = game.view;
     if (screen === start) byId("start-title").textContent = keepLastWords(startTitles[game.view]);
+    markEntering();
     const body = screen.querySelector("[data-body]");
     body.replaceChildren();
     const renderers = {
@@ -1463,6 +1558,8 @@ function mountApp(doc) {
     // A blocked store defaults to the first-visit view.
   }
 
+  for (const slot of doc.querySelectorAll("[data-robot]")) slot.append(robot(slot.dataset.robot));
+
   if (introSeen) {
     openGame();
   } else {
@@ -1474,13 +1571,22 @@ function mountApp(doc) {
     start.classList.remove("active");
     byId("intro-road-title").after(renderRoadmap({ introduction: true }));
     intro.querySelector("[data-intro-start]").addEventListener("click", () => {
-      if (app.dataset.mode !== "intro") return;
+      if (app.dataset.mode !== "intro" || intro.classList.contains("is-leaving")) return;
       try {
         if (storage) storage.setItem("applab-intro-seen", "1");
       } catch {
         // Storage is optional for starting the game.
       }
-      openGame();
+      const still = typeof win.matchMedia === "function" && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (still) {
+        openGame();
+        return;
+      }
+      intro.classList.add("is-leaving");
+      win.setTimeout(() => {
+        intro.classList.remove("is-leaving");
+        openGame();
+      }, 220);
     });
     intro.hidden = false;
     app.hidden = false;
