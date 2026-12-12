@@ -7,7 +7,7 @@ const SUMMARY_KEY = "applab-test-ozeti";
 const SUMMARY_LIST_KEY = "applab-test-ozetleri";
 const SUMMARY_LIMIT = 50;
 
-// Object.hasOwn is missing before iOS 15.4, so the older form keeps the game running there.
+// Object'in hasOwn yardımcısı iOS 15.4 öncesinde yok; eski biçim oyunun orada da çalışmasını sağlar.
 function hasOwn(object, key) {
   return Object.prototype.hasOwnProperty.call(object, key);
 }
@@ -317,13 +317,17 @@ function createGateCounter() {
       counts[key]++;
       return true;
     },
+    decrement(key) {
+      if (hasOwn(counts, key) && counts[key] > 0) counts[key]--;
+    },
     snapshot() { return { ...counts }; },
   };
 }
 
-function buildTestSummary({ chapters, theme, launchedBlind, answer, time }) {
+function buildTestSummary({ chapters, theme, launchedBlind, answer, time, session }) {
   return {
     surum: APP_VERSION,
+    oturum: session || null,
     zaman: time,
     kapiCevabi: answer,
     kapiCevabiMetni: gateChoices[answer],
@@ -349,7 +353,9 @@ function saveTestSummary(storage, summary) {
     } catch {
       list = [];
     }
-    list.push(summary);
+    const same = summary.oturum ? list.findIndex(item => item && item.oturum === summary.oturum) : -1;
+    if (same >= 0) list[same] = summary;
+    else list.push(summary);
     storage.setItem(SUMMARY_LIST_KEY, JSON.stringify(list.slice(-SUMMARY_LIMIT)));
     storage.setItem(SUMMARY_KEY, JSON.stringify(summary));
     return true;
@@ -369,7 +375,7 @@ function newChapterState(previous) {
     restarts: previous ? previous.restarts + 1 : 0,
     seen: new Set(),
     log: { found: false, wrong: new Set(), last: null },
-    request: { values: Array(4).fill(null), tried: requestFields.map(() => new Set()), attempt: 1, result: null },
+    request: { values: Array(4).fill(null), last: null, tried: requestFields.map(() => new Set()), attempt: 1, result: null },
     solution: { selected: null, tried: new Set(), attempt: 1, result: null },
   };
 }
@@ -393,6 +399,9 @@ function createGame({
   let launchedBlind = false;
   let summary = null;
   let summarySaved = false;
+  let gateAnswer = null;
+  const newSession = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  let session = newSession();
 
   const game = {
     chapters,
@@ -439,6 +448,8 @@ function createGame({
         if (next.chapter === 1) {
           order = { view: "order", theme: null, name: "", check: null };
           launchedBlind = false;
+          session = newSession();
+          gateAnswer = null;
         }
       }
       if (next.kind === "gate") {
@@ -473,7 +484,7 @@ function createGame({
 
     tryFirst() {
       if (current.id !== "start" || !["ready", "launched"].includes(order.view)) return false;
-      order.view = "trying";
+      order.view = order.name ? "added" : "trying";
       return true;
     },
 
@@ -520,12 +531,15 @@ function createGame({
       if (current.kind !== "request" || game.view !== "edit" || field !== values.indexOf(null)) return false;
       if (!requestData[current.key][field][option] || tried[field].has(option)) return false;
       values[field] = option;
+      game.state.request.last = field;
       return true;
     },
 
     editLastField() {
       if (current.kind !== "request" || game.view !== "summary") return false;
-      game.state.request.values[3] = null;
+      const request = game.state.request;
+      if (request.last === null) return false;
+      request.values[request.last] = null;
       return true;
     },
 
@@ -586,7 +600,9 @@ function createGame({
 
     answerGate(choice) {
       if (current.kind !== "gate" || gateView !== "question" || !gateCounter.increment(choice)) return false;
-      summary = buildTestSummary({ chapters, theme: order.theme, launchedBlind, answer: choice, time: now().toISOString() });
+      if (gateAnswer) gateCounter.decrement(gateAnswer);
+      gateAnswer = choice;
+      summary = buildTestSummary({ chapters, theme: order.theme, launchedBlind, answer: choice, time: now().toISOString(), session });
       summarySaved = saveTestSummary(storage, summary);
       gateView = "explanation";
       return true;
@@ -855,13 +871,13 @@ function mountApp(doc) {
   }
 
   // The app under test sits in a phone, so it never reads as part of the game.
-  function phoneShell(className = "") {
+  function phoneShell(className = "", { time = "09:41" } = {}) {
     const phone = element("figure", `phone ${className}`.trim());
     phone.dataset.app = game.order.theme || "kuafor";
     const body = element("div", "phone-body");
     const status = element("div", "phone-status");
     status.setAttribute("aria-hidden", "true");
-    status.append(element("span", "", "09:41"), element("span", "phone-battery"));
+    status.append(element("span", "", time), element("span", "phone-battery"));
     body.append(status);
     phone.append(body);
     return { phone, body };
@@ -976,17 +992,25 @@ function mountApp(doc) {
     }
 
     if (view === "launched") {
-      const { phone, body: screenArea } = phoneShell("phone-lock");
+      const lockTime = "08:12";
+      const { phone, body: screenArea } = phoneShell("phone-lock", { time: lockTime });
       phone.id = "launch-damage";
       phone.prepend(element("figcaption", "visually-hidden", "Ertesi sabah gelen bildirimler"));
-      const clock = element("p", "lock-time", "08:12");
+      const clock = element("p", "lock-time", lockTime);
       clock.setAttribute("aria-hidden", "true");
       screenArea.append(clock);
       const messages = [["Zeynep", theme.damage], [theme.owner, "Dünkü kayıtların hiçbiri görünmüyor. Üç kişi kapıdan döndü."]];
       for (const [sender, text] of messages) screenArea.append(notification(sender, text));
       const loss = element("p", "loss-line");
-      loss.append(icon("icon-heart-off"), element("span", "", "Bir hakkın gitti. Önce deneseydin bunu sen fark ederdin."));
-      body.append(element("p", "lead", "Uygulamayı denemeden yayına aldın. Ertesi sabah telefonun:"), phone, loss);
+      const triedBooking = Boolean(name);
+      const leadCopy = triedBooking
+        ? "Kaydın saklandığını test etmeden yayına aldın. Ertesi sabah telefonun:"
+        : "Uygulamayı denemeden yayına aldın. Ertesi sabah telefonun:";
+      const lossCopy = triedBooking
+        ? "Bir hakkın gitti. Kaydı yenileyip baksaydın bunu sen fark ederdin."
+        : "Bir hakkın gitti. Önce deneseydin bunu sen fark ederdin.";
+      loss.append(icon("icon-heart-off"), element("span", "", lossCopy));
+      body.append(element("p", "lead", leadCopy), phone, loss);
       return;
     }
 
@@ -1131,7 +1155,8 @@ function mountApp(doc) {
     const last = state.last === null ? null : log.rows[state.last];
     if (last && !last.correct) {
       feedback.dataset.state = "wrong";
-      feedback.textContent = keepLastWords(`${last.reason} Bir hak kaybettin.`);
+      const lifeNote = game.state.lost ? "Son hakkın da bitti." : "Bir hak kaybettin.";
+      feedback.textContent = keepLastWords(`${last.reason} ${lifeNote}`);
     }
     panel.append(head, rows, feedback);
     body.append(panel);
@@ -1308,9 +1333,11 @@ function mountApp(doc) {
     next.append(element("p", "lesson-ask-lead", "Bir dahaki sefere yapay zekâya sor:"), said(ask));
     const score = element("p", "score");
     score.dataset.stats = "";
-    score.textContent = state.totalMistakes === 0
-      ? "Hiç yanlış seçim yapmadan bitirdin."
-      : `${state.totalMistakes} yanlış seçimle bitirdin, ${state.lives} hakkın kaldı.`;
+    score.textContent = state.restarts > 0
+      ? `Bölümü yeniden oynayarak bitirdin; bu denemede ${state.lives} hakkın kaldı (toplam ${state.totalMistakes} yanlış).`
+      : state.totalMistakes === 0
+        ? "Hiç yanlış seçim yapmadan bitirdin."
+        : `${state.totalMistakes} yanlış seçimle bitirdin, ${state.lives} hakkın kaldı.`;
     body.append(lesson, next, score, renderRoadmap());
   }
 
@@ -1459,7 +1486,7 @@ function mountApp(doc) {
           retry: "choice",
           finishChapter: "heading",
           restartChapter: "heading",
-          tryFirst: "field-input",
+          tryFirst: game.view === "added" ? "choice" : "field-input",
         }[action.perform];
         draw({ focus });
       } else if (action.next) enter(action.next);
