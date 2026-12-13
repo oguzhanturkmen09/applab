@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "2026-12-12-pilot.4";
+const APP_VERSION = "2026-12-13-v2";
 const ORDER_DELAY_MS = 1650;
 const PILOT_THEME = "kuafor";
 const SUMMARY_KEY = "applab-test-ozeti";
@@ -90,8 +90,12 @@ const conditions = {
   refresh: "Sayfayı yenileyince kayıt kalsın.",
   device: "Salon sahibi de kaydı görebilsin.",
 };
-const preview = { customer: "Ece", day: "Yarın", time: "14:00", service: "Saç kesimi" };
-const warmupViews = ["order", "making", "calendar", "appointment", "found"];
+const preview = { customer: "Ece", day: "Yarın", time: "14:00", service: "Saç kesimi", extra: "Fön" };
+// The player names the salon. The name only labels the app; it never enters the test records.
+const salonNames = ["Nur Kuaför", "Makas Atölyesi", "Saç Durağı"];
+// The opening three jobs all succeed, so they cannot hint at the B1 problem or steer the first release decision.
+const warmupViews = ["order", "making", "calendar", "appointment", "updated"];
+const warmupJobs = ["Ece’yi bul", "Fön ekle", "Bugüne dön"];
 const BUSY = "10:30";
 const FREE = "11:00";
 
@@ -251,7 +255,7 @@ function createGame({
   }
   const chapters = chapterKeys.map(key => chapterState(key));
   let current = screens.start;
-  const initialOrder = () => ({ view: "order", theme: PILOT_THEME, name: "", check: null });
+  const initialOrder = () => ({ view: "order", theme: PILOT_THEME, salon: "", day: "today", jobs: 0, name: "", check: null });
   let order = initialOrder();
   let firstDecision = null;
   const finish = {
@@ -289,6 +293,7 @@ function createGame({
     get state() { return finish.view === "practice" ? finish.practice : chapters[current.chapter - 1]; },
     get order() { return order; },
     get theme() { return orderThemes[order.theme]; },
+    get appName() { return order.salon || orderThemes[order.theme].app; },
     get launchedBlind() { return launchedBlind; },
     get summary() { return summary; },
     get summarySaved() { return summarySaved; },
@@ -354,9 +359,9 @@ function createGame({
       return move("start");
     },
 
-    placeOrder(theme) {
-      if (current.id !== "start" || order.view !== "order" || !hasOwn(orderThemes, theme)) return false;
-      order.theme = theme;
+    placeOrder(salon) {
+      if (current.id !== "start" || order.view !== "order" || !salonNames.includes(salon)) return false;
+      order.salon = salon;
       order.view = "making";
       const pending = order;
       setTimer(() => {
@@ -368,17 +373,31 @@ function createGame({
     },
 
     // Reading a sample appointment never counts as a B1 publication test.
-    previewAction(action) {
+    previewAction(action, value) {
       if (current.id !== "start") return false;
-      if (order.view === "appointment" && action === "returnDay") {
-        order.view = "calendar";
+      const view = order.view;
+      if (view === "calendar" && action === "day" && ["today", "tomorrow"].includes(value) && value !== order.day) {
+        order.day = value;
         return true;
       }
-      const steps = { calendar: "tomorrow", appointment: "openSample", found: "today" };
-      if (!hasOwn(steps, order.view) || steps[order.view] !== action) return false;
-      if (action === "openSample") finish.warmupSeconds = elapsedSeconds();
-      order.view = { tomorrow: "appointment", openSample: "found", today: "ready" }[action];
-      return true;
+      if (view === "calendar" && action === "openSample" && order.day === "tomorrow") {
+        if (finish.warmupSeconds === null) finish.warmupSeconds = elapsedSeconds();
+        order.jobs = Math.max(order.jobs, 1);
+        order.view = "appointment";
+        return true;
+      }
+      if (view === "appointment" && action === "addExtra") {
+        order.jobs = Math.max(order.jobs, 2);
+        order.view = "updated";
+        return true;
+      }
+      if (view === "updated" && action === "today") {
+        order.jobs = 3;
+        order.day = "today";
+        order.view = "ready";
+        return true;
+      }
+      return false;
     },
 
     launch() {
@@ -652,7 +671,7 @@ function roadmapStatus(chapters, index) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createGame, screens, chapterContent, saveTestSummary, progressRatio, orderThemes };
+  module.exports = { createGame, screens, chapterContent, saveTestSummary, progressRatio, orderThemes, salonNames, warmupViews };
 }
 
 function mountApp(doc) {
@@ -850,11 +869,11 @@ function mountApp(doc) {
     const wrap = element("div", "app-under-test");
     if (device) wrap.append(element("p", "phone-device", device));
     const { phone, body } = phoneShell();
-    phone.prepend(element("figcaption", "visually-hidden", `Test edilen uygulama: ${game.theme.app}`));
+    phone.prepend(element("figcaption", "visually-hidden", `Test edilen uygulama: ${game.appName}`));
     if (notice) body.append(notice);
     const bar = element("div", "app-bar");
     bar.setAttribute("aria-hidden", "true");
-    bar.append(icon("icon-cut"), element("span", "app-name", game.theme.app));
+    bar.append(icon("icon-cut"), element("span", "app-name", game.appName));
     const screenArea = element("div", "app-screen");
     body.append(bar, screenArea);
     wrap.append(phone);
@@ -864,7 +883,7 @@ function mountApp(doc) {
   // A phone notification: who wrote and what, under the business app's icon.
   function notification(sender, text) {
     const card = element("div", "notice");
-    const badge = element("span", "app-icon", game.theme.app.charAt(0));
+    const badge = element("span", "app-icon", game.appName.charAt(0));
     badge.setAttribute("aria-hidden", "true");
     const copy = element("div", "notice-copy");
     copy.append(element("p", "notice-from", sender), element("p", "notice-text", text));
@@ -890,37 +909,68 @@ function mountApp(doc) {
     if (!rows.length) screenArea.append(element("p", "app-empty", emptyText));
   }
 
+  // The three opening jobs: each tap changes something in the app, and each one succeeds.
+  function warmTrack() {
+    const done = game.order.jobs;
+    const track = element("ol", "warm-track");
+    track.setAttribute("aria-label", "İlk işler");
+    warmupJobs.forEach((label, index) => {
+      const step = element("li", "warm-step");
+      step.dataset.state = index < done ? "done" : index === done ? "now" : "later";
+      const mark = element("span", "warm-mark");
+      mark.setAttribute("aria-hidden", "true");
+      if (index < done) mark.append(icon("icon-check"));
+      else mark.textContent = String(index + 1);
+      step.append(mark, element("span", "warm-label", label));
+      if (index < done) step.append(element("span", "visually-hidden", ", tamam"));
+      track.append(step);
+    });
+    return track;
+  }
+
   function renderPreview(body, view) {
-    const { wrap, screenArea } = appFrame();
-    const { customer, day, time, service } = preview;
-    if (view === "found") {
-      const reward = element("p", "warm-win", "İlk kontrol tamam");
-      reward.prepend(icon("icon-pass"));
-      body.append(icon("win-art", "preview-art"), reward);
-      const details = element("div", "sample-entry");
-      details.append(icon("client-face", "portrait"), element("h2", "sample-name", customer),
-        element("p", "sample-service", service), element("strong", "sample-time", day + " · " + time));
-      screenArea.append(details);
-      body.append(wrap, ai("Ece yarın saç kesimine geliyor. Bugün için de takvimi açalım.", { mood: "claim" }));
+    const { customer, day, time, service, extra } = preview;
+    const order = game.order;
+    body.append(warmTrack());
+    const { wrap, screenArea } = appFrame({
+      notice: view === "appointment" ? notification(customer, "Saç kesimine fön de ekleyebilir miyiz?")
+        : view === "updated" ? notification(customer, "Süper, teşekkürler! Yarın görüşürüz.") : null,
+    });
+    if (view === "calendar") {
+      const tomorrow = order.day === "tomorrow";
+      body.append(ai(tomorrow ? "Yarının listesi bu. Ece’ye dokun." : "Uygulaman açıldı. Ece yarın geliyor, onu bul.",
+        { mood: "plain" }));
+      screenArea.append(switcher({ today: "Bugün", tomorrow: day }, order.day, "day"));
+      if (!tomorrow) {
+        const empty = element("p", "app-empty", "Bugün randevu yok.");
+        empty.prepend(icon("icon-clock"));
+        screenArea.append(empty);
+      } else {
+        const entry = control(customer, "openSample", undefined, "app-control slot");
+        entry.prepend(icon("client-face", "portrait"));
+        entry.append(element("span", "slot-result", time), icon("icon-arrow"));
+        const other = element("p", "app-row sample-other");
+        other.append(icon("client-face", "portrait other"), element("strong", "app-row-name", "Mert"),
+          element("span", "app-row-time", "16:00"));
+        screenArea.append(entry, other);
+      }
+      body.append(wrap);
       return;
     }
-    const first = view === "calendar";
-    body.append(icon("booking-art", "preview-art"));
-    body.append(ai(first ? "Ece yarın geliyor. Takvimde yarını aç." : "Yarını açtın! Şimdi Ece’nin adına dokun.",
-      { mood: first ? "plain" : "claim" }));
-    const days = element("div", "app-tabs");
-    const today = first ? element("span", "sample-tab", "Bugün") : control("Bugün", "returnDay");
-    today.setAttribute("aria-current", String(first));
-    const tomorrow = first ? control(day, "tomorrow") : element("span", "sample-tab", day);
-    tomorrow.setAttribute("aria-current", String(!first));
-    days.append(today, tomorrow);
-    screenArea.append(days);
-    if (first) screenArea.append(element("p", "app-empty", "Bugün randevu yok."));
-    else {
-      const entry = control(customer, "openSample", undefined, "app-control slot");
-      entry.prepend(icon("client-face", "portrait"));
-      entry.append(element("span", "slot-result", time), icon("icon-arrow"));
-      screenArea.append(entry);
+    const updated = view === "updated";
+    const details = element("div", "sample-entry");
+    details.append(icon("client-face", "portrait"), element("h2", "sample-name", customer),
+      element("p", "sample-service", updated ? service + " + " + extra : service),
+      element("strong", "sample-time", day + " · " + time));
+    screenArea.append(details);
+    if (updated) {
+      const saved = element("p", "sample-saved", "Randevu güncellendi");
+      saved.prepend(icon("icon-check"));
+      screenArea.append(saved, control("Bugüne dön", "today", undefined, "app-control"));
+      body.append(ai("Ece’ye bildirim gitti. Bugünkü listeye dönelim.", { mood: "claim" }));
+    } else {
+      screenArea.append(control(extra + " ekle", "addExtra", undefined, "app-control solid"));
+      body.append(ai("Ece bir şey soruyor. Fön ekleyebilirsin.", { mood: "plain" }));
     }
     body.append(wrap);
   }
@@ -930,17 +980,20 @@ function mountApp(doc) {
     const theme = game.theme;
 
     if (view === "order") {
-      body.append(ai("Salonun için ne hazırlayayım?", { id: "order-ai" }));
-      body.append(said("Müşterilerimin ve benim kullanabileceğimiz bir randevu uygulaması yap."));
-      const receipt = element("div", "order-slip");
-      const title = element("h2", "", theme.app);
-      title.prepend(icon("icon-cut"));
-      receipt.append(title, element("p", "", "Günlük takvim · Randevu kaydı"));
-      body.append(receipt);
+      body.append(ai("Salonuna randevu uygulaması yapacağım. Uygulamada hangi ad yazsın?", { id: "order-ai" }));
+      const names = element("div", "choice-group salon-names");
+      names.id = "salon-names";
+      for (const salon of salonNames) {
+        const button = control(salon, "order", salon, "choice");
+        button.prepend(icon("icon-cut"));
+        names.append(button);
+      }
+      body.append(names);
       return;
     }
 
     if (view === "making") {
+      body.append(said(game.order.salon + " için randevu uygulaması yap."));
       body.append(ai("Yapıyorum…", { id: "order-ai", mood: "work" }));
       const steps = element("ol", "build-steps");
       const stepNames = ["Takvimi hazırlıyorum", "Randevuları ekliyorum", "Uygulamayı açıyorum"];
@@ -964,6 +1017,11 @@ function mountApp(doc) {
     if (warmupViews.includes(view)) return renderPreview(body, view);
 
     if (view === "ready") {
+      if (game.order.jobs === warmupJobs.length) {
+        const strip = element("p", "warm-done", "İlk üç iş tamam. Takvim senin elinde.");
+        strip.prepend(icon("icon-pass"));
+        body.append(strip);
+      }
       body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", mood: "claim" }));
       const { wrap, screenArea } = appFrame();
       bookingList(screenArea, [], "Henüz kayıt yok.");
@@ -1086,8 +1144,8 @@ function mountApp(doc) {
     let changed;
     if (kind === "gate") changed = game.gateAction(action, value);
     else if (kind === "complete") changed = action === "next" ? game.next() : game.replay();
-    else if (action === "order") changed = game.placeOrder(PILOT_THEME);
-    else if (game.current.id === "start" && warmupViews.includes(game.view)) changed = game.previewAction(action);
+    else if (action === "order") changed = game.placeOrder(value);
+    else if (game.current.id === "start" && warmupViews.includes(game.view)) changed = game.previewAction(action, value);
     else if (action === "rewind") changed = game.tryFirst();
     else if (key === "b1") changed = game.bookingAction(action, value);
     else if (key === "b2") changed = game.cancelAction(action, value);
@@ -1387,9 +1445,11 @@ function mountApp(doc) {
     const labels = { discovery: "Kanıtı incele", request: "Düzeltme iste", verify: "Yeni sürüm", complete: "Bölüm sonu", gate: gateLabels[game.view] };
     const round = key === "b3" && game.state.version ? game.state.version + ". düzeltme" : "Kuaför";
     const warmup = game.current.id === "start" && warmupViews.includes(game.view);
-    const warmLabel = { calendar: "Adım 1 / 2", appointment: "Adım 2 / 2", found: "2 / 2 tamamlandı" };
-    byId("slogan").textContent = warmup ? "İlk kontrol" : labels[kind] || round;
-    byId("progress-label").textContent = warmup ? warmLabel[game.view] || "" : gate ? "" : "Vaka " + chapter + "/" + chapterKeys.length;
+    const warmSlogan = { order: "Yeni uygulama", making: "Hazırlanıyor" }[game.view] || "İlk işler";
+    const warmLabel = warmup && !["order", "making"].includes(game.view)
+      ? Math.min(game.order.jobs + 1, warmupJobs.length) + " / " + warmupJobs.length : "";
+    byId("slogan").textContent = warmup ? warmSlogan : labels[kind] || round;
+    byId("progress-label").textContent = warmup ? warmLabel : gate ? "" : "Vaka " + chapter + "/" + chapterKeys.length;
     const ratio = Math.round(progressRatio(game) * 100);
     byId("progress").setAttribute("aria-valuenow", String(ratio));
     byId("progress-fill").style.width = ratio + "%";
@@ -1427,12 +1487,6 @@ function mountApp(doc) {
       main(chapter === chapterKeys.length ? "Sonucumu gör" : "Sonraki bölüme geç", "next");
       actionSlot.append(control("Bölümü yeniden oyna", "replay", undefined, "secondary"));
     } else if (id === "start") {
-      if (game.view === "order") {
-        const orderButton = main("Siparişi gönder", "order");
-        orderButton.dataset.order = PILOT_THEME;
-        orderButton.append(icon("icon-send"));
-      }
-      if (game.view === "found") main("Bugüne geç", "today");
       if (game.view === "launched") main("Geri sar, önce dene", "rewind");
       if (game.view === "trying") {
         const add = main("Kayıt ekle", "add");
@@ -1459,11 +1513,11 @@ function mountApp(doc) {
   }
 
   const startTitles = {
-    order: "Uygulamanı sipariş et",
+    order: "Salonuna ad ver",
     making: "Uygulama hazırlanıyor",
-    calendar: "Ece’nin randevusunu bul",
-    appointment: "Ece ne yaptıracak?",
-    found: "Randevuyu buldun!",
+    calendar: "Ece’yi takvimde bul",
+    appointment: "Ece’nin isteği",
+    updated: "İstek işlendi",
     ready: "Yayına hazır mı?",
     launched: "Ertesi sabah",
     trying: "Önce sen dene",
@@ -1477,7 +1531,7 @@ function mountApp(doc) {
   function markEntering() {
     let page = game.current.id;
     if (page === "start" || page === "gate") page += "|" + game.view;
-    if (page === "start|appointment") page = "start|calendar";
+    if (page === "start|updated") page = "start|appointment";
     if (page === "b3-start") page += "|" + game.state.version + "|" + game.state.schedule.report;
     const entering = page !== shownPage;
     shownPage = page;
