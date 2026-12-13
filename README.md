@@ -12,10 +12,10 @@ A short, mobile-first game in Turkish. You own a hair salon. An AI builds your b
 4. **Live moment 1.** Duru, the first customer, books for today and tomorrow and asks to cancel only today. One tap asks for the cancellation feature.
 5. **Chapter 2 · Duru’s cancellation.** Cancel today and check that tomorrow is still there. A correct result is approved; reporting it as a bug is an unnecessary report.
 6. **Live moment 2.** The cancellation is live. Elif holds 10:30 and Can asks for the same time. One tap asks for double-booking protection.
-7. **Chapter 3 · One chair, two customers.** Try the taken slot and the free slot. The first fix refuses both, so the player marks the wrong answer. After the second fix, both slots are tried again before approval. The flawless path takes at most 11 taps.
+7. **Chapter 3 · One chair, two customers.** Elif holds 10:30 and Can asks for a time. The player tries the taken slot and the free slot. Expected answers come from the calendar as it was before each try, and a slot that was never tried never counts as refused. After the first fix the player marks the wrong answer in a two-row table (“Hangi yanıt hatalı?”) and sends a ready-made request. If the player tries only the free slot and it is refused, the game says so and asks for the taken slot too; this is a guide, not a mistake. After the second fix, both slots are tried again before approval. The flawless path takes at most 11 taps.
 8. **Result.** A personal recap of three things the player did, then an optional replay with new names and a random hidden fix, or **Geç**. A separate optional question asks about new chapters. The final card shows the salon as live and can be shared.
 
-Each top row carries one badge for the app on screen: **TASLAK** (only you), **CANLI** (customers use it) or **GÜNCELLEME** (an unreleased change). Wrong approvals in chapter 3 show what the customer would have experienced. Hints only appear on request.
+Each top row carries one badge for the app on screen, with a short note on its own line: **TASLAK** · Henüz yayında değil, **CANLI** · Müşterilere açık, **GÜNCELLEME** · Deneme kopyası, or **TEKRAR** · Deneme kopyası in the optional replay. Setup and the closing question carry no badge. Wrong approvals in chapter 3 show what the customer would have experienced. Hints only appear on request.
 
 ## Sharing
 
@@ -31,7 +31,7 @@ Use a fictional customer name.
 
 Open **Pilot kaydı** on the last screen for a short summary. In the browser console, `applabTestOzeti()` returns up to 50 sessions for the current origin and `applabKapiSayac()` returns the answer counts. Only tapping **Başla** starts a session. Reloading the cover or returning home leaves existing records untouched. The game updates `applab-test-ozeti` and the matching entry in `applab-test-ozetleri` in local storage as the session progresses.
 
-The version is `2026-12-13-v4`. The record keeps the v3 fields and adds none. The salon name, colour, customer name, any typed text and anything about sharing never enter these records. The preparation wait dropped from 2.2 to 1.2 seconds, so compare first-decision times only within one version.
+The version is `2026-12-13-v4.1`. The record keeps the same 24 fields as v4 and adds none. Chapter 3 decisions changed in v4.1, so compare chapter 3 results only within one version. The salon name, colour, customer name, any typed text and anything about sharing never enter these records. The preparation wait dropped from 2.2 to 1.2 seconds, so compare first-decision times only within one version.
 
 | Field | Meaning |
 |---|---|
@@ -51,7 +51,7 @@ Results stay on the device. If browser storage is blocked, the game still runs a
 ## Tests
 
 - `node tests/logic.test.js` checks the game rules, the decision table and the measurement fields without a browser.
-- `node tests/e2e.js [folder]` plays a careful, a hasty and a “add a booking, then release” path at 360×640, 375×700 and 390×844 with reduced motion, the careful path again with normal motion, and one run with storage blocked. Before every tap it checks that the control is fully inside the screen and its scroll area. It fails on console errors, any request outside the three files, horizontal overflow, touch targets under 44 px, a progress bar that moves back, missing Turkish glyphs, record leaks or a price on screen. Sharing runs against fake browser functions; nothing is sent. It needs Playwright and Chromium (`CHROMIUM_PATH` can point to a local binary). Screenshots go to `docs/v4-ekranlar/`, one folder per size (every step of all three paths at 390×844, the key screens at 360×640 and 375×700), with the fit measurements in `olcumler.json`. The committed PNGs were reduced to 256 colours afterwards to keep the repository small; the test writes full-colour files. The game itself still has no dependencies.
+- `node tests/e2e.js [folder]` plays a careful, a hasty and a “add a booking, then release” path at 360×640, 375×700 and 390×844 with reduced motion, the careful path again with normal motion, and one run with storage blocked. Before every tap it checks that the control is fully inside the screen and its scroll area. It also counts taps on the careful path with normal motion and a ready-made name: at most 17 to the first live screen, 22 to the second, 35 to the recap and 11 inside chapter 3. It fails on console errors, any request outside the three files, horizontal overflow, touch targets under 44 px, a progress bar that moves back, missing Turkish glyphs, record leaks or a price on screen. Sharing runs against fake browser functions; nothing is sent. It needs Playwright and Chromium (`CHROMIUM_PATH` can point to a local binary). Screenshots go to `docs/v4-ekranlar/`, one folder per size (every step of all three paths at 390×844, the key screens at 360×640 and 375×700), with the fit measurements in `olcumler.json`. The committed PNGs were reduced to 256 colours afterwards to keep the repository small; the test writes full-colour files. The game itself still has no dependencies.
 
 ## Embedded font licenses
 
