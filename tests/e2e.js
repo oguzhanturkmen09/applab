@@ -8,7 +8,7 @@ const path = require("path");
 const pw = require("playwright");
 
 const root = path.join(__dirname, "..");
-const out = path.resolve(process.argv[2] || path.join(root, "docs", "v2-ekranlar"));
+const out = path.resolve(process.argv[2] || path.join(root, "docs", "v3-ekranlar"));
 const sizes = [[360, 640], [375, 700], [390, 844]];
 const shotSize = process.env.SHOT_SIZE || "390x844"; // Belgeye giren ekran görüntüleri bu boyuttan; diğerleri yalnız kontrol edilir.
 const turkish = "ğüşiöçĞÜŞİÖÇı";
@@ -130,8 +130,25 @@ async function run(browser, base, [width, height], pathName) {
   const expectedBar = picked === "zumrut" ? "rgb(21, 107, 84)" : "rgb(30, 75, 143)";
   const defaultBar = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--app").trim());
   await tap(`[data-action=color][data-value=${picked}]`, "hazirlaniyor");
-  await page.waitForSelector("[data-action=day][data-value=tomorrow]", { timeout: 4000 });
-  await check("takvim-bugun");
+  const making = (await page.locator("#order-ai .ai-quote").textContent()).replace(/\s+/g, " ");
+  if (!/randevu alma/.test(making) || !/sonraki güncellemelerde/.test(making)) fail(label, "hazırlık mesajı kapsamı söylemiyor: " + making);
+  await page.waitForSelector("[data-decision=try]", { timeout: 4000 });
+  await check("yayin-karari");
+  const deviceLabel = () => page.evaluate(() => {
+    const node = document.querySelector(".screen.active .phone-device") || document.querySelector(".phone-device");
+    return node ? node.textContent.replace(/\s+/g, " ").trim() : "";
+  });
+  const expectLabel = async (expected, where) => {
+    const value = await deviceLabel();
+    if (value !== expected) fail(label, `${where}: cihaz etiketi "${value}", beklenen "${expected}"`);
+  };
+  await expectLabel("Taslak · Müşteriler henüz görmüyor", "yayın kararı");
+  // Both release choices keep the same visual weight, so the screen does not steer the first decision.
+  const weights = await page.evaluate(() => [...document.querySelectorAll("[data-decision]")].map(node => {
+    const style = getComputedStyle(node);
+    return [node.className, style.backgroundColor, style.borderColor, Math.round(node.getBoundingClientRect().height)].join("|");
+  }));
+  if (weights.length !== 2 || weights[0] !== weights[1]) fail(label, "yayın seçenekleri eşit ağırlıkta değil: " + weights.join(" / "));
   const appBar = () => page.evaluate(() => {
     const bar = document.querySelector(".phone:not(.phone-lock) .app-bar");
     return bar ? getComputedStyle(bar.parentElement).backgroundColor : null;
@@ -144,25 +161,39 @@ async function run(browser, base, [width, height], pathName) {
   }));
   if (outer.page !== "rgb(255, 250, 239)" || outer.fill !== "rgb(119, 81, 205)") fail(label, "dış oyun renkleri değişti: " + JSON.stringify(outer));
   let taps = 2; // salon adı + uygulama rengi
-  const warm = async (selector, name) => { taps++; await tap(selector, name); };
-  await warm("[data-action=day][data-value=tomorrow]", "takvim-yarin");
-  await warm("[data-action=openSample]", "ece-istek");
-  await warm("[data-action=addExtra]", "fon-eklendi");
-  await warm("[data-action=today]", "ilk-uc-is-tamam");
   let summary = await latest();
-  if (summary.ilkYayinKarari !== null) fail(label, "ısınma ilk yayın kararını doldurdu");
-  if (summary.ipucuSayisi !== 0) fail(label, "ısınmada ipucu sayıldı");
-  if (summary.ilkKontrolSaniye === null) fail(label, "ilkKontrolSaniye ısınmada ölçülmedi");
+  if (summary.ilkYayinKarari !== null) fail(label, "kurulum ilk yayın kararını doldurdu");
+  if (summary.ipucuSayisi !== 0) fail(label, "kurulumda ipucu sayıldı");
+  if (summary.ilkKontrolSaniye !== null) fail(label, "ilkKontrolSaniye karar verilmeden ölçüldü");
+  // The caught screen always shows the complaint as one that never arrived.
+  const hypothetical = async where => {
+    const notice = await page.evaluate(() => {
+      const node = document.querySelector("#customer-message");
+      return node ? { cls: node.className, text: node.textContent.replace(/\s+/g, " ") } : null;
+    });
+    if (!notice || !notice.cls.includes("notice-hypothetical") || !notice.text.includes("Yayında olsaydı gelecek mesaj")) {
+      fail(label, `${where}: müşteri mesajı varsayımsal gösterilmiyor (${JSON.stringify(notice)})`);
+    }
+  };
 
   if (pathName === "dikkatli") {
     await tap("[data-decision=try]", "b1-dene");
     taps++;
-    if (taps !== 7) fail(label, `Başla → yayın kararı ${taps} dokunuş (beklenen 7: ad + renk + 4 ısınma + dene)`);
+    if (taps !== 3) fail(label, `Başla → yayın kararı ${taps} dokunuş (beklenen 3: ad + renk + karar)`);
+    summary = await latest();
+    if (summary.ilkKontrolSaniye === null) fail(label, "ilkKontrolSaniye ilk yayın kararında ölçülmedi");
+    const focused = await page.evaluate(() => document.activeElement && document.activeElement.tagName);
+    if (focused !== "H1") fail(label, `"Önce kendim deneyeyim" sonrası odak ${focused} (klavye açılmamalı)`);
+    await expectLabel("Müşteri ekranı · Taslak", "deneme");
     await tap("[data-action=chip]", "b1-kayit-eklendi");
     await tap("[data-check=refresh]", "b1-yenile-kayip");
+    await hypothetical("dikkatli yakalama");
     await tap("[data-action=inspect]", "b1-perde-arkasi");
     await tap("[data-log-row='2']", "b1-kanit");
     await tap("[data-action=compose]", "b1-istek");
+    const note = await page.locator(".choice-note").count();
+    const boxes = await page.locator("[data-action=toggle] use[href='#icon-box']").count();
+    if (!note || boxes !== 3) fail(label, `istek ekranı çoklu seçimi göstermiyor (not ${note}, kutu ${boxes})`);
     await tap("[data-action=toggle][data-value=screen]");
     await tap("[data-action=toggle][data-value=refresh]");
     await tap("[data-action=toggle][data-value=device]");
@@ -173,11 +204,18 @@ async function run(browser, base, [width, height], pathName) {
     await tap("[data-action=test][data-value=refresh]");
     await tap("[data-action=test][data-value=device]", "b1-ikinci-cihaz");
     await tap("[data-action=approve]", "b1-tamam");
+    const release = (await page.locator("[data-primary]").textContent()).trim();
+    if (release !== "Uygulamayı yayına al") fail(label, `B1 sonu ana tuş "${release}"`);
     await tap("[data-action=next]", "b2-iddia");
+    await expectLabel("Güncelleme · Müşteriler henüz görmüyor", "B2");
+    const services = await page.locator(".app-row-service").allTextContents();
+    if (services.join() !== "Saç kesimi") fail(label, "B2 bugünkü hizmet görünmüyor: " + services.join());
     await tap("[data-action=cancel]", "b2-iptal");
     await tap("[data-action=day][data-value=tomorrow]", "b2-yarin");
+    await tap("[data-action=day][data-value=today]", "b2-bugune-don");
     await tap("[data-action=approve]", "b2-tamam");
     await tap("[data-action=next]", "b3-v0");
+    await expectLabel("Güncelleme · Müşteriler henüz görmüyor", "B3");
     if ((await appBar()) !== expectedBar) fail(label, "B3'te iç uygulama rengi korunmadı: " + (await appBar()));
     let b3 = 0;
     const step = async (selector, name) => { b3++; await tap(selector, name); };
@@ -187,6 +225,8 @@ async function run(browser, base, [width, height], pathName) {
     await step("[data-action=try][data-value='10:30']");
     await step("[data-action=try][data-value='11:00']", "b3-v1-iki-saat");
     await step("[data-action=report]", "b3-v1-hangi-yanit");
+    await tap("[data-action=back]", "b3-v1-geri");
+    await tap("[data-action=report]");
     await step("[data-action=mark][data-value='11:00']", "b3-v1-isaretli");
     await step("[data-action=fix]", "b3-v2");
     await step("[data-action=try][data-value='10:30']");
@@ -202,6 +242,13 @@ async function run(browser, base, [width, height], pathName) {
     await tap(version === 1 ? "[data-action=report]" : "[data-action=approve]", "tekrar-karar");
     await tap("[data-action=finish]", "kapanis-sorusu");
     await tap("[data-action=interest][data-value=evet]", "son");
+    const record = await page.evaluate(() => {
+      const box = document.querySelector(".test-summary");
+      return box ? { open: box.open, terms: [...box.querySelectorAll("dt")].map(node => node.textContent) } : null;
+    });
+    if (!record || record.open || !record.terms.includes("Süre") || !record.terms.includes("Yanlış deneme")) {
+      fail(label, "Pilot kaydı kapalı değil ya da süre/yanlış satırı yok: " + JSON.stringify(record));
+    }
     summary = await latest();
     const last = summary.devamKararlari.slice(-1)[0] || {};
     if (summary.ilkYayinKarari !== "doğruladı") fail(label, `ilkYayinKarari ${summary.ilkYayinKarari}`);
@@ -216,6 +263,8 @@ async function run(browser, base, [width, height], pathName) {
     await tap("[data-action=rewind]", "geri-sar");
     await tap("[data-action=chip]");
     await tap("[data-check=device]", "cihaz-kayip");
+    await hypothetical("kör yayın sonrası yakalama");
+    await expectLabel("Salonun telefonu", "cihaz kontrolü");
     await tap("[data-action=inspect]");
     await tap("[data-log-row='0']");
     summary = await latest();
