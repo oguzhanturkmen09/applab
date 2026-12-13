@@ -87,8 +87,8 @@ test("KK01 Kurulum: ısınma yok, hazırlık → yayın kararı; ilk yayın kara
   setup(game);
   assert.strictEqual(game.appName, A.salonNames[0]);
   game.checkpoint();
-  assert.strictEqual(game.summary.surum, "2026-12-13-v4");
-  assert.strictEqual(A.APP_VERSION, "2026-12-13-v4");
+  assert.strictEqual(game.summary.surum, "2026-12-13-v4.1");
+  assert.strictEqual(A.APP_VERSION, "2026-12-13-v4.1");
   assert.strictEqual(game.summary.isletme, "kuafor");
   assert.strictEqual(game.summary.ilkYayinKarari, null);
   assert.strictEqual(game.summary.ilkKontrolSaniye, null, "karar verilmeden süre ölçülmemeli");
@@ -172,7 +172,7 @@ test("KK01 Üst satır: kurulum, taslak, canlı, güncelleme ve tekrar rozetleri
   game.chooseSalon(A.salonNames[0]);
   assert.strictEqual(A.chromeInfo(game).fraction, "2/2");
   game.chooseColor("mor"); game.flush();
-  assert.deepStrictEqual(A.chromeInfo(game), { env: "taslak", badge: "TASLAK", note: "Sadece sen", label: "", fraction: "1/3" });
+  assert.deepStrictEqual(A.chromeInfo(game), { env: "taslak", badge: "TASLAK", note: "Henüz yayında değil", label: "", fraction: "1/3" });
   game.launch();
   assert.strictEqual(A.chromeInfo(game).badge, "CANLI");
   game.tryFirst();
@@ -181,10 +181,16 @@ test("KK01 Üst satır: kurulum, taslak, canlı, güncelleme ve tekrar rozetleri
   game.next();
   assert.deepStrictEqual(A.chromeInfo(game), { env: "canli", badge: "CANLI", note: "Müşterilere açık", label: "", fraction: "1/3" });
   game.advance();
-  assert.deepStrictEqual(A.chromeInfo(game), { env: "guncelleme", badge: "GÜNCELLEME", note: "Sadece sen", label: "", fraction: "2/3" });
+  assert.deepStrictEqual(A.chromeInfo(game), { env: "guncelleme", badge: "GÜNCELLEME", note: "Deneme kopyası", label: "", fraction: "2/3" });
   finishB2Partial(game);
   assert.strictEqual(A.chromeInfo(game).fraction, "2/3");
   assert.strictEqual(A.chromeInfo(game).badge, "CANLI");
+  const gate = toGate();
+  assert.deepStrictEqual(A.chromeInfo(gate), { env: "canli", badge: "CANLI", note: "Müşterilere açık", label: "", fraction: "3/3" });
+  gate.gateAction("continue", "tekrar");
+  assert.deepStrictEqual(A.chromeInfo(gate), { env: "tekrar", badge: "TEKRAR", note: "Deneme kopyası", label: "", fraction: "" });
+  gate.gateAction("skip");
+  assert.deepStrictEqual(A.chromeInfo(gate), { env: "", badge: "", label: "Görüşün", fraction: "", note: "" });
 });
 
 test("KK01 İlerleme çubuğu bölüm içinde geri gitmez; köprüde sabit; geri sarma ve tekrar yeni tur", () => {
@@ -407,66 +413,171 @@ test("KK04 B2: iptal → Yarın → Bugün → Onayla geçer; köprü kayıtlar�
 });
 
 // ---------------------------------------------------------------- KK05
-test("KK05 B3 v0: tek denemede kanıt kendiliğinden, çift denemede yanlış kanıt ve geri dönüş", () => {
+test("KK05 B3 v0: tek 10:30 kabulü bildirmeye yeter, tek 11:00 kabulü yetmez; geri dönüş kaydı çoğaltmaz", () => {
   const one = toB3();
   assert.deepStrictEqual(one.state.schedule.slots["10:30"], ["Elif"]);
-  one.slotAction("try", "10:30");
-  assert.deepStrictEqual(one.state.schedule.slots["10:30"], ["Elif", "Can"], "v0 her şeyi kabul eder");
-  assert.strictEqual(one.slotAction("try", "10:30"), false, "aynı saat iki kez denenmez");
   one.slotAction("report");
+  assert.strictEqual(one.state.feedback, "Önce bir saat iste.");
+  one.slotAction("try", "10:30");
+  assert.deepStrictEqual(one.state.schedule.slots["10:30"], ["Elif", "Can"], "v0 dolu saate de kabul eder");
+  assert.strictEqual(one.slotAction("try", "10:30"), false, "aynı saat iki kez denenmez");
+  const before = one.state.decisions.length;
+  one.slotAction("report");
+  assert.strictEqual(one.state.schedule.marked, "10:30", "tek gözlemde kanıt kendiliğinden seçilir");
+  assert.strictEqual(one.state.decisions.length, before + 1);
+  one.slotAction("back"); one.slotAction("report");
   assert.strictEqual(one.state.schedule.marked, "10:30");
+  assert.strictEqual(one.state.decisions.length, before + 1, "geri dönüp yeniden bildirmek ikinci karar yazmaz");
+  assert.strictEqual(one.state.totalMistakes, 1, "yalnız boş bildirim hata");
   const two = toB3();
   two.slotAction("try", "11:00"); two.slotAction("report");
-  assert.strictEqual(two.state.schedule.report, false, "dolu saat denenmeden bildirim yok");
-  assert.strictEqual(two.state.feedback, "Can’ın istediği 10:30’u dene.");
+  assert.strictEqual(two.state.schedule.report, false, "yalnız doğru 11:00 kabulü bildirmeye yetmez");
+  assert.strictEqual(two.state.feedback, "Can’ın istediği 10:30’u da dene.");
+  two.slotAction("approve");
+  assert.strictEqual(two.state.feedback, "Can’ın istediği 10:30’u da dene.");
   two.slotAction("try", "10:30"); two.slotAction("report");
-  assert.strictEqual(two.state.schedule.marked, null);
+  assert.strictEqual(two.state.schedule.marked, null, "iki gözlemde oyuncu seçer");
   two.slotAction("mark", "11:00");
-  assert.strictEqual(two.state.feedback, "11:00 zaten boştu.");
+  assert.strictEqual(two.state.feedback, "11:00 boştu, Can bu saati alabilirdi.");
   assert.strictEqual(two.state.unnecessary, 1);
   assert.strictEqual(two.slotAction("fix"), false, "kanıtsız düzeltme yok");
   assert.ok(two.slotAction("back"));
   assert.strictEqual(two.state.schedule.report, false);
+  two.slotAction("report"); two.slotAction("mark", "10:30");
+  two.slotAction("back");
+  assert.strictEqual(two.state.schedule.marked, null, "normal seçimde geri dön yalnız seçimi kaldırır");
   two.slotAction("report"); two.slotAction("mark", "10:30"); two.slotAction("fix");
   assert.strictEqual(two.state.version, 1);
+  assert.deepStrictEqual(two.state.schedule.attempts, {}, "yeni düzeltme denemeleri sıfırlar");
+  assert.strictEqual(two.state.schedule.pending, null);
 });
 
-test("KK05 B3 v1: iki ret; yanlış kanıt Elif’in saati; v2 ters sıra onaylanır", () => {
+test("KK02 B3 v0: iki istek birbirine alternatif, Can hiçbir takvimde iki kez yok", () => {
+  for (const order of [["10:30", "11:00"], ["11:00", "10:30"]]) {
+    const game = toB3();
+    const board = game.state.schedule;
+    game.slotAction("try", order[0]); game.slotAction("try", order[1]);
+    assert.deepStrictEqual(board.attempts, { "10:30": true, "11:00": true }, "iki yanıt saklı");
+    assert.strictEqual(board.last, order[1]);
+    const all = [].concat(board.slots["10:30"], board.slots["11:00"]);
+    assert.strictEqual(all.filter(n => n === "Can").length, 1, order.join(" → "));
+    assert.ok(board.slots[order[1]].includes("Can"), "son deneme görünür");
+    assert.ok(board.slots["10:30"].includes("Elif"), "Elif yerinde");
+    const decisions = game.state.decisions.length;
+    game.slotAction("try", order[0]);
+    assert.strictEqual(game.state.decisions.length, decisions, "yeniden çizim veya tekrar dokunuş kayıt yaratmaz");
+  }
+  const v2 = toB3();
+  run(v2, "slotAction", ["try|10:30", "report", "fix", "try|11:00", "report", "try|10:30", "fix"]);
+  assert.strictEqual(v2.state.version, 2);
+  v2.slotAction("try", "11:00"); v2.slotAction("try", "10:30");
+  assert.deepStrictEqual(v2.state.schedule.slots, { "10:30": ["Elif"], "11:00": ["Can"] }, "sonradan reddedilen 10:30 11:00 kaydını silmez");
+});
+
+test("KK01 B3 v1 erken bildirim: 11:00 reddi tek başına doğru bulgu; 10:30 denenince istek hazır", () => {
+  const game = toB3();
+  run(game, "slotAction", ["try|10:30", "report", "fix"]);
+  assert.strictEqual(game.state.version, 1);
+  const base = [game.state.totalMistakes, game.state.unnecessary, game.state.hintsShown];
+  game.slotAction("try", "11:00");
+  assert.ok(game.slotAction("report"));
+  assert.strictEqual(game.state.feedback, "11:00 boştu ama reddedildi. Şimdi 10:30’u da dene.");
+  assert.strictEqual(game.state.feedbackKind, "guide", "otomatik yönlendirme ipucu sayılmaz");
+  assert.strictEqual(game.state.schedule.report, false, "aynı takvimde kalır");
+  const found = game.state.decisions.filter(d => d.adim === "kanıt" && d.surum === 1);
+  assert.deepStrictEqual(found.map(d => [d.secim, d.basarili, d.ipuclu]), [["11:00", true, false]]);
+  game.slotAction("report"); game.slotAction("report");
+  assert.strictEqual(game.state.decisions.filter(d => d.adim === "kanıt" && d.surum === 1).length, 1, "çift dokunuş ikinci karar yazmaz");
+  assert.strictEqual(game.slotAction("fix"), false, "10:30 denenmeden düzeltme yok");
+  game.slotAction("approve");
+  assert.strictEqual(game.state.feedback, "11:00 boştu ama Can randevu alamadı.");
+  assert.strictEqual(game.current.id, "b3-start");
+  assert.strictEqual(game.state.schedule.pending, "11:00", "yanlış onay kanıtı silmez");
+  const mistakes = game.state.totalMistakes;
+  assert.strictEqual(mistakes, base[0] + 1, "yalnız yanlış onay sayılır");
+  game.slotAction("try", "10:30");
+  assert.strictEqual(game.state.schedule.report, true, "ek bildirim istemeden isteğe geçer");
+  assert.strictEqual(game.state.schedule.marked, "11:00");
+  game.slotAction("back");
+  assert.deepStrictEqual(game.state.schedule.attempts, { "10:30": false, "11:00": false }, "geri dön iki sonucu korur");
+  const decisions = game.state.decisions.length;
+  game.slotAction("report");
+  assert.strictEqual(game.state.schedule.marked, "11:00");
+  assert.strictEqual(game.state.decisions.length, decisions, "geri gelince bulgu yeniden yazılmaz");
+  assert.deepStrictEqual([game.state.totalMistakes, game.state.unnecessary, game.state.hintsShown], [mistakes, base[1], base[2]]);
+  assert.ok(game.slotAction("fix"));
+  assert.strictEqual(game.state.version, 2);
+  assert.deepStrictEqual([game.state.schedule.pending, game.state.schedule.waiting, game.state.hintLevel, game.state.evidence.size],
+    [null, false, 0, 0], "yeni düzeltme bekleyen bulguyu ve ipucu seviyesini sıfırlar");
+  run(game, "slotAction", ["try|10:30", "try|11:00", "approve"]);
+  assert.strictEqual(game.current.id, "b3-complete");
+  game.next(); game.checkpoint();
+  assert.strictEqual(A.resultNotes(game.summary)[2], "Boş saatin de kapandığını buldun.");
+});
+
+test("KK03 B3 v1: iki ret, yanlış kanıt Elif’in saati; tek 10:30 reddi bildirmeye yetmez; v2 iki sıra", () => {
   const game = toB3();
   run(game, "slotAction", ["try|10:30", "report", "fix", "try|10:30"]);
   assert.strictEqual(game.state.schedule.attempts["10:30"], false);
   game.slotAction("report");
-  assert.strictEqual(game.state.schedule.report, false, "v1'de iki saat denenmeden bildirim yok");
+  assert.strictEqual(game.state.schedule.report, false, "yalnız doğru 10:30 reddi hata değil");
+  assert.strictEqual(game.state.feedback, "Boş saatte ne oluyor?");
+  game.slotAction("approve");
+  assert.strictEqual(game.state.feedback, "Boş saatte ne oluyor?");
   game.slotAction("try", "11:00");
   assert.strictEqual(game.state.schedule.attempts["11:00"], false, "v1 boş saati de reddeder");
-  game.slotAction("report"); game.slotAction("mark", "10:30");
-  assert.strictEqual(game.state.feedback, "Elif’in saati zaten dolu.");
+  game.slotAction("report");
+  assert.strictEqual(game.state.schedule.marked, null, "önceden bildirim yoksa iki satır karşılaştırılır");
+  game.slotAction("mark", "10:30");
+  assert.strictEqual(game.state.feedback, "10:30 zaten Elif’e ayrılmıştı.");
   game.slotAction("mark", "11:00"); game.slotAction("fix");
   assert.strictEqual(game.state.version, 2);
-  game.slotAction("try", "11:00"); game.slotAction("try", "10:30");
+  game.slotAction("try", "11:00");
+  game.slotAction("approve");
+  assert.strictEqual(game.state.feedback, "10:30’u da dene.");
+  game.slotAction("try", "10:30");
   assert.ok(game.slotAction("approve"));
   assert.strictEqual(game.current.id, "b3-complete");
   assert.strictEqual(game.slotAction("fix"), false);
+  const forward = toB3();
+  run(forward, "slotAction", ["try|10:30", "report", "fix", "try|10:30", "try|11:00", "report", "mark|11:00", "fix", "try|10:30"]);
+  forward.slotAction("report");
+  assert.strictEqual(forward.state.feedback, "11:00’i de dene.");
+  forward.slotAction("try", "11:00"); forward.slotAction("report");
+  assert.strictEqual(forward.state.feedback, "İki müşterinin saatlerini karşılaştır.", "v2'de hata yok, ilerletmez");
+  assert.ok(forward.slotAction("approve"));
 });
 
-test("KK05 B3: yanlış ad ya da 11:00’de eksik Can ile onay reddedilir; hatalı onayda müşteri yazar", () => {
-  for (const broken of [s => { s.slots["10:30"] = ["Can"]; }, s => { s.slots["11:00"] = []; }, s => { s.slots["10:30"].push("Selin"); }]) {
+test("KK03 B3: eksik, fazla ya da yanlış kayıt onaylanmaz; hatalı onayda müşteri yazar", () => {
+  const broken = [s => { s.slots["10:30"] = ["Can"]; }, s => { s.slots["11:00"] = []; }, s => { s.slots["10:30"].push("Selin"); },
+    s => { s.slots["11:00"] = ["Deniz"]; }, s => { s.slots["11:00"].push("Can"); }, s => { s.slots["12:00"] = ["Can"]; }];
+  for (const breakIt of broken) {
     const game = toB3();
     run(game, "slotAction", b3Flawless.slice(0, -1));
-    broken(game.state.schedule);
+    breakIt(game.state.schedule);
+    const snapshot = JSON.stringify(game.state.schedule.slots);
     game.slotAction("approve");
-    assert.strictEqual(game.current.id, "b3-start", String(broken));
-    assert.strictEqual(game.state.feedback, "İki müşterinin saatlerini karşılaştır.");
+    assert.strictEqual(game.current.id, "b3-start", String(breakIt));
+    assert.strictEqual(game.state.feedback, "Saatler doğru ama kayıtlar uyuşmuyor.");
+    game.slotAction("report");
+    assert.strictEqual(game.state.feedback, "Saatler doğru ama kayıtlar uyuşmuyor.");
+    assert.strictEqual(JSON.stringify(game.state.schedule.slots), snapshot, "yanlış kayıt kendiliğinden düzelmez");
   }
+  const missing = toB3();
+  run(missing, "slotAction", b3Flawless.slice(0, 8)); missing.slotAction("try", "10:30");
+  missing.slotAction("approve");
+  assert.strictEqual(missing.current.id, "b3-start", "eksik yanıtla onay yok");
   const game = toB3();
   game.slotAction("approve");
-  assert.strictEqual(game.state.feedback, "Can’ın istediği 10:30’u dene.");
+  assert.strictEqual(game.state.feedback, "Önce bir saat iste.");
   game.slotAction("try", "10:30"); game.slotAction("approve");
   assert.deepStrictEqual(game.state.schedule.notice, ["Elif", "10:30’da geldim ama koltukta Can var."]);
   game.slotAction("report"); game.slotAction("fix");
   game.slotAction("try", "10:30"); game.slotAction("try", "11:00"); game.slotAction("approve");
   assert.deepStrictEqual(game.state.schedule.notice, ["Can", "11:00 boştu ama randevu alamadım."]);
-  assert.strictEqual(game.state.totalMistakes, 3, "erken onay + iki hatalı onay");
+  assert.strictEqual(game.state.totalMistakes, 3, "boş onay + iki hatalı onay");
+  assert.deepStrictEqual(A.inspectBoard({ cast: A.mainCast, attempts: {}, slots: { "10:30": ["Elif"], "11:00": [] } }),
+    { tried: [], errors: [], both: false, records: false, ready: false }, "denenmeyen saat ret sayılmaz");
 });
 
 test("KK05 B3 hatasız yol en fazla 11 dokunuş (yayın tuşu hariç)", () => {
@@ -500,33 +611,80 @@ test("KK06 Süre köprüleri kapsar; B3 complete'te null, son yayında tek yazı
   assert.strictEqual(game.summary.sureSaniye, 180);
 });
 
+function toPractice(version) {
+  const game = toGate();
+  const random = Math.random; Math.random = () => (version === 1 ? 0.1 : 0.9);
+  assert.ok(game.gateAction("continue", "tekrar")); Math.random = random;
+  return game;
+}
+
 test("KK06 Tekrarın iki sonucu ve yanlış karar ana B3 kaydını değiştirmez", () => {
   for (const [version, decision, ok] of [[1, "report", true], [2, "approve", true], [1, "approve", false], [2, "report", false]]) {
-    const game = toGate();
-    const random = Math.random; Math.random = () => (version === 1 ? 0.1 : 0.9);
-    assert.ok(game.gateAction("continue", "tekrar")); Math.random = random;
-    assert.strictEqual(game.view, "practice");
-    const cast = game.state.schedule.cast;
-    assert.strictEqual(cast.first, A.practiceCast.first);
-    assert.strictEqual(game.state.hintLevel, 0);
-    assert.deepStrictEqual(game.hints, [], "tekrarda ipucu yok");
-    game.gateAction(decision);
-    assert.strictEqual(game.state.feedback, "Önce iki saati de dene.");
-    game.gateAction("try", cast.busy); game.gateAction("try", cast.free);
-    game.gateAction(decision);
-    assert.strictEqual(game.view, "verdict");
-    game.checkpoint();
-    const s = game.summary;
-    assert.strictEqual(s.devamTercihi, "tekrar");
-    assert.strictEqual(s.devamSurumu, version);
-    assert.strictEqual(s.devamBasladi, true);
-    assert.strictEqual(s.devamTamamlandi, true);
-    assert.strictEqual(s.devamKararlari.slice(-1)[0].basarili, ok, version + decision);
-    assert.strictEqual(A.practiceVerdict(s).title, ok ? "Doğru karar verdin" : "Bir ayrıntı gözden kaçtı");
-    assert.strictEqual(s.bolumler[2].tamamlandi, true, "ana B3 kaydı korunur");
-    assert.strictEqual(s.toplamYanlis, 0, "tekrar hataları ana toplamı değiştirmez");
-    assert.ok(game.gateAction("finish")); assert.strictEqual(game.view, "question");
+    for (const order of ["busy", "free"]) {
+      const game = toPractice(version);
+      assert.strictEqual(game.view, "practice");
+      const cast = game.state.schedule.cast;
+      assert.strictEqual(cast.first, A.practiceCast.first);
+      assert.strictEqual(game.state.hintLevel, 0);
+      assert.deepStrictEqual(game.hints, [], "tekrarda ipucu yok");
+      game.gateAction(decision);
+      assert.strictEqual(game.state.feedback, "Karar vermeden önce iki saati de dene.");
+      const times = order === "busy" ? [cast.busy, cast.free] : [cast.free, cast.busy];
+      game.gateAction("try", times[0]);
+      if (version === 2 || times[0] === cast.busy) {
+        game.gateAction(decision);
+        assert.strictEqual(game.view, "practice", "tek doğru yanıtla karar tamamlanmaz");
+      }
+      game.gateAction("try", times[1]);
+      game.gateAction(decision);
+      assert.strictEqual(game.view, "verdict");
+      game.checkpoint();
+      const s = game.summary;
+      assert.strictEqual(s.devamTercihi, "tekrar");
+      assert.strictEqual(s.devamSurumu, version);
+      assert.strictEqual(s.devamBasladi, true);
+      assert.strictEqual(s.devamTamamlandi, true);
+      assert.strictEqual(s.devamKararlari.slice(-1)[0].basarili, ok, version + decision);
+      const verdict = A.practiceVerdict(s);
+      assert.strictEqual(verdict.title, ok ? "Doğru karar verdin" : "Bir ayrıntı gözden kaçtı");
+      assert.strictEqual(verdict.text, version === 1 ? "15:00 boştu ama Deniz randevu alamadı."
+        : "Selin’in 14:00 randevusu duruyor. Deniz 15:00’i aldı.");
+      assert.strictEqual(s.bolumler[2].tamamlandi, true, "ana B3 kaydı korunur");
+      assert.strictEqual(s.toplamYanlis, 0, "tekrar hataları ana toplamı değiştirmez");
+      assert.ok(game.gateAction("finish")); assert.strictEqual(game.view, "question");
+    }
   }
+});
+
+test("KK06 Tekrar v1: yalnız 15:00 reddi bildirmeye yeter; yalnız hatalı yanıtla onay bitmez", () => {
+  const early = toPractice(1);
+  const main = JSON.stringify(early.chapters.map(c => [c.decisions, c.totalMistakes, c.hintsShown]));
+  early.gateAction("try", "15:00"); early.gateAction("report"); early.checkpoint();
+  let s = early.summary;
+  assert.strictEqual(early.view, "verdict");
+  assert.deepStrictEqual([s.devamBasladi, s.devamTamamlandi, s.devamYaridaGecti], [true, true, false]);
+  assert.deepStrictEqual(s.devamKararlari.map(d => d.adim), ["deneme", "karar"], "öncesinde sahte eksik kontrol yok");
+  assert.deepStrictEqual([s.devamKararlari[1].secim, s.devamKararlari[1].basarili], ["report", true]);
+  assert.strictEqual(A.practiceVerdict(s).text, "15:00 boştu ama Deniz randevu alamadı.");
+  assert.strictEqual(JSON.stringify(early.chapters.map(c => [c.decisions, c.totalMistakes, c.hintsShown])), main);
+  const onlyBusy = toPractice(1);
+  onlyBusy.gateAction("try", "14:00"); onlyBusy.gateAction("report");
+  assert.strictEqual(onlyBusy.view, "practice", "yalnız 14:00 reddi tamamlamaz");
+  assert.strictEqual(onlyBusy.state.decisions.slice(-1)[0].adim, "eksik kontrol");
+  const wrongApprove = toPractice(1);
+  wrongApprove.gateAction("try", "15:00"); wrongApprove.gateAction("approve");
+  assert.strictEqual(wrongApprove.view, "practice");
+  assert.strictEqual(wrongApprove.state.feedback, "15:00 boştu ama randevu verilmedi.");
+  wrongApprove.gateAction("report"); wrongApprove.checkpoint();
+  s = wrongApprove.summary;
+  assert.strictEqual(wrongApprove.view, "verdict", "karar yeniden verilebilir");
+  assert.deepStrictEqual(s.devamKararlari.slice(-1)[0], { ...s.devamKararlari.slice(-1)[0], adim: "karar", secim: "report", basarili: true });
+  assert.strictEqual(A.practiceVerdict(s).title, "Doğru karar verdin");
+  const v2 = toPractice(2);
+  v2.gateAction("try", "15:00"); v2.gateAction("approve");
+  assert.strictEqual(v2.view, "practice", "v2'de tek kabul onayı tamamlamaz");
+  v2.gateAction("skip"); v2.checkpoint();
+  assert.deepStrictEqual([v2.view, v2.summary.devamYaridaGecti, v2.summary.devamTamamlandi], ["question", true, false]);
 });
 
 test("KK06 Geç: sonuçta, tekrar başında ve yarıda; yanıtsız soru ve üç yanıt", () => {
@@ -560,17 +718,18 @@ test("KK06 Geç: sonuçta, tekrar başında ve yarıda; yanıtsız soru ve üç 
 test("KK06 Sonuç notları yapılanı anlatır, kişiyi etiketlemez", () => {
   const game = toGate(); game.checkpoint();
   assert.deepStrictEqual(A.resultNotes(game.summary),
-    ["Kaybı yayından önce buldun.", "Yarınki kaydın kaldığını gördün.", "Boş saatin de kapandığını buldun."]);
+    ["Kaybı yayından önce buldun.", "Yarınki randevunun korunduğunu gördün.", "Boş saatin de kapandığını buldun."]);
   const blind = newGame(); setup(blind); blind.launch(); blind.tryFirst(); blind.addBooking("Kerem"); blind.checkBooking("refresh");
   run(blind, "bookingAction", b1Fix); blind.bookingAction("approve"); blind.next(); blind.advance();
   blind.cancelAction("cancel"); blind.cancelAction("day", "tomorrow"); blind.cancelAction("report"); blind.cancelAction("approve");
   blind.next(); blind.advance();
-  run(blind, "slotAction", ["try|10:30", "report", "fix", "try|10:30", "try|11:00", "report"]);
-  blind.showHint(); blind.slotAction("mark", "11:00");
+  run(blind, "slotAction", ["try|10:30", "report", "fix", "try|10:30", "try|11:00"]);
+  blind.showHint(); blind.slotAction("report"); blind.slotAction("mark", "11:00");
   run(blind, "slotAction", ["fix", "try|10:30", "try|11:00", "approve"]); blind.next(); blind.checkpoint();
   const notes = A.resultNotes(blind.summary);
   assert.strictEqual(notes[0], "Geri sarıp kaybı buldun.");
-  assert.strictEqual(notes[1], "Tekrar bakıp yarınki kaydı onayladın.");
+  assert.strictEqual(notes[1], "Tekrar bakıp yarınki randevuyu onayladın.");
+  assert.strictEqual(notes[2], "İpucuyla boş saatin kapandığını buldun.");
   assert.ok(notes.every(n => !/(dikkatli|aceleci|tip|kişilik)/i.test(n)));
 });
 

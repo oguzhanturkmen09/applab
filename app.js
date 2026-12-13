@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "2026-12-13-v4";
+const APP_VERSION = "2026-12-13-v4.1";
 const ORDER_DELAY_MS = 1200;
 const PILOT_THEME = "kuafor";
 const SUMMARY_KEY = "applab-test-ozeti";
@@ -248,9 +248,9 @@ function recordDecision(state, step, action, passed) {
   if (passed === false) state.totalMistakes++;
 }
 
-function suggest(state, text) {
+function suggest(state, text, kind = "feedback") {
   state.feedback = text;
-  state.feedbackKind = "feedback";
+  state.feedbackKind = kind;
   return true;
 }
 
@@ -261,11 +261,26 @@ function resetEvidence(state) {
   state.feedback = "";
 }
 
+// attempts keeps every answer; slots is the calendar the app shows now. pending is a finding that was
+// recorded without a choice screen and lives only in memory; a new schedule clears it.
 function newSchedule(cast = mainCast) {
   return {
-    cast, report: false, marked: null, attempts: {}, notice: null,
+    cast, report: false, marked: null, attempts: {}, notice: null, last: null, pending: null, waiting: false,
     slots: { [cast.busy]: [cast.first], [cast.free]: [] },
   };
+}
+
+// Reads a schedule without changing it. Each answer is judged against the calendar before that request:
+// the busy slot should refuse and the free slot should accept. An untried slot is never counted as refused.
+function inspectBoard(board) {
+  const { first, second, busy, free } = board.cast;
+  const tried = [busy, free].filter(time => hasOwn(board.attempts, time));
+  const wrong = time => time === busy ? board.attempts[time] : !board.attempts[time];
+  const errors = tried.filter(wrong);
+  const records = Object.keys(board.slots).length === 2
+    && holds(board.slots[busy] || [], first) && holds(board.slots[free] || [], second);
+  const both = tried.length === 2;
+  return { tried, errors, both, records, ready: both && !errors.length && records };
 }
 
 function holds(names, name) {
@@ -595,12 +610,11 @@ function createGame({
       const { first, second, busy, free } = board.cast;
       const trials = board.attempts;
       const tried = time => hasOwn(trials, time);
-      const both = tried(busy) && tried(free);
-      const missing = !tried(busy) ? `${second}’ın istediği ${busy}’u dene.` : !tried(free) ? "Boş saatte ne oluyor?" : "";
       if (board.report) {
         if (action === "back") {
           board.report = false;
-          board.marked = null;
+          // A finding recorded without a choice stays; a row picked on the choice screen is only a selection.
+          if (board.marked !== board.pending) board.marked = null;
           s.feedback = "";
           return true;
         }
@@ -609,7 +623,7 @@ function createGame({
           recordDecision(s, "kanıt", value, error);
           if (!error) {
             s.unnecessary++;
-            return suggest(s, value === busy ? `${first}’in saati zaten dolu.` : `${free} zaten boştu.`);
+            return suggest(s, value === busy ? `${busy} zaten ${first}’e ayrılmıştı.` : `${free} boştu, ${second} bu saati alabilirdi.`);
           }
           board.marked = value;
           s.feedback = "";
@@ -622,60 +636,102 @@ function createGame({
         return true;
       }
       if (action === "try" && hasOwn(board.slots, value) && !tried(value)) {
-        const slot = board.slots[value];
-        const accepted = s.version === 0 || (s.version === 2 && slot.length === 0);
-        if (accepted) slot.push(second);
+        const accepted = s.version === 0 || (s.version === 2 && board.slots[value].length === 0);
+        // The two requests are alternatives from the same start: a new booking moves the customer, never doubles them.
+        if (accepted) {
+          for (const time of Object.keys(board.slots)) board.slots[time] = board.slots[time].filter(name => name !== second);
+          board.slots[value].push(second);
+        }
         trials[value] = accepted;
+        board.last = value;
         s.evidence.add(value);
         s.feedback = "";
         board.notice = null;
         recordDecision(s, "deneme", value + (accepted ? " kabul" : " ret"), null);
+        // An early finding waits for the other slot, then opens the marked request without a second report.
+        if (board.waiting && Object.keys(trials).length === 2) {
+          board.waiting = false;
+          board.report = true;
+          board.marked = board.pending;
+        }
         return true;
       }
-      // Ready means both answers were right and each slot holds exactly the expected customer.
-      const ready = both && !trials[busy] && trials[free]
-        && holds(board.slots[busy], first) && holds(board.slots[free], second);
+      if (action !== "approve" && action !== "report") return false;
+      const look = inspectBoard(board);
+      const wrong = look.errors.length > 0;
       if (practice) {
-        if (action !== "approve" && action !== "report") return false;
-        if (!both) {
-          recordDecision(s, "eksik kontrol", action, false);
-          return suggest(s, "Önce iki saati de dene.");
+        // One observed error is enough to report; approving needs both answers.
+        if (wrong && action === "approve" && !look.both) {
+          recordDecision(s, "karar", action, false);
+          return suggest(s, `${free} boştu ama randevu verilmedi.`);
         }
-        recordDecision(s, "karar", action, (action === "approve") === ready);
+        if (!wrong && !look.both) {
+          recordDecision(s, "eksik kontrol", action, false);
+          return suggest(s, "Karar vermeden önce iki saati de dene.");
+        }
+        recordDecision(s, "karar", action, action === "report" ? wrong : look.ready);
         s.completed = true;
         s.feedback = "";
         finish.view = "verdict";
         return true;
       }
+      board.notice = null;
+      const missing = !tried(busy)
+        ? (s.version === 0 ? `${second}’ın istediği ${busy}’u da dene.` : `${busy}’u da dene.`)
+        : (s.version === 1 ? "Boş saatte ne oluyor?" : `${free}’i de dene.`);
+      const early = `${free} boştu ama reddedildi. Şimdi ${busy}’u da dene.`;
       if (action === "report") {
-        board.notice = null;
-        const errors = Object.keys(trials).filter(time => time === busy ? trials[time] : !trials[time]);
-        // A missing answer is never called correct: the player is sent to the slot first.
-        if (!tried(busy) || (!errors.length && missing) || (s.version === 1 && !both)) {
+        if (!look.tried.length) {
+          recordDecision(s, "bildirim", "eksik kanıt", false);
+          return suggest(s, "Önce bir saat iste.");
+        }
+        // The finding is already recorded: another tap only repeats the next step.
+        if (board.pending) {
+          if (board.waiting) return suggest(s, early, "guide");
+          board.report = true;
+          board.marked = board.pending;
+          s.feedback = "";
+          return true;
+        }
+        if (wrong && !look.both) {
+          recordDecision(s, "kanıt", look.errors[0], true);
+          board.pending = look.errors[0];
+          // A refused free slot is a real finding; the busy slot still shows how far the fault reaches.
+          if (s.version === 1) {
+            board.waiting = true;
+            return suggest(s, early, "guide");
+          }
+          board.report = true;
+          board.marked = board.pending;
+          s.feedback = "";
+          return true;
+        }
+        if (wrong) {
+          recordDecision(s, "bildirim", "kanıt seç", null);
+          board.report = true;
+          s.feedback = "";
+          return true;
+        }
+        if (!look.both) {
           recordDecision(s, "bildirim", "eksik kanıt", false);
           return suggest(s, missing);
         }
-        if (!errors.length) {
-          s.unnecessary++;
-          recordDecision(s, "bildirim", "hata yok", false);
-          return suggest(s, "İki müşterinin saatlerini karşılaştır.");
+        if (!look.records) {
+          recordDecision(s, "bildirim", "kayıt uyuşmuyor", null);
+          return suggest(s, "Saatler doğru ama kayıtlar uyuşmuyor.");
         }
-        s.feedback = "";
-        board.report = true;
-        // With one tried slot there is nothing to choose: the observed error is the evidence.
-        if (Object.keys(trials).length === 1) {
-          board.marked = errors[0];
-          recordDecision(s, "kanıt", errors[0], true);
-        } else recordDecision(s, "bildirim", "kanıt seç", null);
-        return true;
+        s.unnecessary++;
+        recordDecision(s, "bildirim", "hata yok", false);
+        return suggest(s, "İki müşterinin saatlerini karşılaştır.");
       }
-      if (action !== "approve") return false;
-      board.notice = null;
-      if (!tried(busy)) return approve(false, missing);
-      if (trials[busy]) return hurt(board, first, `${busy}’da geldim ama koltukta ${second} var.`);
-      if (!tried(free)) return approve(false, missing);
-      if (!trials[free]) return hurt(board, second, `${free} boştu ama randevu alamadım.`);
-      return approve(ready, "İki müşterinin saatlerini karşılaştır.");
+      if (!look.tried.length) return approve(false, "Önce bir saat iste.");
+      if (tried(busy) && trials[busy]) return hurt(board, first, `${busy}’da geldim ama koltukta ${second} var.`);
+      if (tried(free) && !trials[free]) {
+        if (!look.both) return approve(false, `${free} boştu ama ${second} randevu alamadı.`);
+        return hurt(board, second, `${free} boştu ama randevu alamadım.`);
+      }
+      if (!look.both) return approve(false, missing);
+      return approve(look.records, "Saatler doğru ama kayıtlar uyuşmuyor.");
     },
 
     // The optional replay uses a separate calendar and never overwrites the pilot run.
@@ -742,16 +798,17 @@ function progressRatio(game) {
 function chromeInfo(game) {
   const { kind, key, id, chapter } = game.current;
   const view = game.view;
-  const draft = { env: "taslak", badge: "TASLAK", note: "Sadece sen" };
+  const draft = { env: "taslak", badge: "TASLAK", note: "Henüz yayında değil" };
   const live = { env: "canli", badge: "CANLI", note: "Müşterilere açık" };
-  const update = { env: "guncelleme", badge: "GÜNCELLEME", note: "Sadece sen" };
+  const update = { env: "guncelleme", badge: "GÜNCELLEME", note: "Deneme kopyası" };
+  const replayCopy = { env: "tekrar", badge: "TEKRAR", note: "Deneme kopyası" };
   const fraction = chapter + "/" + chapterKeys.length;
   if (id === "start" && (view === "order" || view === "color")) {
     return { env: "", badge: "", label: "Kurulum", fraction: (view === "order" ? 1 : 2) + "/2", note: "" };
   }
   if (kind === "gate") {
     if (view === "question") return { env: "", badge: "", label: "Görüşün", fraction: "", note: "" };
-    if (view === "practice" || view === "verdict") return { ...update, label: "", fraction: "", note: "Tekrar" };
+    if (view === "practice" || view === "verdict") return { ...replayCopy, label: "", fraction: "" };
     return { ...live, label: "", fraction };
   }
   if (kind === "live" || (id === "start" && view === "launched")) return { ...live, label: "", fraction };
@@ -762,7 +819,7 @@ function chromeInfo(game) {
 function resultNotes(summary) {
   const first = {
     "hiç denemedi": "Geri sarıp kaybı buldun.",
-    "denedi ama doğrulamadı": "İlk kaydı sonradan kontrol ettin.",
+    "denedi ama doğrulamadı": "Geri sarıp eklediğin kaydı kontrol ettin.",
     "doğruladı": "Kaybı yayından önce buldun.",
   }[summary.ilkYayinKarari] || "Kaybı yayından önce buldun.";
   const cancellation = summary.bolumler[chapterKeys.indexOf("b2")];
@@ -770,7 +827,7 @@ function resultNotes(summary) {
   const discovery = conflict.kararlar.find(d => d.surum === 1 && d.adim === "kanıt" && d.basarili);
   return [
     first,
-    cancellation.gereksizHataBildirimi ? "Tekrar bakıp yarınki kaydı onayladın." : "Yarınki kaydın kaldığını gördün.",
+    cancellation.gereksizHataBildirimi ? "Tekrar bakıp yarınki randevuyu onayladın." : "Yarınki randevunun korunduğunu gördün.",
     discovery && discovery.ipuclu ? "İpucuyla boş saatin kapandığını buldun." : "Boş saatin de kapandığını buldun.",
   ];
 }
@@ -783,13 +840,13 @@ function practiceVerdict(summary) {
   return {
     title: last && last.basarili ? "Doğru karar verdin" : "Bir ayrıntı gözden kaçtı",
     text: summary.devamSurumu === 1 ? `${free} boştu ama ${second} randevu alamadı.`
-      : `${first} ${busy}’te kaldı, ${second} ${free}’i aldı.`,
+      : `${first}’in ${busy} randevusu duruyor. ${second} ${free}’i aldı.`,
   };
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    createGame, screens, chapterContent, liveStory, saveTestSummary, progressRatio, chromeInfo, resultNotes,
+    createGame, inspectBoard, screens, chapterContent, liveStory, saveTestSummary, progressRatio, chromeInfo, resultNotes,
     practiceVerdict, shareMessage, orderThemes, salonNames, salonColors, setupViews, practiceCast, mainCast, DURU,
     APP_VERSION, ORDER_DELAY_MS,
   };
