@@ -4,7 +4,7 @@ A short, mobile-first game in Turkish. You run a hair salon. An AI says the appo
 
 [Play the published version](https://oguzhanturkmen09.github.io/applab/) · GitHub Pages serves `main`. To test a pilot branch, run that checkout locally.
 
-The game opens with a short win. Name the salon, then do three real jobs in the new app: find Ece in tomorrow’s calendar, add a blow-dry to her booking and return to today’s list. Each tap visibly changes the app, and none of it counts toward the first release decision.
+The game opens with a two-step setup: name the salon and pick the app’s colour. The AI builds the booking part first and says it is ready. The next tap is the first release decision: release now, or try it first as a customer. Cancellation and the one-chair rule arrive later as updates to the live app.
 
 ## The three cases
 
@@ -28,7 +28,7 @@ Open **Pilot kaydı** on the last screen for a short summary. In the browser con
 
 | Field | Meaning |
 |---|---|
-| `ilkKontrolSaniye` | Seconds from **Başla** to opening Ece’s appointment |
+| `ilkKontrolSaniye` | Seconds from **Başla** to the first release decision on the ready screen (**Yayına al** or **Önce kendim deneyeyim**) |
 | `ipucuSayisi` | Explicit hint requests only. Incorrect attempts and the rewind do not count. |
 | `ilkYayinKarari` | First release decision, preserved across retries |
 | `bolumler[].kararlar` | Decisions with version, attempt and hint use |
@@ -42,7 +42,7 @@ Use the session version to distinguish pilot records from earlier builds. Result
 ## Tests
 
 - `node tests/logic.test.js` checks the game rules and measurement fields without a browser.
-- `node tests/e2e.js [folder]` plays a careful and a hasty path at 360×640, 375×700 and 390×844. It fails on console errors, external requests, horizontal overflow, touch targets under 44 px, a progress bar that moves back, missing Turkish glyphs or a price on screen. It needs Playwright and Chromium (`CHROMIUM_PATH` can point to a local binary) and saves 390×844 screenshots to `docs/v2-ekranlar/`. The game itself still has no dependencies.
+- `node tests/e2e.js [folder]` plays a careful and a hasty path at 360×640, 375×700 and 390×844. It fails on console errors, external requests, horizontal overflow, touch targets under 44 px, a progress bar that moves back, missing Turkish glyphs or a price on screen. It needs Playwright and Chromium (`CHROMIUM_PATH` can point to a local binary) and saves 390×844 screenshots to `docs/v3-ekranlar/`. The game itself still has no dependencies.
 
 ## Embedded font licenses
 

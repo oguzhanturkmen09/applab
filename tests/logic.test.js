@@ -23,17 +23,12 @@ function newGame(extra = {}) {
   return game;
 }
 
-function warmup(game, color = "mor") {
+function setup(game, color = "mor") {
   assert.ok(game.chooseSalon(A.salonNames[0]));
   assert.strictEqual(game.view, "color");
   assert.ok(game.chooseColor(color));
   game.flush();
-  assert.strictEqual(game.view, "calendar");
-  assert.ok(game.previewAction("day", "tomorrow"));
-  assert.ok(game.previewAction("openSample"));
-  assert.ok(game.previewAction("addExtra"));
-  assert.ok(game.previewAction("today"));
-  assert.strictEqual(game.view, "ready");
+  assert.strictEqual(game.view, "ready", "hazırlık bitince doğrudan yayın kararı gelmeli");
 }
 
 function finishB1(game) {
@@ -49,19 +44,20 @@ function finishB2(game) {
   assert.ok(game.cancelAction("approve")); assert.ok(game.next());
 }
 
-test("Isınma: 3 aktif iş, salon adı uygulamada, ilk yayın kararı boş kalır", () => {
+test("Kurulum: ısınma yok, hazırlık → yayın kararı; ilk yayın kararı boş kalır", () => {
   const game = newGame();
   assert.strictEqual(game.chooseSalon("Bilinmeyen Salon"), false);
   assert.strictEqual(game.chooseColor("mor"), false, "ad seçilmeden renk seçilememeli");
-  assert.strictEqual(game.previewAction("openSample"), false, "Bugün sekmesinde Ece açılmamalı");
-  warmup(game);
+  assert.ok(!("previewAction" in game), "ısınma eylemi kalmamalı");
+  assert.deepStrictEqual(A.setupViews, ["order", "color", "making"]);
+  setup(game);
   assert.strictEqual(game.appName, A.salonNames[0]);
-  assert.strictEqual(game.order.jobs, 3);
   game.checkpoint();
+  assert.strictEqual(game.summary.surum, "2026-12-13-v3");
   assert.strictEqual(game.summary.ilkYayinKarari, null);
+  assert.strictEqual(game.summary.ilkKontrolSaniye, null, "karar verilmeden süre ölçülmemeli");
   assert.strictEqual(game.summary.ipucuSayisi, 0);
-  assert.notStrictEqual(game.summary.ilkKontrolSaniye, null);
-  assert.strictEqual(game.chapters[0].decisions.length, 0, "ısınma B1 kararlarına yazılmamalı");
+  assert.strictEqual(game.chapters[0].decisions.length, 0, "kurulum B1 kararlarına yazılmamalı");
 });
 
 test("Kurulum: ad → renk iki adım, renk yalnız iç uygulamayı seçer, kayıt ve ölçüm değişmez", () => {
@@ -80,36 +76,92 @@ test("Kurulum: ad → renk iki adım, renk yalnız iç uygulamayı seçer, kayı
   assert.strictEqual(game.view, "making");
   assert.strictEqual(game.order.color, "zumrut");
   game.flush();
-  assert.strictEqual(game.view, "calendar");
+  assert.strictEqual(game.view, "ready");
   game.checkpoint();
   assert.strictEqual(game.summary.ilkYayinKarari, null);
-  assert.ok(!JSON.stringify(game.summary).includes("zumrut"), "renk pilot kaydına yazılmamalı");
-  // B1 yeniden oynanınca kurulum temiz başlar: ad boş, renk Mor.
-  assert.ok(game.previewAction("day", "tomorrow"));
-  assert.ok(game.previewAction("openSample"));
-  assert.ok(game.previewAction("addExtra"));
-  assert.ok(game.previewAction("today"));
+  const record = JSON.stringify(game.summary);
+  assert.ok(!record.includes("zumrut") && !record.includes("Makas"), "ad ve renk pilot kaydına yazılmamalı");
+});
+
+test("B1 yeniden oynanınca ad ve renk korunur, oyun doğrudan yayın kararına döner", () => {
+  const game = newGame();
+  assert.ok(game.chooseSalon("Saç Durağı"));
+  assert.ok(game.chooseColor("lacivert"));
+  game.flush();
   game.tryFirst(); game.addBooking("Ayşe"); game.checkBooking("refresh");
   game.bookingAction("inspect"); game.bookingAction("log", 2); game.bookingAction("compose");
   game.bookingAction("toggle", "refresh"); game.bookingAction("toggle", "device"); game.bookingAction("fix");
   game.bookingAction("repeat"); game.bookingAction("test", "refresh"); game.bookingAction("test", "device");
   assert.ok(game.bookingAction("approve"));
   assert.ok(game.replay());
-  assert.strictEqual(game.view, "order");
-  assert.strictEqual(game.order.salon, "");
-  assert.strictEqual(game.order.color, "mor");
+  assert.strictEqual(game.view, "ready");
+  assert.strictEqual(game.order.salon, "Saç Durağı");
+  assert.strictEqual(game.order.color, "lacivert");
+  assert.strictEqual(game.order.name, "", "deneme adı temizlenmeli");
+  assert.strictEqual(game.launchedBlind, false);
+});
+
+test("ilkKontrolSaniye: Başla → ilk yayın kararı (dene ya da yayına al), sonraki adımlar değiştirmez", () => {
+  for (const first of ["tryFirst", "launch"]) {
+    let clock = Date.parse("2026-12-13T10:00:00Z");
+    const game = newGame({ now: () => new Date(clock) });
+    clock += 5000; game.chooseSalon(A.salonNames[0]);
+    clock += 3000; game.chooseColor("mor"); game.flush();
+    clock += 4000; game.checkpoint();
+    assert.strictEqual(game.summary.ilkKontrolSaniye, null);
+    assert.ok(game[first]());
+    clock += 30000;
+    if (first === "launch") game.tryFirst();
+    game.addBooking("Ayşe");
+    if (first === "tryFirst") game.launch();
+    game.checkpoint();
+    assert.strictEqual(game.summary.ilkKontrolSaniye, 12, first);
+  }
+});
+
+test("B1 bitişi 'Uygulamayı yayına al' adımı ilk yayın kararını değiştirmez", () => {
+  const game = newGame(); setup(game);
+  finishB1(game); game.checkpoint();
+  assert.strictEqual(game.summary.ilkYayinKarari, "doğruladı");
+  assert.strictEqual(game.current.id, "b2-start");
+  assert.ok(!game.chapters[0].decisions.some(d => d.adim === "yayın"), "bölüm sonu yayın kararı yazmamalı");
+});
+
+test("İlerleme çubuğu bölüm içinde geri gitmez (B2 yarın → bugün, B3 geri), B1 geri sarma yeni tur sayılır", () => {
+  const game = newGame(); setup(game);
+  assert.ok(game.launch());
+  const launched = game.progress();
+  assert.ok(game.tryFirst());
+  assert.ok(game.progress() < launched, "geri sarma bilinçli olarak geri gider");
+  game.addBooking("Kerem"); game.checkBooking("refresh");
+  game.bookingAction("inspect"); game.bookingAction("log", 2); game.bookingAction("compose");
+  game.bookingAction("toggle", "refresh"); game.bookingAction("toggle", "device"); game.bookingAction("fix");
+  game.bookingAction("repeat"); game.bookingAction("test", "refresh"); game.bookingAction("test", "device");
+  game.bookingAction("approve"); game.next();
+  const start = game.progress();
+  game.cancelAction("day", "tomorrow");
+  const tomorrow = game.progress();
+  assert.ok(tomorrow > start);
+  game.cancelAction("day", "today");
+  assert.strictEqual(game.progress(), tomorrow, "B2 bugüne dönünce çubuk geri gitmemeli");
+  finishB2(game);
+  game.slotAction("try", "10:30"); game.slotAction("report"); game.slotAction("fix");
+  game.slotAction("try", "10:30"); game.slotAction("try", "11:00"); game.slotAction("report");
+  const report = game.progress();
+  assert.ok(game.slotAction("back"));
+  assert.strictEqual(game.progress(), report, "B3 geri tuşu çubuğu geri götürmemeli");
 });
 
 test("İlk yayın kararı: önce deneyen 'doğruladı', kör yayın 'hiç denemedi' ve geri sarma kararı değiştirmez", () => {
-  const a = newGame(); warmup(a); finishB1(a); a.checkpoint();
+  const a = newGame(); setup(a); finishB1(a); a.checkpoint();
   assert.strictEqual(a.summary.ilkYayinKarari, "doğruladı");
-  const b = newGame(); warmup(b); assert.ok(b.launch()); assert.ok(b.tryFirst());
+  const b = newGame(); setup(b); assert.ok(b.launch()); assert.ok(b.tryFirst());
   b.addBooking("Kerem"); b.checkBooking("device"); b.checkpoint();
   assert.strictEqual(b.summary.ilkYayinKarari, "hiç denemedi");
 });
 
 test("B1 isteği: çeldirici seçilirse düzeltme istenemez ve hata sayılır", () => {
-  const game = newGame(); warmup(game);
+  const game = newGame(); setup(game);
   game.tryFirst(); game.addBooking("Ayşe"); game.checkBooking("refresh");
   game.bookingAction("inspect"); game.bookingAction("log", 2); game.bookingAction("compose");
   ["refresh", "device", "screen"].forEach(k => game.bookingAction("toggle", k));
@@ -121,7 +173,7 @@ test("B1 isteği: çeldirici seçilirse düzeltme istenemez ve hata sayılır", 
 });
 
 test("İpucu yalnız İpucu tuşuyla sayılır (yanlış deneme ve geri sarma saymaz)", () => {
-  const game = newGame(); warmup(game);
+  const game = newGame(); setup(game);
   game.launch(); game.tryFirst();
   game.addBooking("Selin"); game.checkBooking("refresh"); game.bookingAction("inspect");
   game.bookingAction("log", 0); game.checkpoint();
@@ -130,7 +182,7 @@ test("İpucu yalnız İpucu tuşuyla sayılır (yanlış deneme ve geri sarma sa
   assert.strictEqual(game.summary.ipucuSayisi, 1);
 });
 
-function toB3() { const g = newGame(); warmup(g); finishB1(g); finishB2(g); assert.strictEqual(g.current.id, "b3-start"); return g; }
+function toB3() { const g = newGame(); setup(g); finishB1(g); finishB2(g); assert.strictEqual(g.current.id, "b3-start"); return g; }
 
 test("B3: Elif baştan kayıtlı, gizli takvim şartı yok, hatasız yol 11 dokunuş (main ≈16)", () => {
   const game = toB3();
