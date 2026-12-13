@@ -4,7 +4,7 @@ A short, mobile-first game in Turkish. You run a hair salon. An AI says the appo
 
 [Play the published version](https://oguzhanturkmen09.github.io/applab/) · GitHub Pages serves `main`. To test a pilot branch, run that checkout locally.
 
-After ordering the app, open tomorrow’s calendar and tap Ece’s appointment. This two-step introduction teaches the controls without revealing the issue in the first case. It does not count toward the first release decision.
+The game opens with a short win. Name the salon, then do three real jobs in the new app: find Ece in tomorrow’s calendar, add a blow-dry to her booking and return to today’s list. Each tap visibly changes the app, and none of it counts toward the first release decision.
 
 ## The three cases
 
@@ -12,9 +12,9 @@ After ordering the app, open tomorrow’s calendar and tap Ece’s appointment. 
 |---|---|
 | A missing appointment | Does a saved booking survive a refresh and appear on the salon’s phone? Repeat both checks after the fix. |
 | Duru’s cancellation | Cancel today’s booking and verify tomorrow’s appointment is still there. A correct result can be approved. |
-| One chair, two customers | Try a taken slot and a free one. The first fix blocks both. After the second fix, check both slots again and open the original booking. |
+| One chair, two customers | The chair’s day is always on screen. Try a taken slot and a free one. The first fix blocks both, so say which answer was wrong. After the second fix, try both slots again before approving. |
 
-Players can publish immediately and rewind after seeing the consequences. Hints guide the next check without resetting the chapter. The simulated app and the robot run entirely in the browser.
+Players can publish immediately and rewind after seeing the consequences. Wrong approvals show what the customer would have experienced. Hints guide the next check without resetting the chapter. The simulated app and the robot run entirely in the browser.
 
 ## Run the pilot
 
@@ -24,7 +24,7 @@ Use a fictional customer name. After the personal recap, players can retry the l
 
 ## Read the pilot results
 
-Open **Test özeti** on the last screen for a short summary. In the browser console, `applabTestOzeti()` returns up to 50 sessions for the current origin. Only tapping **Başla** starts a session. Reloading the cover leaves existing records untouched. The game updates `applab-test-ozeti` and the matching entry in `applab-test-ozetleri` in local storage as the session progresses. Starting over creates a new session. Customer input stays out of these records.
+Open **Pilot kaydı** on the last screen for a short summary. In the browser console, `applabTestOzeti()` returns up to 50 sessions for the current origin. Only tapping **Başla** starts a session. Reloading the cover leaves existing records untouched. The game updates `applab-test-ozeti` and the matching entry in `applab-test-ozetleri` in local storage as the session progresses. Starting over creates a new session. Customer input stays out of these records.
 
 | Field | Meaning |
 |---|---|
@@ -38,6 +38,11 @@ Open **Test özeti** on the last screen for a short summary. In the browser cons
 | `yeniVakaSorusuGoruldu`, `yeniVakaIlgisi` | Reached the question and answered yes (`evet`), no (`hayir`) or skip (`gec`). An unanswered question remains `null`. |
 
 Use the session version to distinguish pilot records from earlier builds. Results stay on the device. If browser storage is blocked, the game still runs and the summary shows that saving failed.
+
+## Tests
+
+- `node tests/logic.test.js` checks the game rules and measurement fields without a browser.
+- `node tests/e2e.js [folder]` plays a careful and a hasty path at 360×640, 375×700 and 390×844. It fails on console errors, external requests, horizontal overflow, touch targets under 44 px, a progress bar that moves back, missing Turkish glyphs or a price on screen. It needs Playwright and Chromium (`CHROMIUM_PATH` can point to a local binary) and saves 390×844 screenshots to `docs/v2-ekranlar/`. The game itself still has no dependencies.
 
 ## Embedded font licenses
 
