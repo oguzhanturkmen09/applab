@@ -24,28 +24,6 @@ const orderThemes = {
     damage: "10:30 randevuma geldim ama kaydım yokmuş.",
     missing: "Randevu almıştım ama listede görünmüyor.",
   },
-  klinik: {
-    option: "Kliniğim için randevu uygulaması",
-    app: "Klinik Randevu",
-    title: "Bugünkü randevular",
-    label: "Hasta adı",
-    role: "hastan",
-    owner: "Klinik sorumlusu",
-    ownerPhone: "Klinik sorumlusunun telefonunda aç",
-    damage: "Muayeneye geldim ama kaydım yokmuş.",
-    missing: "Randevu almıştım ama listede görünmüyor.",
-  },
-  spor: {
-    option: "Spor salonum için ders kayıt uygulaması",
-    app: "Spor Salonu Dersleri",
-    title: "Bugünkü dersler",
-    label: "Üye adı",
-    role: "üyen",
-    owner: "Salon yöneticisi",
-    ownerPhone: "Salon yöneticisinin telefonunda aç",
-    damage: "Derse geldim ama adım listede yokmuş.",
-    missing: "Derse yazılmıştım ama adım listede görünmüyor.",
-  },
 };
 
 const chapterContent = {
@@ -88,8 +66,12 @@ screens.gate = { id: "gate", chapter: chapterKeys.length, kind: "gate", title: "
 const checks = { refresh: "Sayfayı yenile", device: "Salonun telefonunda aç" };
 const conditions = {
   refresh: "Sayfayı yenileyince kayıt kalsın.",
+  screen: "Ekranda “Onaylandı” yazısı çıksın.",
   device: "Salon sahibi de kaydı görebilsin.",
 };
+// The second option is a decoy: the app already showed "Onaylandı" while losing the record.
+const neededConditions = ["refresh", "device"];
+const sampleNames = ["Ayşe", "Kerem", "Selin"];
 const preview = { customer: "Ece", day: "Yarın", time: "14:00", service: "Saç kesimi", extra: "Fön" };
 // The player names the salon. The name only labels the app; it never enters the test records.
 const salonNames = ["Nur Kuaför", "Makas Atölyesi", "Saç Durağı"];
@@ -468,8 +450,10 @@ function createGame({
           return true;
         }
         if (action !== "fix") return false;
-        const missing = Object.keys(conditions).find(key => !s.request.has(key));
-        recordDecision(s, "istek", [...s.request], !missing);
+        const missing = neededConditions.find(key => !s.request.has(key));
+        const decoy = s.request.has("screen");
+        recordDecision(s, "istek", [...s.request], !missing && !decoy);
+        if (decoy) return suggest(s, "Ekranda zaten “Onaylandı” yazıyordu, kayıt yine kayboldu. Bu koşul kaybı önlemez.");
         if (missing) return suggest(s, missing === "refresh"
           ? "Sayfayı yenilediğinde kayıt ne olmalı?" : "Salondaki kişi aynı kaydı nasıl görecek?");
         resetEvidence(s);
@@ -652,7 +636,7 @@ function createGame({
 
 function taskText(game) {
   return {
-    trying: "Uydurma bir ad yazıp kayıt ekle.",
+    trying: "Bir müşteri seç ya da uydurma bir ad yaz.",
     added: "Kayıt gerçekten saklandı mı?",
   }[game.view];
 }
@@ -666,12 +650,21 @@ function progressRatio(game) {
     if (stage >= 0) return leadIn * stage / warmupViews.length;
   }
   const pages = Object.keys(chapterContent[key].pages);
+  // Each meaningful step moves the bar, so it never sits still across several screens.
+  const b1Step = () => {
+    const start = { ready: 0, trying: 0.08, added: 0.16, launched: 0.2, caught: 0.26 }[game.view];
+    if (kind === "start") return start || 0;
+    if (kind === "discovery") return game.state.log === null ? 0.36 : 0.46;
+    if (kind === "request") return 0.56;
+    return 0.66 + 0.1 * (game.state.preview ? 1 : 0) + 0.08 * game.state.evidence.size;
+  };
+  const b2Step = () => game.state.cancelled ? (game.state.evidence.has("tomorrow") ? 0.75 : 0.5) : game.state.day === "tomorrow" ? 0.2 : 0;
   const b3Step = () => {
     const board = game.state.schedule;
     return Math.min(0.95, (game.state.version + Object.keys(board.attempts).length * 0.3 + (board.report ? 0.25 : 0)) / 3);
   };
-  const portion = kind === "complete" ? 1 : key === "b3" ? b3Step()
-    : key === "b2" && game.state.cancelled ? 0.6 : pages.indexOf(kind) / pages.length;
+  const portion = kind === "complete" ? 1 : key === "b3" ? b3Step() : key === "b2" ? b2Step()
+    : key === "b1" ? b1Step() : pages.indexOf(kind) / pages.length;
   return leadIn + (1 - leadIn) * (chapter - 1 + portion) / chapterKeys.length;
 }
 
@@ -1103,7 +1096,20 @@ function mountApp(doc) {
         }
       });
       form.append(label, input);
-      screenArea.append(form);
+      const slot = element("p", "booking-slot", "Saat: 10:30 · Bugün");
+      slot.prepend(icon("icon-clock"));
+      const chips = element("div", "name-chips");
+      for (const sample of sampleNames) {
+        const chip = element("button", "app-control chip", sample);
+        chip.type = "button";
+        chip.dataset.action = "chip";
+        chip.dataset.value = sample;
+        chip.onclick = () => {
+          if (chip.isConnected && game.addBooking(sample)) draw({ focus: "choice" });
+        };
+        chips.append(chip);
+      }
+      screenArea.append(slot, chips, form);
       body.append(wrap);
       return;
     }
@@ -1141,7 +1147,9 @@ function mountApp(doc) {
     // caught
     body.append(ai("Hazır. Test ettim, sorunsuz çalışıyor.", { id: "order-ai", mood: "wrong" }));
     const device = game.order.check === "device" ? `${theme.owner} kendi telefonunda açtı` : "Sayfayı yeniledin";
-    const notice = notification(name, keepLastWords(theme.missing));
+    // Not released yet: the complaint is what a customer would have written.
+    const sender = game.launchedBlind ? name : name + " · yayında olsaydı";
+    const notice = notification(sender, keepLastWords(theme.missing));
     notice.id = "customer-message";
     const { wrap, screenArea } = appFrame({ device, notice });
     bookingList(screenArea, game.state.records.map(r => [r.name, r.time]), "Listede kayıt yok.");
@@ -1204,7 +1212,7 @@ function mountApp(doc) {
     const { name, check } = game.order;
     const result = check === "device" ? "Salonun telefonunda görünmedi." : "Sayfayı yenileyince kayboldu.";
     body.append(element("p", "eyebrow", "Gözlemin"), said(name + " için 10:30’a randevu ekledim. " + result),
-      element("p", "task", "İsteğine iki koşul ekle."));
+      element("p", "task", "Hangi koşullar kaybı önler? Seç ve iste."));
     const options = element("div", "choice-group");
     for (const [key, label] of Object.entries(conditions)) {
       const selected = game.state.request.has(key);
@@ -1218,7 +1226,9 @@ function mountApp(doc) {
 
   function renderVerify(body) {
     const s = game.state;
-    const { wrap, screenArea } = appFrame();
+    const onDevice = s.preview && s.lastCheck === "device";
+    const { wrap, screenArea } = appFrame({ device: onDevice ? "Salonun telefonu" : "" });
+    if (s.lastCheck) wrap.dataset.check = s.lastCheck;
     if (!s.preview) {
       body.append(ai("Düzelttim. Yeni sürüm hazır.", { mood: "claim" }));
       screenArea.append(element("p", "app-title", "Yeni randevu"));
@@ -1256,7 +1266,7 @@ function mountApp(doc) {
 
   function renderCancel(body) {
     const { appointments, day, cancelled } = game.state;
-    body.append(ai("İptal özelliğini ekledim."),
+    body.append(ai("İptal özelliğini ekledim. Bu kez gerçekten sağlam.", { mood: "claim" }),
       element("p", "task", "Duru bugün gelemiyor. Yarın 14:00’teki randevusu kalsın."));
     const { wrap, screenArea } = appFrame();
     screenArea.append(switcher({ today: "Bugün", tomorrow: "Yarın" }, day, "day"));
@@ -1390,6 +1400,10 @@ function mountApp(doc) {
         : neededFeedback ? "Tekrar deneyince boş saatin de kapandığını gösterdin."
         : "Boş saatin de kapandığını ipucu istemeden yakaladın.",
     ];
+    const style = summary.ilkYayinKarari === "doğruladı" ? "Önce deneyen testçi" : "Geri sarıp kontrol eden testçi";
+    const badge = element("p", "tester-style", style);
+    badge.prepend(icon("icon-look"));
+    body.append(badge);
     const list = element("ol", "result-notes");
     notes.forEach((text, index) => {
       const item = element("li");
@@ -1445,7 +1459,7 @@ function mountApp(doc) {
     rule.append(element("span", "", "“Düzelttim” dediğinde aynı işlemi tekrar dene."));
     body.append(icon("salon-art", "end-art"), rule, element("p", "lead", "Sonra daha önce çalışan bir şeyi kontrol et. Hâlâ çalışıyor mu?"));
     const details = element("details", "test-summary");
-    details.append(element("summary", "", "Test özeti"));
+    details.append(element("summary", "", "Pilot kaydı"));
     const rows = element("dl");
     const add = (label, value) => rows.append(element("dt", "", label), element("dd", "", value));
     add("İlk karar", summary.ilkYayinKarari);
@@ -1503,8 +1517,10 @@ function mountApp(doc) {
         pair(control("Hata bildir", "report", undefined, "outline"), main("Onayla", "approve"));
       }
     } else if (kind === "complete") {
-      main(chapter === chapterKeys.length ? "Sonucumu gör" : "Sonraki bölüme geç", "next");
-      actionSlot.append(control("Bölümü yeniden oyna", "replay", undefined, "secondary"));
+      const last = chapter === chapterKeys.length;
+      main(last ? "Sonucumu gör" : "Sonraki bölüme geç", "next");
+      // The last case is offered again on the result screen, so it gets only one replay offer.
+      if (!last) actionSlot.append(control("Bölümü yeniden oyna", "replay", undefined, "secondary"));
     } else if (id === "start") {
       if (game.view === "launched") main("Geri sar, önce dene", "rewind");
       if (game.view === "trying") {
