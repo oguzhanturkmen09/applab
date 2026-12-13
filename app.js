@@ -225,10 +225,15 @@ function resetEvidence(state) {
   state.feedback = "";
 }
 
-function newSchedule(originalBookings = []) {
+// B3 cast. The first customer already holds the busy slot; the second asks for a time.
+const mainCast = { first: "Elif", second: "Can", busy: BUSY, free: FREE };
+const practiceCast = { first: "Selin", second: "Deniz", busy: "14:00", free: "15:00" };
+const b3Titles = ["Tek koltuk, iki müşteri", "Boş saat açık mı?", "Son kontrol: iki saat"];
+
+function newSchedule(cast = mainCast) {
   return {
-    tab: "book", report: false, marked: null, attempts: {},
-    slots: { [BUSY]: originalBookings, [FREE]: [] },
+    cast, report: false, marked: null, attempts: {}, notice: null,
+    slots: { [cast.busy]: [cast.first], [cast.free]: [] },
   };
 }
 
@@ -250,7 +255,7 @@ function createGame({
     if (key === "b2") Object.assign(state, {
       day: "today", appointments: { today: "10:30", tomorrow: "14:00" }, cancelled: false,
     });
-    if (key === "b3") state.schedule = newSchedule();
+    if (key === "b3") state.schedule = newSchedule(mainCast);
     return state;
   }
   const chapters = chapterKeys.map(key => chapterState(key));
@@ -313,7 +318,7 @@ function createGame({
       if (current.kind === "request") return "request";
       if (current.key === "b1") return order.view;
       if (current.key === "b2") return (s.cancelled ? "after-" : "before-") + s.day;
-      return "v" + s.version + "-" + (s.schedule.report ? "report" : s.schedule.tab);
+      return "v" + s.version + "-" + (s.schedule.report ? "report" : "book");
     },
     get hints() {
       const s = game.state;
@@ -327,10 +332,10 @@ function createGame({
       if (current.key === "b2") return [
         "Duru hangi randevuyu iptal etmek istedi?", "İptalden sonra iki günün takvimini karşılaştır.",
       ];
-      if (current.key === "b3") return [
+      if (current.key === "b3" && !s.schedule.report) return [
         "Bir saatin dolu olması diğer saati etkilemeli mi?",
-        ["Elif’in saatine Can’ı da kaydetmeyi dene.", "Can için 10:30 ve 11:00 yanıtlarını karşılaştır.",
-          "İki saati denedikten sonra takvimde 10:30 kaydını aç."][s.version],
+        ["Can için 10:30’u iste. Sonra takvim şeridine bak.", "Can için 10:30 ve 11:00 yanıtlarını karşılaştır.",
+          "İki saati de dene. Takvimde Elif 10:30’da, Can 11:00’de mi?"][s.version],
       ];
       return [];
     },
@@ -526,28 +531,30 @@ function createGame({
     },
 
     // B3: version 0 accepts everything, 1 refuses everything, 2 checks capacity.
+    // The whole calendar is always on screen, so no check hides behind a tab.
     slotAction(action, value) {
       const practice = finish.view === "practice";
       if (current.id !== "b3-start" && !practice) return false;
       const s = game.state;
       const board = s.schedule;
+      const { first, second, busy, free } = board.cast;
       const trials = board.attempts;
-      const occupied = board.slots[BUSY];
-      const both = hasOwn(trials, BUSY) && hasOwn(trials, FREE);
-      const preserved = occupied.length === 1 && occupied[0] === "Elif";
+      const tried = time => hasOwn(trials, time);
+      const both = tried(busy) && tried(free);
       s.feedback = "";
+      board.notice = null;
       if (board.report) {
         if (action === "back") {
           board.report = false;
           board.marked = null;
           return true;
         }
-        if (action === "mark" && hasOwn(trials, value)) {
-          const error = value === BUSY ? trials[value] : !trials[value];
+        if (action === "mark" && tried(value) && !board.marked) {
+          const error = value === busy ? trials[value] : !trials[value];
           recordDecision(s, "kanıt", value, error);
           if (!error) {
             s.unnecessary++;
-            return suggest(s, value === BUSY ? "Dolu saat için ret beklenir." : "Boş saatin onaylanması beklenir.");
+            return suggest(s, value === busy ? "Dolu saat için ret beklenir." : "Boş saatin onaylanması beklenir.");
           }
           board.marked = value;
           return true;
@@ -555,62 +562,61 @@ function createGame({
         if (action !== "fix" || !board.marked || s.version >= 2) return false;
         recordDecision(s, "düzeltme", board.marked, true);
         resetEvidence(s);
-        // Retry Can's requests from the original calendar, keeping Elif's actual booking.
-        s.schedule = newSchedule(occupied.filter(name => name !== "Can"));
+        s.schedule = newSchedule(board.cast);
         return true;
       }
-      if (action === "elif" && !occupied.length) {
-        occupied.push("Elif");
-        recordDecision(s, "randevu", "Elif 10:30", true);
-        return true;
-      }
-      if (!occupied.length) return false;
-      if (action === "tab" && ["book", "calendar"].includes(value)) {
-        board.tab = value;
-        return true;
-      }
-      if (action === "open" && board.tab === "calendar") {
-        board.tab = "detail";
-        if (preserved && both) s.evidence.add("elif");
-        recordDecision(s, "10:30 kaydı", both ? "sonra" : "önce", null);
-        return true;
-      }
-      if (action === "try" && board.tab === "book" && hasOwn(board.slots, value) && !hasOwn(trials, value)) {
+      if (action === "try" && hasOwn(board.slots, value) && !tried(value)) {
         const slot = board.slots[value];
         const accepted = s.version === 0 || (s.version === 2 && slot.length === 0);
-        if (accepted) slot.push("Can");
+        if (accepted) slot.push(second);
         trials[value] = accepted;
         s.evidence.add(value);
         recordDecision(s, "deneme", value + (accepted ? " kabul" : " ret"), null);
         return true;
       }
+      const ready = !trials[busy] && trials[free] && board.slots[busy].length === 1;
       if (practice) {
         if (action !== "approve" && action !== "report") return false;
-        if (!both || !s.evidence.has("elif")) {
+        if (!both) {
           recordDecision(s, "eksik kontrol", action, false);
-          return suggest(s, !both ? "İki saati de dene." : "Takvimde 10:30 kaydını aç.");
+          return suggest(s, "Karar vermeden önce iki saati de dene.");
         }
-        recordDecision(s, "karar", action, (action === "approve") === (!trials[BUSY] && trials[FREE] && preserved));
+        recordDecision(s, "karar", action, (action === "approve") === ready);
         s.completed = true;
         finish.view = "verdict";
         return true;
       }
       if (action === "report") {
-        if (!hasOwn(trials, BUSY) || (s.version === 1 && !both)) {
+        if (!tried(busy) || (s.version === 1 && !both)) {
           recordDecision(s, "bildirim", "eksik kanıt", false);
-          return suggest(s, !hasOwn(trials, BUSY) ? "Önce Can’ın istediği 10:30’u dene." : "Boş saatin yanıtını da gör.");
+          return suggest(s, !tried(busy) ? `Önce ${second}’ın istediği ${busy}’u dene.` : "Boş saatin yanıtını da gör.");
         }
-        recordDecision(s, "bildirim", "kanıt seç", null);
+        const errors = Object.keys(trials).filter(time => time === busy ? trials[time] : !trials[time]);
+        if (!errors.length) {
+          s.unnecessary++;
+          recordDecision(s, "bildirim", "hata yok", false);
+          return suggest(s, "Bu sürümde iki yanıt da beklendiği gibi. Takvime bak.");
+        }
         board.report = true;
+        // With one tried slot there is nothing to choose: the observed error is the evidence.
+        if (Object.keys(trials).length === 1) {
+          board.marked = errors[0];
+          recordDecision(s, "kanıt", errors[0], true);
+        } else recordDecision(s, "bildirim", "kanıt seç", null);
         return true;
       }
       if (action !== "approve") return false;
-      if (!hasOwn(trials, BUSY)) return approve(false, "Can da 10:30’u istedi. Uygulama ne yanıt veriyor?");
-      if (trials[BUSY]) return approve(false, "Elif ve Can aynı saatte geldi. Tek koltuğa iki onay verildi.");
-      if (!both) return approve(false, "Can boş bir saat seçerse ne olacak?");
-      if (!trials[FREE]) return approve(false, "Can 11:00’i seçti. Saat boşken neden randevu alamadı?");
-      return approve(s.evidence.has("elif") && preserved && board.slots[FREE][0] === "Can",
-        "Takvimde 10:30’u aç. Kayıt kimin adına?");
+      if (!tried(busy)) return approve(false, `${second} da ${busy}’u istedi. Uygulama ne yanıt veriyor?`);
+      if (trials[busy]) {
+        board.notice = [first, `${busy}’da geldim ama koltukta ${second} oturuyor!`];
+        return approve(false, "Tek koltuğa iki onay verildi.");
+      }
+      if (!both) return approve(false, `${second} boş bir saat seçerse ne olacak?`);
+      if (!trials[free]) {
+        board.notice = [second, `${free} boştu ama randevu alamadım. Başka salona gittim.`];
+        return approve(false, "Boş saat de kapanmış.");
+      }
+      return approve(ready, `Takvimde ${busy} kimde?`);
     },
 
     // The optional replay uses a separate calendar and never overwrites the pilot run.
@@ -620,7 +626,7 @@ function createGame({
         finish.choice = value;
         if (value === "tekrar") {
           finish.practice.version = Math.random() < 0.5 ? 1 : 2;
-          finish.practice.schedule = newSchedule(["Elif"]);
+          finish.practice.schedule = newSchedule(practiceCast);
           finish.view = "practice";
         } else finish.view = "question";
         return true;
@@ -660,7 +666,11 @@ function progressRatio(game) {
     if (stage >= 0) return leadIn * stage / warmupViews.length;
   }
   const pages = Object.keys(chapterContent[key].pages);
-  const portion = kind === "complete" ? 1 : key === "b3" ? game.state.version / 3
+  const b3Step = () => {
+    const board = game.state.schedule;
+    return Math.min(0.95, (game.state.version + Object.keys(board.attempts).length * 0.3 + (board.report ? 0.25 : 0)) / 3);
+  };
+  const portion = kind === "complete" ? 1 : key === "b3" ? b3Step()
     : key === "b2" && game.state.cancelled ? 0.6 : pages.indexOf(kind) / pages.length;
   return leadIn + (1 - leadIn) * (chapter - 1 + portion) / chapterKeys.length;
 }
@@ -671,7 +681,7 @@ function roadmapStatus(chapters, index) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createGame, screens, chapterContent, saveTestSummary, progressRatio, orderThemes, salonNames, warmupViews };
+  module.exports = { createGame, screens, chapterContent, saveTestSummary, progressRatio, orderThemes, salonNames, warmupViews, practiceCast };
 }
 
 function mountApp(doc) {
@@ -1261,14 +1271,18 @@ function mountApp(doc) {
   }
 
   function renderReport(body) {
-    const { attempts, marked } = game.state.schedule;
+    const s = game.state;
+    const { attempts, marked, cast } = s.schedule;
+    const { first, second, busy, free } = cast;
+    const claim = ["Saatleri kontrol ettim.", "Düzelttim. Çakışma yok."][s.version];
+    body.append(ai(claim, { mood: "wrong" }));
     if (marked) {
-      const message = marked === BUSY
-        ? "Elif’in 10:30 randevusu varken Can da aynı saate onay aldı. Dolu saati ikinci kez verme."
-        : "Can’ın 10:30 isteği reddedildi ama boş olan 11:00 de reddedildi. Dolu saati koru, boş saate izin ver.";
+      const message = marked === busy
+        ? `${first}’in ${busy} randevusu varken ${second} da aynı saate onay aldı. Dolu saati ikinci kez verme.`
+        : `${second}’ın ${busy} isteği reddedildi ama boş olan ${free} de reddedildi. Dolu saati koru, boş saate izin ver.`;
       body.append(element("p", "eyebrow", "Hata bildirimin"), said(message));
     } else {
-      body.append(element("p", "task", "Hangi yanıtı bildirmek istiyorsun?"));
+      body.append(element("p", "task", "Hangi yanıt hatalıydı?"));
       const list = element("div", "choice-group");
       for (const [time, accepted] of Object.entries(attempts)) {
         list.append(control(time + (accepted ? " · Onaylandı" : " · Reddedildi"), "mark", time, "choice"));
@@ -1277,45 +1291,49 @@ function mountApp(doc) {
     }
   }
 
+  // A live view of the single chair. Colour lives here, where the real outcome is.
+  function calendarStrip(board) {
+    const { busy, free } = board.cast;
+    const strip = element("ol", "chair-day");
+    strip.setAttribute("aria-label", "Takvim");
+    for (const time of [busy, free]) {
+      const names = board.slots[time];
+      const row = element("li", "chair-slot");
+      row.dataset.state = names.length > 1 ? "clash" : names.length ? "taken" : "free";
+      row.append(element("span", "chair-time", time), element("span", "chair-names", names.length ? names.join(" + ") : "Boş"));
+      if (names.length > 1) row.append(element("span", "chair-flag", "Çakışma"));
+      strip.append(row);
+    }
+    return strip;
+  }
+
   function renderSlots(body) {
     const s = game.state;
     const board = s.schedule;
     if (board.report) return renderReport(body);
-    const hasElif = board.slots[BUSY].length > 0;
-    const claim = ["Saatleri kontrol ettim.", "Düzelttim. Çakışma yok.", "Yeni sürüm hazır."][s.version];
-    if (game.view !== "practice") body.append(ai(claim, { mood: "claim" }));
-    const task = !hasElif ? "Salonda tek koltuk var. Elif 10:30’a randevu istiyor."
-      : board.tab !== "book" ? "10:30’da kimin randevusu var?"
-      : "Elif 10:30’u aldı. Can da o saati istiyor. Olmazsa 11:00’e gelebilir.";
+    const { first, second, busy, free } = board.cast;
+    const practice = game.view === "practice";
+    if (!practice) body.append(ai(["Saatleri kontrol ettim.", "Düzelttim. Çakışma yok.", "Yeni sürüm hazır."][s.version], { mood: "claim" }));
+    const task = practice ? `${first} ${busy}’te koltukta. ${second} için iki saati de dene, sonra karar ver.`
+      : [`${first} ${busy}’da koltukta. ${second} da ${busy}’u istiyor. Dene bakalım.`,
+        `Çakışma kapandı mı? Bu kez ${busy}’u da boş olan ${free}’i de dene.`,
+        "Son sürüm. İki saati yeniden dene, sonra takvime bak."][s.version];
     body.append(element("p", "task", task));
-    const { wrap, screenArea } = appFrame();
-    if (!hasElif) {
-      screenArea.append(element("p", "app-title", "İlk müşteri · Elif"),
-        control("Elif’e 10:30’u ver", "elif", undefined, "app-control solid"));
-    } else {
-      screenArea.append(switcher({ book: "Randevu", calendar: "Takvim" }, board.tab === "book" ? "book" : "calendar", "tab"));
-      if (board.tab === "book") {
-        screenArea.append(element("p", "app-title", "Can için saat seç"));
-        for (const time of [BUSY, FREE]) {
-          const tried = hasOwn(board.attempts, time);
-          const button = control(time, "try", time, "app-control slot");
-          button.disabled = tried;
-          if (tried) button.dataset.response = board.attempts[time] ? "accepted" : "declined";
-          button.prepend(icon("icon-clock"));
-          const status = tried ? (board.attempts[time] ? "Onaylandı" : "Reddedildi") : "Randevu iste";
-          button.append(element("span", "slot-result", status));
-          screenArea.append(button);
-        }
-      } else if (board.tab === "calendar") {
-        const count = board.slots[BUSY].length;
-        const open = control(BUSY, "open", undefined, "app-control slot");
-        open.append(element("span", "slot-result", count + " kayıt · Aç ›"));
-        screenArea.append(open, element("p", "calendar-line", FREE + " · " + (board.slots[FREE][0] || "Boş")));
-      } else {
-        bookingList(screenArea, board.slots[BUSY].map(name => [name, BUSY]), "", "10:30 randevu kaydı");
-        screenArea.append(control("Takvime dön", "tab", "calendar"));
-      }
+    const notice = board.notice ? notification(board.notice[0], board.notice[1]) : null;
+    if (notice) notice.id = "customer-message";
+    const { wrap, screenArea } = appFrame({ notice });
+    screenArea.append(calendarStrip(board), element("p", "app-title", second + " için saat seç"));
+    const times = element("div", "slot-pair");
+    for (const time of [busy, free]) {
+      const tried = hasOwn(board.attempts, time);
+      const button = control(time, "try", time, "app-control slot");
+      button.disabled = tried;
+      if (tried) button.dataset.response = board.attempts[time] ? "accepted" : "declined";
+      button.prepend(icon("icon-clock"));
+      button.append(element("span", "slot-result", tried ? (board.attempts[time] ? "Onaylandı" : "Reddedildi") : "İste"));
+      times.append(button);
     }
+    screenArea.append(times);
     body.append(wrap);
   }
 
@@ -1401,9 +1419,10 @@ function mountApp(doc) {
     if (game.view === "verdict") {
       const decisions = summary.devamKararlari;
       const last = decisions[decisions.length - 1];
+      const { first, second, busy, free } = practiceCast;
       const reason = summary.devamSurumu === 1
-        ? "11:00 boştu ama Can randevu alamadı. Bu sürümde hata vardı."
-        : "Elif’in saati korundu, Can 11:00’i aldı. Bu sürüm hazırdı.";
+        ? `${free} boştu ama ${second} randevu alamadı. Bu sürümde hata vardı.`
+        : `${first} ${busy}’te kaldı, ${second} ${free}’i aldı. Bu sürüm hazırdı.`;
       body.append(said(last.secim === "approve" ? "Sürümü onayladım." : "Hata bildirdim."),
         ai(reason), element("h2", "lesson-rule", last.basarili ? "Doğru karar verdin." : "Bu kez sonuç farklı çıktı."));
       return;
@@ -1503,7 +1522,7 @@ function mountApp(doc) {
       const back = control("Geri dön", "back", undefined, "secondary");
       if (s.schedule.marked) pair(back, main("Düzeltme iste", "fix"));
       else actionSlot.append(back);
-    } else if (key === "b2" || (key === "b3" && s.schedule.slots[BUSY].length)) {
+    } else if (key === "b2" || key === "b3") {
       pair(control("Hata bildir", "report", undefined, "outline"), main("Onayla", "approve"));
     }
     actionBar.dataset.empty = String(!actionSlot.children.length);
@@ -1559,8 +1578,10 @@ function mountApp(doc) {
     screen.dataset.kind = game.current.kind;
     if (screen === start) byId("start-title").textContent = keepLastWords(startTitles[game.view]);
     else if (game.current.kind !== "gate") {
-      const report = game.current.id === "b3-start" && game.state.schedule.report;
-      screen.querySelector("h1").textContent = report ? "Hata bildirimi" : game.current.title;
+      const b3 = game.current.id === "b3-start";
+      const report = b3 && game.state.schedule.report;
+      screen.querySelector("h1").textContent = report ? "Hata bildirimi"
+        : b3 ? b3Titles[game.state.version] : game.current.title;
     }
     markEntering();
     const body = screen.querySelector("[data-body]");
