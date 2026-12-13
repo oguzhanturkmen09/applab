@@ -19,8 +19,8 @@ const orderThemes = {
     label: "Müşteri adı",
     owner: "Salonun telefonu",
     ownerPhone: "Salonun telefonunda aç",
-    missing: "Randevu almıştım ama listede adım yok.",
-    morning: [["Zeynep", "10:30 randevum listede yok."], ["Hakan", "Dün randevu aldım ama adımı göremiyorum."]],
+    missing: "Randevu aldım ama adımı listede göremiyorum.",
+    morning: [["Zeynep", "Saat 10:30 için randevu almıştım. Adım neden listede yok?"], ["Hakan", "Dün randevu aldım. Bugün saatimi göremiyorum."]],
   },
 };
 
@@ -36,7 +36,7 @@ const chapterContent = {
   b1: {
     pages: {
       start: "Yayına hazır mı?", discovery: "Kayıt nereye gitti?",
-      request: "Ne değişsin?", verify: "Aynı randevuyu yeniden al", complete: "Kayıt iki cihazda da var",
+      request: "Ne değişsin?", verify: "Aynı randevuyu yeniden al", complete: "İki telefonda da görünüyor",
     },
     done: "Sayfayı yeniledin ve aynı kaydı salonun telefonunda gördün.",
     release: "Uygulamayı yayına al",
@@ -59,23 +59,24 @@ const liveStory = {
   b1: {
     title: "İlk müşterin Duru!",
     rows: [
-      ["Bugün · " + DURU.today, DURU.name + " · " + DURU.services.today, "check"],
-      ["Yarın · " + DURU.tomorrow, DURU.name + " · " + DURU.services.tomorrow, "check"],
+      ["Bugün " + DURU.today, DURU.name + " · " + DURU.services.today, "check"],
+      ["Yarın " + DURU.tomorrow, DURU.name + " · " + DURU.services.tomorrow, "check"],
     ],
     from: DURU.name,
-    kind: "Ardından · Duru’dan mesaj",
-    text: "Bugün gelemiyorum, sadece bugünkü randevumu iptal edebilir miyim?",
+    when: "Bir süre sonra",
+    text: "Bugün gelemiyorum. Yarınki randevum kalsın, bugünkünü iptal edebilir miyim?",
     action: "İptal özelliğini ekle",
   },
   b2: {
     title: "İptal özelliği yayında!",
     rows: [
-      ["", DURU.name + " · Bugün " + DURU.today + " iptal edildi", "cross"],
-      ["", DURU.name + " · Yarın " + DURU.tomorrow + " onaylı", "check"],
-      ["", mainCast.first + " · Bugün " + BUSY + " onaylandı", "check"],
+      ["", DURU.name + " bugünkü " + DURU.today + " randevusunu iptal etti.", "cross"],
+      ["Yarın " + DURU.tomorrow, DURU.name, "check"],
+      ["Bugün " + BUSY, mainCast.first, "check"],
     ],
+    note: "Salonda tek koltuk var.",
     from: mainCast.second,
-    kind: "Can’dan mesaj",
+    when: "Bir süre sonra",
     text: "Ben de 10:30’a gelebilir miyim?",
     action: "Çift randevuyu önle",
   },
@@ -120,15 +121,30 @@ const salonColors = [
 const defaultSalonColor = salonColors[0].id;
 // The setup only names and paints the app; the first real choice is the release decision on "ready".
 const setupViews = ["order", "color", "making"];
-const b3Titles = ["Tek koltuk, iki müşteri", "Düzeltme işe yaradı mı?", "İki saati de yeniden dene"];
+const b3Titles = ["Tek koltuk, iki müşteri", "Düzeltme işe yaradı mı?", "Can randevu alabiliyor mu?"];
+// What the salon phone calls the chair at each stage; the replay never names its version.
+const b3Stages = ["Tek koltuk kuralı", "İlk düzeltme", "İkinci düzeltme"];
 
+// Behind the scenes, in order. Each row: [source, what happened, shows the loss or its cause].
 function logRows(method) {
   return [
-    ["10:30:01", "İstek", "10:30 için randevu istendi", false],
-    ["10:30:02", "Ekran", "Randevu listede göründü", false],
-    ["10:30:03", "Saklama", "Kayıt yalnızca açık sayfada kaldı", true],
-    ["10:31:15", method === "device" ? "Salonun telefonu" : "Yenileme", "Liste yüklendi: 0 kayıt", true],
+    ["", "10:30 için randevu istendi.", false],
+    ["", "Randevu listede göründü.", false],
+    ["Uygulama kaydı", "Randevu yalnızca açık sayfada kaldı.", true],
+    [method === "device" ? "Salonun telefonu" : "Yenileme", "Listede 0 kayıt", true],
   ];
+}
+
+// The B1 request as the player's own message: what they saw, then the chosen sentences in a fixed order.
+// It never holds the player's typed name or a guess about the cause.
+function requestMessage(method, selected) {
+  const seen = method === "device" ? "10:30’a randevu ekledim. Salonun telefonunda görünmedi."
+    : "10:30’a randevu ekledim. Sayfayı yenileyince kayboldu.";
+  const keys = Object.keys(conditions).filter(key => selected.has(key));
+  if (keys.length === 2 && keys[0] === "refresh" && keys[1] === "device") {
+    return seen + " Yenileyince kayıt kalsın ve salonun telefonunda da görünsün.";
+  }
+  return [seen, ...keys.map(key => conditions[key])].join(" ");
 }
 
 function keepLastWords(text) {
@@ -403,7 +419,7 @@ function createGame({
       ];
       if (current.kind === "verify") return ["Aynı randevu hâlâ görünüyor mu?", "Yenile ve salonun telefonunda aç."];
       if (current.kind !== "start" || finish.view === "practice") return [];
-      if (current.key === "b2") return ["Duru hangi günü iptal etmek istedi?", "İptalden sonra yarına da bak."];
+      if (current.key === "b2") return ["İptalden sonra yarına baktın mı?", "Hangi kayıt Duru’nun isteğine uymuyor?"];
       if (current.key === "b3" && !s.schedule.report) return [
         ["Can hangi saati istedi?", "10:30’u iste ve takvime bak."],
         ["Bir saatin dolu olması diğerini etkiler mi?", "10:30 ve 11:00 yanıtlarını karşılaştır."],
@@ -518,10 +534,10 @@ function createGame({
         if (action === "compose" && s.log !== null) return move("request");
         const row = logRows(order.check)[value];
         if (action !== "log" || !row || s.log !== null || s.wrong.has(value)) return false;
-        recordDecision(s, "kanıt", value, row[3]);
-        if (!row[3]) {
+        recordDecision(s, "kanıt", value, row[2]);
+        if (!row[2]) {
           s.wrong.add(value);
-          return suggest(s, value === 0 ? "İstek gitti, peki kayıt kaldı mı?" : "Listede görünmesi kaydın kalacağını göstermez.");
+          return suggest(s, value === 0 ? "İstek gitti. Kayıt kaldı mı?" : "İlk anda görünmesi yeterli mi?");
         }
         s.log = value;
         s.feedback = "";
@@ -538,7 +554,7 @@ function createGame({
         const missing = neededConditions.find(key => !s.request.has(key));
         const decoy = s.request.has("screen");
         recordDecision(s, "istek", [...s.request], !missing && !decoy);
-        if (decoy) return suggest(s, "Onaylandı yazdı ama kayıt kayboldu.");
+        if (decoy) return suggest(s, "Onay mesajı zaten çıktı ama kayıt kayboldu.");
         if (missing) return suggest(s, missing === "refresh" ? "Yenileyince ne olmalı?" : "Salonun telefonunda ne görünmeli?");
         resetEvidence(s);
         s.preview = null;
@@ -846,7 +862,7 @@ function practiceVerdict(summary) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    createGame, inspectBoard, screens, chapterContent, liveStory, saveTestSummary, progressRatio, chromeInfo, resultNotes,
+    createGame, inspectBoard, requestMessage, logRows, screens, chapterContent, liveStory, saveTestSummary, progressRatio, chromeInfo, resultNotes,
     practiceVerdict, shareMessage, orderThemes, salonNames, salonColors, setupViews, practiceCast, mainCast, DURU,
     APP_VERSION, ORDER_DELAY_MS,
   };
@@ -1010,7 +1026,7 @@ function mountApp(doc) {
     const avatar = element("span", "ai-avatar");
     avatar.append(robot(mood));
     const text = element("p", "ai-bubble");
-    text.append(element("span", "visually-hidden", "Yapay zekâ: "), element("span", "ai-quote", message));
+    text.append(element("span", "visually-hidden", "Yapay zeka: "), element("span", "ai-quote", message));
     line.append(avatar, text);
     return line;
   }
@@ -1058,22 +1074,20 @@ function mountApp(doc) {
     return { wrap, screenArea };
   }
 
-  // A phone message: who wrote (or what kind of message it is) and what they said.
-  function notification(sender, text, { hypothetical = false, kind = "" } = {}) {
-    const card = element("div", hypothetical ? "notice notice-hypothetical" : "notice");
+  // A message on the phone. The lock screen keeps the system look; inside the app it is a sender row and the text.
+  // hypothetical: what a customer would have written had the app been live.
+  function notification(sender, text, { hypothetical = false, system = false, when = "" } = {}) {
+    const card = element("div", system ? "notice notice-system" : hypothetical ? "notice notice-hypothetical" : "notice");
     card.id = "customer-message";
-    const badge = element("span", "app-icon", sender.charAt(0));
+    if (hypothetical) card.append(element("p", "notice-kind", "Yayında olsaydı"));
+    const head = element("p", "notice-head");
+    const badge = element("span", "notice-avatar", sender.charAt(0));
     badge.setAttribute("aria-hidden", "true");
-    const copy = element("div", "notice-copy");
-    if (hypothetical) copy.append(element("p", "notice-kind", "Yayında olsaydı gelecek mesaj"));
-    if (kind) copy.append(element("p", "notice-kind", kind));
-    else {
-      const from = element("p", "notice-from");
-      from.textContent = sender;
-      copy.append(from);
-    }
-    copy.append(element("p", "notice-text", text));
-    card.append(badge, copy);
+    const from = element("strong", "notice-from");
+    from.textContent = sender;
+    head.append(badge, from);
+    if (when) head.append(element("span", "notice-when", when));
+    card.append(head, element("p", "notice-text", text));
     return card;
   }
 
@@ -1144,12 +1158,16 @@ function mountApp(doc) {
 
     if (view === "order") {
       body.append(ai("Bu ad randevu ekranında görünecek."));
-      body.append(choiceGroup("salon-names", salonNames.map(salon => choice(salon, "icon-cut", "salon", salon))));
+      const names = salonNames.map(salon => choice(salon, "icon-cut", "salon", salon));
+      names.forEach(button => button.append(icon("icon-arrow", "icon row-arrow")));
+      const list = choiceGroup("salon-names", names);
+      list.classList.add("pick-list");
+      body.append(list);
       return;
     }
 
     if (view === "color") {
-      body.append(ai(game.order.salon + " için önce randevu alma özelliğini hazırlayacağım."));
+      body.append(ai(game.order.salon + " için önce randevu ekranını hazırlayacağım."));
       const buttons = salonColors.map(item => {
         const button = choice(item.label, "", "color", item.id);
         button.classList.add("color-choice");
@@ -1157,9 +1175,12 @@ function mountApp(doc) {
         const swatch = element("span", "color-swatch");
         swatch.setAttribute("aria-hidden", "true");
         button.prepend(swatch);
+        button.append(icon("icon-arrow", "icon row-arrow"));
         return button;
       });
-      body.append(choiceGroup("salon-colors", buttons));
+      const list = choiceGroup("salon-colors", buttons);
+      list.classList.add("pick-list");
+      body.append(list);
       return;
     }
 
@@ -1179,7 +1200,7 @@ function mountApp(doc) {
     if (view === "ready") {
       body.append(ai("Randevu almayı denedim, sorunsuz çalışıyor.", { mood: "claim" }));
       const { wrap, screenArea } = appFrame();
-      bookingList(screenArea, [], "Henüz kayıt yok.");
+      bookingList(screenArea, [], "Henüz randevu yok.");
       body.append(wrap);
       const launch = choice("Yayına al", "icon-send", "launch");
       launch.dataset.decision = "launch";
@@ -1198,16 +1219,16 @@ function mountApp(doc) {
       clock.setAttribute("aria-hidden", "true");
       screenArea.append(clock);
       for (const [sender, text] of theme.morning) {
-        const card = notification(sender, text);
+        const card = notification(sender, text, { system: true });
         card.removeAttribute("id");
         screenArea.append(card);
       }
-      body.append(lead("İki müşterinin randevusu listede yok."), phone);
+      body.append(lead("Salonu açtın ama iki randevu listede yok."), phone);
       return;
     }
 
     if (view === "trying") {
-      body.append(lead("Hazır bir ada dokun ya da uydurma bir ad yaz."));
+      body.append(lead("Randevu almak için bir isim seç."));
       const { wrap, screenArea } = appFrame({ device: "Müşteri ekranı" });
       const slot = element("p", "booking-slot", "Bugün · " + BUSY);
       slot.prepend(icon("icon-clock"));
@@ -1226,7 +1247,7 @@ function mountApp(doc) {
       const form = element("form", "booking-form");
       form.id = "booking-form";
       form.noValidate = true;
-      const label = element("label", "", theme.label);
+      const label = element("label", "", "Ya da uydurma bir ad yaz");
       label.htmlFor = "customer-name";
       const input = element("input");
       input.id = "customer-name";
@@ -1285,7 +1306,7 @@ function mountApp(doc) {
     const device = game.order.check === "device" ? theme.owner : "Sayfa yenilendi";
     const notice = notification(name, theme.missing, { hypothetical: true });
     const { wrap, screenArea } = appFrame({ device, notice });
-    bookingList(screenArea, game.state.records.map(r => [r.name, r.time]), "Listede kayıt yok.");
+    bookingList(screenArea, game.state.records.map(r => [r.name, r.time]), "Randevu yok.");
     body.append(wrap);
   }
 
@@ -1298,7 +1319,7 @@ function mountApp(doc) {
     panel.setAttribute("aria-label", "Perde arkası");
     panel.append(element("p", "console-head", "Perde arkası"));
     const rows = element("ol", "console-rows");
-    logRows(game.order.check).forEach(([time, source, detail], index) => {
+    logRows(game.order.check).forEach(([source, detail], index) => {
       const row = element("li");
       const button = element("button", "log-row");
       button.type = "button";
@@ -1308,8 +1329,12 @@ function mountApp(doc) {
       button.dataset.state = status;
       button.dataset.logRow = String(index);
       button.disabled = found || status === "wrong";
-      button.append(element("span", "log-time", time), element("span", "log-event", source),
-        element("span", "log-detail", detail));
+      const step = element("span", "log-step", String(index + 1));
+      step.setAttribute("aria-hidden", "true");
+      const copy = element("span", "log-copy");
+      if (source) copy.append(element("span", "log-event", source));
+      copy.append(element("span", "log-detail", detail));
+      button.append(step, copy);
       button.append(icon(status === "correct" ? "icon-check" : status === "wrong" ? "icon-cross" : "icon-arrow", "icon log-mark"));
       button.addEventListener("click", event => {
         if (button.isConnected && !button.disabled && accepts(event)) act("log", index);
@@ -1321,18 +1346,31 @@ function mountApp(doc) {
     body.append(panel);
   }
 
+  // The player's own message to the AI. A hidden copy of the longest message keeps the box from growing under the finger.
+  function messagePreview(text, longest) {
+    const box = element("section", "message");
+    box.setAttribute("aria-label", "Mesajın");
+    box.append(element("p", "message-label", "Mesajın"));
+    const body = element("div", "message-body");
+    const sizer = element("p", "message-text message-sizer", longest);
+    sizer.setAttribute("aria-hidden", "true");
+    const shown = element("p", "message-text");
+    shown.id = "request-message";
+    shown.textContent = text;
+    body.append(sizer, shown);
+    box.append(body);
+    return box;
+  }
+
   function renderRequest(body) {
-    const { name, check } = game.order;
-    body.append(lead("Kaybı önleyecek seçeneklerin hepsini işaretle."));
-    const evidence = element("p", "evidence-line");
-    evidence.prepend(icon(check === "device" ? "icon-device" : "icon-refresh"));
-    const text = element("span");
-    text.textContent = name + " · " + BUSY + " · " + (check === "device" ? "Salonun telefonunda yok" : "Yenileyince kayboldu");
-    evidence.append(text);
-    body.append(evidence);
+    const { check } = game.order;
+    body.append(lead("İstediklerini seç, mesajına eklensin."));
+    body.append(messagePreview(requestMessage(check, game.state.request),
+      requestMessage(check, new Set(Object.keys(conditions)))));
     const buttons = Object.entries(conditions).map(([key, label]) => {
       const selected = game.state.request.has(key);
       const button = choice(label, selected ? "icon-box-checked" : "icon-box", "toggle", key);
+      button.classList.add("check-choice");
       button.setAttribute("aria-pressed", String(selected));
       return button;
     });
@@ -1342,7 +1380,7 @@ function mountApp(doc) {
   function renderVerify(body) {
     const s = game.state;
     if (!s.preview) {
-      body.append(ai("Düzelttim, aynı randevuyu tekrar deneyebilirsin.", { mood: "claim" }));
+      body.append(ai("Düzelttim, tekrar deneyebilirsin.", { mood: "claim" }));
       const { wrap, screenArea } = appFrame({ device: "Müşteri ekranı" });
       const slot = element("p", "booking-slot");
       slot.append(icon("icon-clock"));
@@ -1377,7 +1415,7 @@ function mountApp(doc) {
   function renderCancel(body) {
     const { appointments, day, cancelled } = game.state;
     body.append(lead(cancelled ? "Takvim Duru’nun istediği gibi mi?"
-      : "Bugünkünü iptal et, yarın saat " + DURU.tomorrow + "’teki randevu kalsın."));
+      : "Duru yalnızca bugünkü randevusunu iptal etmek istiyor."));
     const { wrap, screenArea } = appFrame();
     const tabs = element("div", "app-tabs");
     for (const [value, text] of Object.entries({ today: "Bugün", tomorrow: "Yarın" })) {
@@ -1398,52 +1436,86 @@ function mountApp(doc) {
     body.append(wrap);
   }
 
-  // A live view of the single chair. Colour lives here, where the real outcome is.
-  function calendarStrip(screenArea, cast, slots) {
-    screenArea.append(element("p", "app-title", "Bugün · Tek koltuk"));
+  // A live view of the single chair. Two names in one slot stay plain text until the player has shown
+  // the problem (right finding, a wrong approve or the second hint), so the screen never gives the answer away.
+  function calendarStrip(screenArea, cast, slots, { label = "Bugün · Tek koltuk", reveal = false } = {}) {
+    // The recap names the day in its news line, so it passes no label and keeps the buttons on a small screen.
+    if (label) screenArea.append(element("p", "app-title", label));
     const strip = element("ol", "chair-day");
-    strip.setAttribute("aria-label", "Bugün · Tek koltuk");
+    strip.setAttribute("aria-label", label || "Bugün · Tek koltuk");
     for (const time of [cast.busy, cast.free]) {
-      const names = slots[time];
+      const names = slots[time] || [];
       const row = element("li", "chair-slot");
-      row.dataset.state = names.length > 1 ? "clash" : names.length ? "taken" : "free";
+      const clash = names.length > 1 && reveal;
+      row.dataset.state = clash ? "clash" : names.length ? "taken" : "free";
       row.append(element("span", "chair-time", time), element("span", "chair-names", names.length ? names.join(" + ") : "Boş"));
-      if (names.length > 1) row.append(element("span", "chair-flag", "Çakışma"));
+      if (clash) {
+        const flag = element("span", "chair-flag", "Aynı saatte iki kişi");
+        flag.prepend(icon("icon-cross"));
+        row.append(flag);
+      }
       strip.append(row);
     }
     screenArea.append(strip);
   }
 
+  function boardLabel(board) {
+    const s = game.state;
+    if (game.view === "practice") return "Bugün · Tek koltuk";
+    if (s.version === 0 && Object.keys(board.attempts).length === 2 && board.last) return "Son deneme · " + board.last;
+    return b3Stages[s.version];
+  }
+
+  function boardRevealed(board) {
+    return Boolean(board.pending || board.marked || board.notice) || game.state.hintLevel >= 2;
+  }
+
   function renderReport(body) {
     const s = game.state;
     const { attempts, marked, cast } = s.schedule;
-    if (marked) {
-      body.append(lead(s.version === 0 ? `${cast.first}’in saatini ${cast.second}’a da verdin, aynı saati iki kez verme.`
-        : `Dolu saati kapalı tut ama boş olan ${cast.free}’i aç.`));
-      const evidence = element("p", "evidence-line", marked + " · " + (attempts[marked] ? "Onaylandı" : "Reddedildi"));
-      evidence.prepend(icon("icon-flag"));
-      body.append(evidence);
+    const head = element("div", "answer-head");
+    head.setAttribute("aria-hidden", "true");
+    head.append(element("span", "", cast.second + " istemeden önce"), element("span", "", "Uygulamanın yanıtı"));
+    const rows = [cast.busy, cast.free].filter(time => hasOwn(attempts, time)).map(time => {
+      const before = time === cast.busy ? cast.first : "Boş";
+      const answer = attempts[time] ? "Onaylandı" : "Reddedildi";
+      const button = control("", "mark", time, "answer-row");
+      button.replaceChildren();
+      const left = element("span", "answer-before", time + " · " + before);
+      const right = element("span", "answer-reply", answer);
+      button.append(left, right);
+      if (marked === time) button.append(icon("icon-check", "icon answer-mark"));
+      button.setAttribute("aria-label", `${time}, ${cast.second} istemeden önce ${before === "Boş" ? "boş" : before}, uygulamanın yanıtı ${answer}`);
+      button.setAttribute("aria-pressed", String(marked === time));
+      button.dataset.marked = String(marked === time);
+      button.disabled = Boolean(marked);
+      return button;
+    });
+    const group = choiceGroup("report-options", rows);
+    group.classList.add("answer-table");
+    group.prepend(head);
+    if (!marked) {
+      body.append(lead("Takvime uymayan yanıtı seç."), group);
       return;
     }
-    body.append(lead("Takvime uymayan yanıtı seç."));
-    const times = [cast.busy, cast.free].filter(time => hasOwn(attempts, time));
-    body.append(choiceGroup("report-options", times.map(time =>
-      choice(time + " · " + (attempts[time] ? "Onaylandı" : "Reddedildi"), "icon-clock", "mark", time))));
+    body.append(group, messagePreview(s.version === 0
+      ? `${cast.first}’in saatini ${cast.second}’a da verdin. Dolu saate ikinci randevuyu verme.`
+      : `${cast.free} boştu ama reddedildi. Dolu saati koru, boş saati aç.`, ""));
   }
 
   function renderSlots(body) {
     const s = game.state;
     const board = s.schedule;
     if (board.report) return renderReport(body);
-    const { second, busy, free } = board.cast;
+    const { first, second, busy, free } = board.cast;
     const practice = game.view === "practice";
-    if (practice) body.append(lead(`${board.cast.first}’in saati dolu, ${second} için iki saati de dene.`));
-    else if (s.version === 1) body.append(ai("Düzelttim, şimdi iki saati de deneyebilirsin.", { mood: "claim" }));
-    else body.append(lead(s.version === 0 ? `${board.cast.first}’in aldığı ${busy}’u ${second} da istiyor.`
-      : `${second} için iki saati de iste, sonra takvime bak.`));
+    if (practice) body.append(lead(`${first}’in randevusu var. ${second} de randevu almak istiyor.`));
+    else if (s.version === 1) body.append(ai("Düzelttim, tekrar deneyebilirsin.", { mood: "claim" }));
+    else if (s.version === 2) body.append(ai("Boş saati de kapatmışım. Şimdi tekrar dene.", { mood: "sorry" }));
+    else body.append(lead(`${second} da ${busy}’u istiyor. Uygulama izin verecek mi?`));
     const notice = board.notice ? notification(board.notice[0], board.notice[1], { hypothetical: true }) : null;
     const { wrap, screenArea } = appFrame({ notice });
-    calendarStrip(screenArea, board.cast, board.slots);
+    calendarStrip(screenArea, board.cast, board.slots, { label: boardLabel(board), reveal: boardRevealed(board) });
     screenArea.append(element("p", "app-title", second + " için saat seç"));
     const times = element("div", "slot-pair");
     for (const time of [busy, free]) {
@@ -1462,11 +1534,11 @@ function mountApp(doc) {
   // Before a release: what the player saw with their own checks.
   function renderComplete(body) {
     const key = game.current.key;
-    body.append(lead(chapterContent[key].done));
     const name = game.order.name;
+    // The title already says what was seen; the two rows show it, so no lead sentence repeats them.
     const proofs = {
-      b1: [["Sayfa yenilendi", name + " · " + BUSY], [game.theme.owner, name + " · " + BUSY]],
-      b2: [["Bugün", "Randevu yok"], ["Yarın", DURU.name + " · " + DURU.tomorrow + " · " + DURU.services.tomorrow]],
+      b1: [["Yeniledikten sonra", name + " · " + BUSY], ["Salonun telefonu", name + " · " + BUSY]],
+      b2: [["Bugün", "İptal edildi"], ["Yarın", DURU.name + ", " + DURU.tomorrow]],
       b3: [[mainCast.busy, mainCast.first], [mainCast.free, mainCast.second]],
     }[key];
     const list = element("ul", "proof-list");
@@ -1484,7 +1556,9 @@ function mountApp(doc) {
   // A release: the salon app is open to customers, and the next customer need arrives on the same screen.
   function renderLive(body) {
     const story = game.live;
-    const notice = notification(story.from, story.text, { kind: story.kind });
+    const notice = element("div", "live-notice");
+    if (story.note) notice.append(element("p", "live-note", story.note));
+    notice.append(notification(story.from, story.text, { when: story.when }));
     const { wrap, screenArea } = appFrame({ notice, released: true });
     const list = element("ul", "live-list");
     list.id = "live-list";
@@ -1493,7 +1567,7 @@ function mountApp(doc) {
       row.dataset.state = mark;
       row.append(icon(mark === "cross" ? "icon-cross" : "icon-check", "icon live-mark"));
       if (when) row.append(element("span", "live-when", when));
-      row.append(element("span", "live-what", what));
+      row.append(element("span", when ? "live-what" : "live-what live-wide", what));
       list.append(row);
     }
     screenArea.append(list);
@@ -1502,15 +1576,16 @@ function mountApp(doc) {
 
   function renderResult(body) {
     const { wrap, screenArea } = appFrame({ released: true });
-    calendarStrip(screenArea, mainCast, { [mainCast.busy]: [mainCast.first], [mainCast.free]: [mainCast.second] });
+    screenArea.append(element("p", "app-news", `${mainCast.second} ${mainCast.free}’i seçti. ${mainCast.first}’in saati değişmedi.`));
+    calendarStrip(screenArea, mainCast, { [mainCast.busy]: [mainCast.first], [mainCast.free]: [mainCast.second] }, { label: "" });
     body.append(wrap);
-    const list = element("ol", "result-notes");
-    resultNotes(game.summary).forEach((text, index) => {
+    const list = element("ul", "result-notes");
+    for (const text of resultNotes(game.summary)) {
       const item = element("li");
-      item.append(element("span", "note-number", String(index + 1)), element("p", "", text));
+      item.append(icon("icon-check"), element("p", "", text));
       list.append(item);
-    });
-    body.append(list, lead("Son değişikliği başka isimlerle denemek ister misin?"));
+    }
+    body.append(list, lead("Başka müşterilerle tekrar denemek ister misin?"));
     const buttons = Object.entries(replayChoices).map(([key, label]) => choice(label, "", "continue", key));
     const group = choiceGroup("replay-choice", buttons);
     group.classList.add("choice-row");
@@ -1602,23 +1677,22 @@ function mountApp(doc) {
 
   function renderEnd(body) {
     const summary = game.summary;
-    body.append(lead("Yapay zekâ “düzelttim” dediğinde aynı işlemi yeniden dene."));
+    body.append(lead("Yapay zeka ‘düzelttim’ dediğinde aynı işlemi tekrar dene."));
     const card = element("section", "share-card");
     card.id = "share-card";
     card.dataset.app = game.order.theme;
-    card.setAttribute("aria-label", game.appName);
-    const strip = element("p", "share-strip");
-    strip.append(icon("icon-cut"));
-    const salon = element("span");
-    salon.textContent = game.appName;
-    strip.append(salon);
+    card.setAttribute("aria-label", "Üç alışkanlık");
+    const strip = element("span", "share-strip");
+    strip.setAttribute("aria-hidden", "true");
+    const mascot = element("span", "share-robot");
+    mascot.append(robot("claim"));
     const rules = element("ul", "share-rules");
-    for (const rule of ["Yenile, başka telefonda da bak.", "Değişmemesi gereken kaydı kontrol et.", "Dolu ve boş saati ayrı ayrı dene."]) {
+    for (const rule of ["Sayfayı yenile, başka telefonda da bak.", "Değişmemesi gereken kaydı kontrol et.", "Dolu ve boş saati ayrı ayrı dene."]) {
       const item = element("li");
       item.append(icon("icon-check"), element("span", "", rule));
       rules.append(item);
     }
-    card.append(strip, rules);
+    card.append(strip, mascot, rules);
     body.append(card);
     renderShare(body);
     const details = element("details", "test-summary");
@@ -1642,8 +1716,8 @@ function mountApp(doc) {
     if (view === "practice") return renderSlots(body);
     if (view === "verdict") return body.append(lead(practiceVerdict(game.summary).text));
     if (view === "question") {
-      body.append(lead(game.summarySaved ? "Yanıtın isteğe bağlı ve yalnızca bu cihazda saklanır."
-        : "Yanıtın isteğe bağlı, bu cihazda kaydedilemiyor."));
+      body.append(lead(game.summarySaved ? "Yanıtın yalnızca bu cihazda saklanır."
+        : "Bu cihazda yanıtın kaydedilemiyor."));
       body.append(choiceGroup("interest", Object.entries(gateChoices).map(([key, label]) => {
         const button = choice(label, "", "interest", key);
         button.dataset.gateChoice = key;
@@ -1655,20 +1729,20 @@ function mountApp(doc) {
   }
 
   const startTitles = {
-    order: "Salonuna ad ver",
+    order: "Salonunun adı ne olsun?",
     color: "Uygulamanın rengini seç",
     ready: "Yayına hazır mı?",
     launched: "Ertesi sabah",
     trying: "Müşteri gibi randevu al",
     added: "Randevu onaylandı",
-    caught: "Randevu kayboldu",
+    caught: "Randevu hâlâ listede mi?",
   };
 
   function pageTitle() {
     const { id, kind, key } = game.current;
     const s = game.state;
     if (id === "start") return game.view === "making" ? game.appName + " hazırlanıyor" : startTitles[game.view];
-    if (kind === "discovery" && s.log !== null) return "Kaybı gösterdin";
+    if (kind === "discovery" && s.log !== null) return "Sorunu buldun";
     if (kind === "verify" && s.preview) return "Randevu duruyor mu?";
     if (id === "b3-start") {
       if (s.schedule.report) return s.schedule.marked ? "Ne değişsin?" : "Hangi yanıt hatalı?";
@@ -1676,11 +1750,11 @@ function mountApp(doc) {
     }
     if (kind === "gate") {
       return {
-        result: game.appName + " yayında!",
+        result: "İki müşteri de randevusunu aldı",
         practice: "Bu değişiklik hazır mı?",
         verdict: practiceVerdict(game.summary).title,
         question: "Yeni bölümler çıkarsa oynamak ister misin?",
-        end: "Salonun müşterilere açık!",
+        end: game.appName + " yayında!",
       }[game.view];
     }
     if (key && kind === "live") return liveStory[key].title;
@@ -1706,7 +1780,7 @@ function mountApp(doc) {
     if (info.badge) {
       const badge = element("span", "env-badge", info.badge);
       badge.dataset.env = info.env;
-      badge.prepend(icon({ taslak: "icon-pencil", canli: "icon-dot", guncelleme: "icon-refresh" }[info.env]));
+      badge.prepend(icon({ taslak: "icon-pencil", canli: "icon-dot", guncelleme: "icon-refresh", tekrar: "icon-refresh" }[info.env]));
       slogan.append(badge);
     } else slogan.append(element("span", "chrome-label", info.label));
     slogan.dataset.env = info.env;
@@ -1758,7 +1832,7 @@ function mountApp(doc) {
         add.type = "submit";
         add.setAttribute("form", "booking-form");
       }
-      if (game.view === "caught") main("Kayıtları incele", "inspect");
+      if (game.view === "caught") main("Ne olduğunu incele", "inspect");
     } else if (kind === "discovery") main("İsteği hazırla", "compose", s.log === null);
     else if (kind === "request") main("Düzeltme iste", "fix", !s.request.size);
     else if (kind === "verify") {
@@ -1815,6 +1889,10 @@ function mountApp(doc) {
     screen.dataset.kind = game.current.kind;
     const heading = screen.querySelector("h1");
     heading.textContent = keepLastWords(pageTitle());
+    // The heavy display face is kept for the two celebrations: the first release and the final screen.
+    const festive = (game.current.kind === "live" && game.current.key === "b1") || (game.current.kind === "gate" && game.view === "end");
+    if (festive) screen.dataset.display = "";
+    else delete screen.dataset.display;
     markEntering(newPage);
     const body = screen.querySelector("[data-body]");
     body.replaceChildren();

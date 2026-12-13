@@ -288,9 +288,9 @@ test("KK03 B1: iki ilk kontrol, iki geçerli kanıt satırı, yanlış satır bi
     assert.strictEqual(game.view, "caught");
     assert.ok(game.bookingAction("inspect")); assert.strictEqual(game.view, "find");
     assert.strictEqual(game.bookingAction("compose"), false, "kanıt seçilmeden istek yazılmaz");
-    assert.ok(game.bookingAction("log", 0)); assert.match(game.state.feedback, /kayıt kaldı mı/);
+    assert.ok(game.bookingAction("log", 0)); assert.strictEqual(game.state.feedback, "İstek gitti. Kayıt kaldı mı?");
     assert.strictEqual(game.bookingAction("log", 0), false, "aynı yanlış satır ikinci kez sayılmaz");
-    assert.ok(game.bookingAction("log", 1)); assert.strictEqual(game.state.feedback, "Listede görünmesi kaydın kalacağını göstermez.");
+    assert.ok(game.bookingAction("log", 1)); assert.strictEqual(game.state.feedback, "İlk anda görünmesi yeterli mi?");
     assert.strictEqual(game.state.totalMistakes, 2);
     assert.ok(game.bookingAction("log", row)); assert.strictEqual(game.view, "found");
     assert.strictEqual(game.bookingAction("log", 3 - row + 2), false, "kanıt seçildikten sonra kilitli");
@@ -310,7 +310,7 @@ test("KK03 B1 isteği: çeldirici ve eksik şart düzeltmeyi engeller ve hata sa
   ["device", "screen"].forEach(k => game.bookingAction("toggle", k));
   game.bookingAction("fix");
   assert.strictEqual(game.current.kind, "request");
-  assert.strictEqual(game.state.feedback, "Onaylandı yazdı ama kayıt kayboldu.");
+  assert.strictEqual(game.state.feedback, "Onay mesajı zaten çıktı ama kayıt kayboldu.");
   const mistakes = game.state.totalMistakes;
   assert.strictEqual(mistakes, 3);
   game.bookingAction("toggle", "screen"); game.bookingAction("fix");
@@ -403,8 +403,9 @@ test("KK04 B2: iptal → Yarın → Bugün → Onayla geçer; köprü kayıtlar�
   assert.strictEqual(game.current.id, "b2-complete");
   assert.strictEqual(JSON.stringify(A.liveStory), story, "canlı kayıtlar oyuncunun denemesinden bağımsız");
   assert.deepStrictEqual(A.liveStory.b1.rows.map(r => r[1]), ["Duru · Saç kesimi", "Duru · Fön"]);
-  assert.deepStrictEqual(A.liveStory.b2.rows.map(r => r[1]),
-    ["Duru · Bugün 10:30 iptal edildi", "Duru · Yarın 14:00 onaylı", "Elif · Bugün 10:30 onaylandı"]);
+  assert.deepStrictEqual(A.liveStory.b2.rows.map(r => r.slice(0, 2)),
+    [["", "Duru bugünkü 10:30 randevusunu iptal etti."], ["Yarın 14:00", "Duru"], ["Bugün 10:30", "Elif"]]);
+  assert.strictEqual(A.liveStory.b2.note, "Salonda tek koltuk var.");
   assert.strictEqual(A.liveStory.b2.text, "Ben de 10:30’a gelebilir miyim?");
   // B2 tekrarı iki randevuyu geri getirir.
   assert.ok(game.replay());
@@ -791,6 +792,31 @@ test("KK07 Kişisel veri yok: salon adı, renk ve serbest ad iki anahtarda da ge
     assert.ok(!stored.includes(secret), secret);
   }
   assert.strictEqual(A.shareMessage("Makas Atölyesi"), "AppLab’de Makas Atölyesi için randevu uygulamamı kurup yayına aldım!");
+});
+
+test("KK03 B1 isteği mesajı: seçim sırası fark etmez, iki doğru şart tek cümlede birleşir", () => {
+  const all = ["refresh", "screen", "device"];
+  const subsets = [[], ["refresh"], ["screen"], ["device"], ["refresh", "screen"], ["refresh", "device"], ["screen", "device"], all];
+  ["refresh", "device"].forEach(method => {
+    const start = method === "device" ? "10:30’a randevu ekledim. Salonun telefonunda görünmedi."
+      : "10:30’a randevu ekledim. Sayfayı yenileyince kayboldu.";
+    subsets.forEach(subset => {
+      const text = A.requestMessage(method, new Set(subset));
+      const reversed = A.requestMessage(method, new Set(subset.slice().reverse()));
+      assert.strictEqual(text, reversed, "sıra bağımsız");
+      assert.ok(text.startsWith(start));
+    });
+    assert.strictEqual(A.requestMessage(method, new Set(["device", "refresh"])),
+      start + " Yenileyince kayıt kalsın ve salonun telefonunda da görünsün.");
+    assert.strictEqual(A.requestMessage(method, new Set(all)),
+      start + " Yenileyince kayıt kalsın. Ekranda ‘Onaylandı’ yazsın. Salonun telefonunda da görünsün.");
+    assert.strictEqual(A.requestMessage(method, new Set()), start);
+  });
+  // Davranış satırları: sıra korunur, saniye yok, 0–3 dizini değişmez.
+  const rows = A.logRows("refresh");
+  assert.strictEqual(rows.length, 4);
+  assert.deepStrictEqual(rows.map(r => r[2]), [false, false, true, true]);
+  assert.ok(rows.every(r => !/\d\d:\d\d:\d\d/.test(r.join(" "))));
 });
 
 test("KK07 Statik kurallar: Object.hasOwn ve :has() yok, dış adres ve ağ çağrısı yok, fiyat yok, 3 dosya", () => {
