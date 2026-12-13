@@ -74,7 +74,7 @@ const neededConditions = ["refresh", "device"];
 const sampleNames = ["Ayşe", "Kerem", "Selin"];
 const preview = { customer: "Ece", day: "Yarın", time: "14:00", service: "Saç kesimi", extra: "Fön" };
 // The player names the salon. The name only labels the app; it never enters the test records.
-const salonNames = ["Nur Kuaför", "Makas Atölyesi", "Saç Durağı"];
+const salonNames = ["Köşe Kuaför", "Makas Atölyesi", "Saç Durağı"];
 // The opening three jobs all succeed, so they cannot hint at the B1 problem or steer the first release decision.
 const warmupViews = ["order", "making", "calendar", "appointment", "updated"];
 const warmupJobs = ["Ece’yi bul", "Fön ekle", "Bugüne dön"];
