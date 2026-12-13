@@ -75,8 +75,16 @@ const sampleNames = ["Ayşe", "Kerem", "Selin"];
 const preview = { customer: "Ece", day: "Yarın", time: "14:00", service: "Saç kesimi", extra: "Fön" };
 // The player names the salon. The name only labels the app; it never enters the test records.
 const salonNames = ["Köşe Kuaför", "Makas Atölyesi", "Saç Durağı"];
+// Salon setup has two steps: the name, then the colour of the inner salon app only.
+const salonColors = [
+  { id: "mor", label: "Mor", hint: "Varsayılan renk" },
+  { id: "lacivert", label: "Lacivert", hint: "Koyu mavi" },
+  { id: "zumrut", label: "Zümrüt", hint: "Koyu yeşil" },
+];
+const defaultSalonColor = salonColors[0].id;
+const setupSteps = ["Salon adı", "Uygulama rengi"];
 // The opening three jobs all succeed, so they cannot hint at the B1 problem or steer the first release decision.
-const warmupViews = ["order", "making", "calendar", "appointment", "updated"];
+const warmupViews = ["order", "color", "making", "calendar", "appointment", "updated"];
 const warmupJobs = ["Ece’yi bul", "Fön ekle", "Bugüne dön"];
 const BUSY = "10:30";
 const FREE = "11:00";
@@ -242,7 +250,7 @@ function createGame({
   }
   const chapters = chapterKeys.map(key => chapterState(key));
   let current = screens.start;
-  const initialOrder = () => ({ view: "order", theme: PILOT_THEME, salon: "", day: "today", jobs: 0, name: "", check: null });
+  const initialOrder = () => ({ view: "order", theme: PILOT_THEME, salon: "", color: defaultSalonColor, day: "today", jobs: 0, name: "", check: null });
   let order = initialOrder();
   let firstDecision = null;
   const finish = {
@@ -346,9 +354,18 @@ function createGame({
       return move("start");
     },
 
-    placeOrder(salon) {
+    // Step 1 of the setup: the name is kept and the colour step opens; nothing is built yet.
+    chooseSalon(salon) {
       if (current.id !== "start" || order.view !== "order" || !salonNames.includes(salon)) return false;
       order.salon = salon;
+      order.view = "color";
+      return true;
+    },
+
+    // Step 2 of the setup: the colour only paints the inner salon app, then the build starts.
+    chooseColor(color) {
+      if (current.id !== "start" || order.view !== "color" || !salonColors.some(item => item.id === color)) return false;
+      order.color = color;
       order.view = "making";
       const pending = order;
       setTimer(() => {
@@ -674,7 +691,7 @@ function roadmapStatus(chapters, index) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createGame, screens, chapterContent, saveTestSummary, progressRatio, orderThemes, salonNames, warmupViews, practiceCast };
+  module.exports = { createGame, screens, chapterContent, saveTestSummary, progressRatio, orderThemes, salonNames, salonColors, warmupViews, practiceCast };
 }
 
 function mountApp(doc) {
@@ -912,12 +929,11 @@ function mountApp(doc) {
     if (!rows.length) screenArea.append(element("p", "app-empty", emptyText));
   }
 
-  // The three opening jobs: each tap changes something in the app, and each one succeeds.
-  function warmTrack() {
-    const done = game.order.jobs;
-    const track = element("ol", "warm-track");
-    track.setAttribute("aria-label", "İlk işler");
-    warmupJobs.forEach((label, index) => {
+  // Step pills: done steps carry a check, the current one is yellow, later ones stay neutral.
+  function stepTrack(labels, done, ariaLabel, className = "") {
+    const track = element("ol", `warm-track ${className}`.trim());
+    track.setAttribute("aria-label", ariaLabel);
+    labels.forEach((label, index) => {
       const step = element("li", "warm-step");
       step.dataset.state = index < done ? "done" : index === done ? "now" : "later";
       const mark = element("span", "warm-mark");
@@ -929,6 +945,15 @@ function mountApp(doc) {
       track.append(step);
     });
     return track;
+  }
+
+  // The three opening jobs: each tap changes something in the app, and each one succeeds.
+  function warmTrack() {
+    return stepTrack(warmupJobs, game.order.jobs, "İlk işler");
+  }
+
+  function setupTrack(step) {
+    return stepTrack(setupSteps, step, "Dükkan kurulumu", "setup-track");
   }
 
   function renderPreview(body, view) {
@@ -983,11 +1008,12 @@ function mountApp(doc) {
     const theme = game.theme;
 
     if (view === "order") {
+      body.append(setupTrack(0));
       body.append(ai("Salonuna randevu uygulaması yapacağım. Uygulamada hangi ad yazsın?", { id: "order-ai" }));
       const names = element("div", "choice-group salon-names");
       names.id = "salon-names";
       for (const salon of salonNames) {
-        const button = control(salon, "order", salon, "choice");
+        const button = control(salon, "salon", salon, "choice");
         button.prepend(icon("icon-cut"));
         names.append(button);
       }
@@ -995,8 +1021,32 @@ function mountApp(doc) {
       return;
     }
 
+    if (view === "color") {
+      body.append(setupTrack(1));
+      body.append(ai(game.order.salon + " uygulaman hangi renkte açılsın?", { id: "color-ai" }));
+      const colors = element("div", "choice-group salon-colors");
+      colors.id = "salon-colors";
+      for (const item of salonColors) {
+        const button = choice(item.label, "", null, { detail: item.hint });
+        button.classList.add("color-choice");
+        button.dataset.action = "color";
+        button.dataset.value = item.id;
+        button.dataset.swatch = item.id;
+        const swatch = element("span", "color-swatch");
+        swatch.setAttribute("aria-hidden", "true");
+        button.prepend(swatch);
+        button.onclick = () => {
+          if (button.isConnected && !button.disabled) act("color", item.id);
+        };
+        colors.append(button);
+      }
+      body.append(colors);
+      return;
+    }
+
     if (view === "making") {
-      body.append(said(game.order.salon + " için randevu uygulaması yap."));
+      const colorName = (salonColors.find(item => item.id === game.order.color) || salonColors[0]).label.toLocaleLowerCase("tr");
+      body.append(said(game.order.salon + " için " + colorName + " bir randevu uygulaması yap."));
       body.append(ai("Yapıyorum…", { id: "order-ai", mood: "work" }));
       const steps = element("ol", "build-steps");
       const stepNames = ["Takvimi hazırlıyorum", "Randevuları ekliyorum", "Uygulamayı açıyorum"];
@@ -1162,7 +1212,8 @@ function mountApp(doc) {
     let changed;
     if (kind === "gate") changed = game.gateAction(action, value);
     else if (kind === "complete") changed = action === "next" ? game.next() : game.replay();
-    else if (action === "order") changed = game.placeOrder(value);
+    else if (action === "salon") changed = game.chooseSalon(value);
+    else if (action === "color") changed = game.chooseColor(value);
     else if (game.current.id === "start" && warmupViews.includes(game.view)) changed = game.previewAction(action, value);
     else if (action === "rewind") changed = game.tryFirst();
     else if (key === "b1") changed = game.bookingAction(action, value);
@@ -1478,9 +1529,11 @@ function mountApp(doc) {
     const labels = { discovery: "Kanıtı incele", request: "Düzeltme iste", verify: "Yeni sürüm", complete: "Bölüm sonu", gate: gateLabels[game.view] };
     const round = key === "b3" && game.state.version ? game.state.version + ". düzeltme" : "Kuaför";
     const warmup = game.current.id === "start" && warmupViews.includes(game.view);
-    const warmSlogan = { order: "Yeni uygulama", making: "Hazırlanıyor" }[game.view] || "İlk işler";
-    const warmLabel = warmup && !["order", "making"].includes(game.view)
-      ? Math.min(game.order.jobs + 1, warmupJobs.length) + " / " + warmupJobs.length : "";
+    const setup = warmup && ["order", "color"].includes(game.view);
+    const warmSlogan = { order: "Yeni uygulama", color: "Yeni uygulama", making: "Hazırlanıyor" }[game.view] || "İlk işler";
+    const warmLabel = setup ? (game.view === "order" ? 1 : 2) + " / " + setupSteps.length
+      : warmup && game.view !== "making"
+        ? Math.min(game.order.jobs + 1, warmupJobs.length) + " / " + warmupJobs.length : "";
     byId("slogan").textContent = warmup ? warmSlogan : labels[kind] || round;
     byId("progress-label").textContent = warmup ? warmLabel : gate ? "" : "Vaka " + chapter + "/" + chapterKeys.length;
     const ratio = Math.round(progressRatio(game) * 100);
@@ -1549,6 +1602,7 @@ function mountApp(doc) {
 
   const startTitles = {
     order: "Salonuna ad ver",
+    color: "Uygulamanın rengini seç",
     making: "Uygulama hazırlanıyor",
     calendar: "Ece’yi takvimde bul",
     appointment: "Ece’nin isteği",
@@ -1591,6 +1645,8 @@ function mountApp(doc) {
       screen.hidden = false;
     }
     screen.dataset.view = game.view;
+    // The chosen colour paints only the inner salon app (see [data-salon-color] in styles.css).
+    app.dataset.salonColor = game.order.color || defaultSalonColor;
     screen.dataset.kind = game.current.kind;
     if (screen === start) byId("start-title").textContent = keepLastWords(startTitles[game.view]);
     else if (game.current.kind !== "gate") {
@@ -1646,6 +1702,7 @@ function mountApp(doc) {
   // Returning to the cover must not overwrite the completed session.
   function returnHome() {
     game = null;
+    app.dataset.salonColor = defaultSalonColor;
     intro.classList.remove("is-leaving");
     app.dataset.mode = "intro";
     doc.querySelector('[name="theme-color"]').content = "#FFDA4A";

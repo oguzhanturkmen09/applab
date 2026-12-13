@@ -330,7 +330,35 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* App icons: each business app has its own colour, so it never reads as part of the game */
 
-[data-app=kuafor] { --app: #59339B; --app-soft: #EFE8FF; }
+/* Inner salon app palette (Mor by default). The player may pick another colour in the setup;
+   it only repaints the app under test, never the game around it. */
+[data-app=kuafor] {
+  --app: #59339B;
+  --app-soft: #EFE8FF;
+  --app-edge: #D1C0F5;
+  --app-deep: #382061;
+  --app-night: #2E1A52;
+  --app-frame: #DAD0F2;
+  --app-face: #B2A2FF;
+}
+#app[data-salon-color=lacivert] [data-app=kuafor] {
+  --app: #1E4B8F;
+  --app-soft: #E6F0FC;
+  --app-edge: #BFD4F2;
+  --app-deep: #133366;
+  --app-night: #0F2A55;
+  --app-frame: #C9DAF3;
+  --app-face: #9DBDEC;
+}
+#app[data-salon-color=zumrut] [data-app=kuafor] {
+  --app: #156B54;
+  --app-soft: #E4F5EF;
+  --app-edge: #B5DFD0;
+  --app-deep: #0E4C3B;
+  --app-night: #0B3D2F;
+  --app-frame: #C2E6D9;
+  --app-face: #8FD1BA;
+}
 
 .app-icon {
   display: grid;
@@ -367,7 +395,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 }
 
 /* Preserve the lock screen bezel. The working app needs the space for controls. */
-.phone:not(.phone-lock) { padding: 0; border-radius: 22px; box-shadow: 0 5px #DAD0F2; }
+.phone:not(.phone-lock) { padding: 0; border-radius: 22px; box-shadow: 0 5px var(--app-frame, #DAD0F2); }
 .phone:not(.phone-lock) .phone-body { border-radius: 22px; }
 .phone:not(.phone-lock) .phone-status { display: none; }
 
@@ -460,7 +488,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .app-control.chip { min-height: 44px; padding-inline: 6px; }
 
 /* Checking the new version: a reload flashes the list; the salon's phone has its own dark bar. */
-.app-under-test[data-check=device] .app-bar { background: #2E1A52; }
+.app-under-test[data-check=device] .app-bar { background: var(--app-night, #2E1A52); }
 .app-under-test[data-check=device] .phone-device { color: var(--app); }
 .tester-style {
   display: inline-flex;
@@ -606,11 +634,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   background: var(--app-soft);
   border: 0;
   border-radius: var(--radius-sm);
-  box-shadow: 0 3px #D1C0F5;
+  box-shadow: 0 3px var(--app-edge, #D1C0F5);
   transition: transform 90ms ease-out, box-shadow 90ms ease-out;
 }
 .app-control:enabled:active { transform: translateY(3px); box-shadow: none; }
-.app-control.solid { background: var(--app); color: white; box-shadow: 0 3px #382061; }
+.app-control.solid { background: var(--app); color: white; box-shadow: 0 3px var(--app-deep, #382061); }
 .app-tabs, .decision-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .app-tabs button[aria-pressed] {
   min-height: 44px;
@@ -788,8 +816,35 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .sample-saved { display: flex; align-items: center; gap: 6px; color: #0C6642; font-weight: 700; font-size: var(--text-callout); }
 .sample-saved .icon { width: 18px; height: 18px; stroke-width: 2.6; }
 .sample-other { border-top: 0; padding-inline: 14px; color: var(--ink-2); }
-.portrait.other { color: #B2A2FF; }
+.portrait.other { color: var(--app-face, #B2A2FF); }
 .salon-names .choice { min-height: 56px; }
+
+/* Salon setup: the same step pills as the opening jobs, in two columns. */
+.setup-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.salon-colors .choice { min-height: 56px; }
+.color-swatch {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--swatch, var(--app));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 0 1.5px rgba(33, 29, 42, 0.12);
+}
+/* A small soft dot shows the app's light surface next to its main colour. */
+.color-swatch::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--swatch-soft, #FFFFFF);
+}
+.color-choice[data-swatch=mor] { --swatch: #59339B; --swatch-soft: #EFE8FF; }
+.color-choice[data-swatch=lacivert] { --swatch: #1E4B8F; --swatch-soft: #E6F0FC; }
+.color-choice[data-swatch=zumrut] { --swatch: #156B54; --swatch-soft: #E4F5EF; }
 
 .end-art { display: block; align-self: center; width: 200px; height: 119px; margin: 0; }
 .sample-entry { display: grid; grid-template-columns: auto 1fr auto; gap: 0 12px; align-items: center; }

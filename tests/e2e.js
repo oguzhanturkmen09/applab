@@ -111,10 +111,39 @@ async function run(browser, base, [width, height], pathName) {
 
   await tap("[data-intro-start]", "salon-adi");
   if ((await records()) !== 1) fail(label, "Başla tek oturum açmadı");
-  await tap("[data-action=order]", "hazirlaniyor");
+  const chips = () => page.evaluate(() => [...document.querySelectorAll(".setup-track .warm-step")]
+    .map(step => step.dataset.state + ":" + step.querySelector(".warm-label").textContent));
+  const topBar = () => page.evaluate(() => document.getElementById("slogan").textContent + " " + document.getElementById("progress-label").textContent);
+  if (JSON.stringify(await chips()) !== JSON.stringify(["now:Salon adı", "later:Uygulama rengi"])) fail(label, "1. kurulum adımı çipleri yanlış: " + (await chips()).join(", "));
+  if ((await topBar()) !== "Yeni uygulama 1 / 2") fail(label, "1. kurulum adımı üst çubuk: " + (await topBar()));
+  const salonName = await page.locator("[data-action=salon]").first().textContent();
+  await tap("[data-action=salon]", "uygulama-rengi");
+  if (!(await page.locator("#start[data-view=color]").count())) fail(label, "ad seçimi renk adımını açmadı");
+  if (JSON.stringify(await chips()) !== JSON.stringify(["done:Salon adı", "now:Uygulama rengi"])) fail(label, "2. kurulum adımı çipleri yanlış: " + (await chips()).join(", "));
+  if ((await topBar()) !== "Yeni uygulama 2 / 2") fail(label, "2. kurulum adımı üst çubuk: " + (await topBar()));
+  const prompt = await page.locator("#color-ai .ai-quote").textContent();
+  if (!prompt.startsWith(salonName.trim())) fail(label, "renk sorusu seçilen adı anmıyor: " + prompt);
+  const colorCount = await page.locator("[data-action=color]").count();
+  if (colorCount !== 3) fail(label, `renk seçeneği ${colorCount}`);
+  // Careful players pick Zümrüt, hasty players Lacivert: both must repaint the inner salon app.
+  const picked = pathName === "dikkatli" ? "zumrut" : "lacivert";
+  const expectedBar = picked === "zumrut" ? "rgb(21, 107, 84)" : "rgb(30, 75, 143)";
+  const defaultBar = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--app").trim());
+  await tap(`[data-action=color][data-value=${picked}]`, "hazirlaniyor");
   await page.waitForSelector("[data-action=day][data-value=tomorrow]", { timeout: 4000 });
   await check("takvim-bugun");
-  let taps = 1; // salon adı
+  const appBar = () => page.evaluate(() => {
+    const bar = document.querySelector(".phone:not(.phone-lock) .app-bar");
+    return bar ? getComputedStyle(bar.parentElement).backgroundColor : null;
+  });
+  const barColor = await appBar();
+  if (barColor !== expectedBar) fail(label, `iç uygulama başlık rengi ${barColor}, beklenen ${expectedBar} (${picked}); varsayılan ${defaultBar}`);
+  const outer = await page.evaluate(() => ({
+    page: getComputedStyle(document.documentElement).backgroundColor,
+    fill: getComputedStyle(document.getElementById("progress-fill")).backgroundColor,
+  }));
+  if (outer.page !== "rgb(255, 250, 239)" || outer.fill !== "rgb(119, 81, 205)") fail(label, "dış oyun renkleri değişti: " + JSON.stringify(outer));
+  let taps = 2; // salon adı + uygulama rengi
   const warm = async (selector, name) => { taps++; await tap(selector, name); };
   await warm("[data-action=day][data-value=tomorrow]", "takvim-yarin");
   await warm("[data-action=openSample]", "ece-istek");
@@ -128,7 +157,7 @@ async function run(browser, base, [width, height], pathName) {
   if (pathName === "dikkatli") {
     await tap("[data-decision=try]", "b1-dene");
     taps++;
-    if (taps !== 6) fail(label, `Başla → yayın kararı ${taps} dokunuş (beklenen 6)`);
+    if (taps !== 7) fail(label, `Başla → yayın kararı ${taps} dokunuş (beklenen 7: ad + renk + 4 ısınma + dene)`);
     await tap("[data-action=chip]", "b1-kayit-eklendi");
     await tap("[data-check=refresh]", "b1-yenile-kayip");
     await tap("[data-action=inspect]", "b1-perde-arkasi");
@@ -149,6 +178,7 @@ async function run(browser, base, [width, height], pathName) {
     await tap("[data-action=day][data-value=tomorrow]", "b2-yarin");
     await tap("[data-action=approve]", "b2-tamam");
     await tap("[data-action=next]", "b3-v0");
+    if ((await appBar()) !== expectedBar) fail(label, "B3'te iç uygulama rengi korunmadı: " + (await appBar()));
     let b3 = 0;
     const step = async (selector, name) => { b3++; await tap(selector, name); };
     await step("[data-action=try][data-value='10:30']", "b3-v0-cakisma");

@@ -23,8 +23,10 @@ function newGame(extra = {}) {
   return game;
 }
 
-function warmup(game) {
-  assert.ok(game.placeOrder(A.salonNames[0]));
+function warmup(game, color = "mor") {
+  assert.ok(game.chooseSalon(A.salonNames[0]));
+  assert.strictEqual(game.view, "color");
+  assert.ok(game.chooseColor(color));
   game.flush();
   assert.strictEqual(game.view, "calendar");
   assert.ok(game.previewAction("day", "tomorrow"));
@@ -49,7 +51,8 @@ function finishB2(game) {
 
 test("Isınma: 3 aktif iş, salon adı uygulamada, ilk yayın kararı boş kalır", () => {
   const game = newGame();
-  assert.strictEqual(game.placeOrder("Bilinmeyen Salon"), false);
+  assert.strictEqual(game.chooseSalon("Bilinmeyen Salon"), false);
+  assert.strictEqual(game.chooseColor("mor"), false, "ad seçilmeden renk seçilememeli");
   assert.strictEqual(game.previewAction("openSample"), false, "Bugün sekmesinde Ece açılmamalı");
   warmup(game);
   assert.strictEqual(game.appName, A.salonNames[0]);
@@ -59,6 +62,42 @@ test("Isınma: 3 aktif iş, salon adı uygulamada, ilk yayın kararı boş kalı
   assert.strictEqual(game.summary.ipucuSayisi, 0);
   assert.notStrictEqual(game.summary.ilkKontrolSaniye, null);
   assert.strictEqual(game.chapters[0].decisions.length, 0, "ısınma B1 kararlarına yazılmamalı");
+});
+
+test("Kurulum: ad → renk iki adım, renk yalnız iç uygulamayı seçer, kayıt ve ölçüm değişmez", () => {
+  const game = newGame();
+  assert.deepStrictEqual(A.salonColors.map(c => c.label), ["Mor", "Lacivert", "Zümrüt"]);
+  assert.strictEqual(game.order.color, "mor", "varsayılan renk Mor");
+  assert.ok(game.chooseSalon("Makas Atölyesi"));
+  assert.strictEqual(game.view, "color");
+  assert.strictEqual(game.appName, "Makas Atölyesi");
+  assert.strictEqual(game.chooseSalon("Saç Durağı"), false, "renk adımında ad yeniden seçilmemeli");
+  assert.strictEqual(game.chooseColor("kirmizi"), false);
+  assert.strictEqual(game.view, "color");
+  const before = A.progressRatio(newGame());
+  assert.ok(A.progressRatio(game) > before, "renk adımı ilerlemeyi ilerletmeli");
+  assert.ok(game.chooseColor("zumrut"));
+  assert.strictEqual(game.view, "making");
+  assert.strictEqual(game.order.color, "zumrut");
+  game.flush();
+  assert.strictEqual(game.view, "calendar");
+  game.checkpoint();
+  assert.strictEqual(game.summary.ilkYayinKarari, null);
+  assert.ok(!JSON.stringify(game.summary).includes("zumrut"), "renk pilot kaydına yazılmamalı");
+  // B1 yeniden oynanınca kurulum temiz başlar: ad boş, renk Mor.
+  assert.ok(game.previewAction("day", "tomorrow"));
+  assert.ok(game.previewAction("openSample"));
+  assert.ok(game.previewAction("addExtra"));
+  assert.ok(game.previewAction("today"));
+  game.tryFirst(); game.addBooking("Ayşe"); game.checkBooking("refresh");
+  game.bookingAction("inspect"); game.bookingAction("log", 2); game.bookingAction("compose");
+  game.bookingAction("toggle", "refresh"); game.bookingAction("toggle", "device"); game.bookingAction("fix");
+  game.bookingAction("repeat"); game.bookingAction("test", "refresh"); game.bookingAction("test", "device");
+  assert.ok(game.bookingAction("approve"));
+  assert.ok(game.replay());
+  assert.strictEqual(game.view, "order");
+  assert.strictEqual(game.order.salon, "");
+  assert.strictEqual(game.order.color, "mor");
 });
 
 test("İlk yayın kararı: önce deneyen 'doğruladı', kör yayın 'hiç denemedi' ve geri sarma kararı değiştirmez", () => {
