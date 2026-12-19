@@ -1060,13 +1060,7 @@ function mountApp(doc) {
       item.append(el("span", "", service.name), el("span", "", service.minutes + " dk"));
       list.append(item);
     });
-    const habits = el("ul", "habits");
-    [
-      "Önce kendi gözünle dene.",
-      "Yeni özellikte eski işi de dene.",
-      "Kuralda kapananı ve açığı dene.",
-    ].forEach(line => habits.append(el("li", "", line)));
-    body.append(list, habits);
+    body.append(list);
     card.append(body);
     root.append(head, card);
   }

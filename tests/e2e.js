@@ -158,7 +158,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
         coverSlop: !!document.querySelector("#cover:not([hidden]) .vitrine") || /Defne Saç Stüdyosu/.test(visible),
         skel: !!document.querySelector(".skel"),
         primaries: primaries.length,
-        habits: /\b0[123]\b/.test((document.getElementById("final-panel") && !document.getElementById("final-panel").hidden && document.getElementById("share-card")) ? document.getElementById("share-card").innerText : ""),
+        habits: (document.getElementById("final-panel") && !document.getElementById("final-panel").hidden && document.getElementById("salon-frame")) ? /Önce kendi gözünle|Yeni özellikte|Kuralda kapananı|\b0[123]\b/.test(document.getElementById("salon-frame").innerText) || !!document.querySelector("#salon-frame .habits") : false,
         coverBg: getComputedStyle(document.getElementById("cover")).backgroundColor,
         paperBg: getComputedStyle(document.body).backgroundColor,
         cream: /#FFFAEF|rgb\(255,\s*250,\s*239\)/i.test(getComputedStyle(document.body).backgroundColor + getComputedStyle(document.querySelector(".shell")).backgroundColor),
@@ -180,7 +180,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     if (name === "kapak" && report.coverSlop) fail(label, "kapakta vitrin veya Defne Saç Stüdyosu var");
     if (name === "b1-bos" && report.skel) fail(label, "B1 boşta iskelet var");
     if (report.primaries !== 1) fail(label, `${name}: birincil düğme sayısı ${report.primaries}`);
-    if (name === "final" && report.habits) fail(label, "finalde 01/02/03 var");
+    if (name === "final" && report.habits) fail(label, "final telefonunda not cümlesi veya 01/02/03 var");
     if (name === "kapak" && report.coverBg !== "rgb(255, 218, 74)") fail(label, "kapak zemini sarı değil: " + report.coverBg);
     if (name !== "kapak" && report.mode !== "lock" && report.cream) fail(label, "oyun kromunda krem zemin var");
     if (report.titleRatio && report.titleRatio < 4.5) fail(label, `${name}: başlık kontrastı ${report.titleRatio.toFixed(2)}`);
@@ -374,7 +374,8 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   await check("final", shots ? "08-final" : null);
   const card = await page.locator("#salon-frame").innerText();
   if (!/Defne/.test(card)) fail(label, "final telefonunda salon adı yok");
-  if (await page.locator("#salon-frame .habits li").count() !== 3) fail(label, "üç alışkanlık satırı yok");
+  if (await page.locator("#salon-frame .habits").count()) fail(label, "final telefonunda not listesi duruyor");
+  if (/Önce kendi gözünle|Yeni özellikte eski işi|Kuralda kapananı/.test(card)) fail(label, "final telefonunda salona ait olmayan not var");
   if (await page.locator("#salon-frame #share-card").count() !== 1) fail(label, "final özeti telefon kabında değil");
   if (await page.locator(".share-card").evaluate(node => getComputedStyle(node).borderTopWidth !== "0px")) {
     fail(label, "finalde ikinci kenarlıklı kart var");
