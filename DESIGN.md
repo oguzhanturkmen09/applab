@@ -44,7 +44,7 @@ spacing:
 
 # AppLab
 
-Kapak zemini yalnız `brand-field` sarıdır; üstündeki `#17191F` yazı 12,87:1 okunur. Oyun içi birincil düğme dolgusu `action` sarıdır, yazı ve 4 px alt kenar `#17191F` ile aynı kontrastı taşır. Kapak CTA’sı sarı üstüne sarı olmasın diye mürekkep dolgu ve beyaz yazı kullanır (17,57:1).
+Kapak zemini yalnız `brand-field` sarıdır; üstündeki `#17191F` yazı 12,87:1 okunur. Oyun içi birincil düğme dolgusu `action` sarıdır; yazı, 2 px dış çerçeve ve 4 px alt kenar `#17191F` ile kâğıttan ayrılır. Kapak CTA’sı sarı üstüne sarı olmasın diye mürekkep dolgu ve beyaz yazı kullanır (17,57:1).
 
 Oyun zemini `paper` `#F4F5F7` olur; krem krom kalkar. Ana metin, telefon bezel ve sarı tuş kenarı `ink` `#17191F` (kâğıtta 16,11:1). İkincil metin `muted` `#4B5563` (kâğıtta 6,93:1, beyazda 7,56:1). Kontrol kenarı `line` `#6B7280` (beyazda 4,83:1, kâğıtta 4,43:1).
 

@@ -158,7 +158,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
         coverSlop: !!document.querySelector("#cover:not([hidden]) .vitrine") || /Defne Saç Stüdyosu/.test(visible),
         skel: !!document.querySelector(".skel"),
         primaries: primaries.length,
-        habits: /\b0[123]\b/.test((document.getElementById("final-panel") && !document.getElementById("final-panel").hidden) ? document.getElementById("share-card").innerText : ""),
+        habits: /\b0[123]\b/.test((document.getElementById("final-panel") && !document.getElementById("final-panel").hidden && document.getElementById("share-card")) ? document.getElementById("share-card").innerText : ""),
         coverBg: getComputedStyle(document.getElementById("cover")).backgroundColor,
         paperBg: getComputedStyle(document.body).backgroundColor,
         cream: /#FFFAEF|rgb\(255,\s*250,\s*239\)/i.test(getComputedStyle(document.body).backgroundColor + getComputedStyle(document.querySelector(".shell")).backgroundColor),
@@ -230,6 +230,14 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   await tap("[data-intro-start]");
   await page.waitForSelector("#stage:not([hidden])");
   await check("b1-bos", shots ? "02-b1-bos" : null);
+  const kurPassive = await page.evaluate(() => {
+    const btn = document.getElementById("apply-btn");
+    const style = getComputedStyle(btn);
+    return { disabled: btn.disabled, bg: style.backgroundColor, color: style.color, border: style.borderTopColor };
+  });
+  if (!kurPassive.disabled || kurPassive.bg !== "rgb(229, 231, 235)" || kurPassive.color !== "rgb(75, 85, 99)") {
+    fail(label, "pasif Kur net değil: " + JSON.stringify(kurPassive));
+  }
   const clipped = await page.evaluate(() => {
     const input = document.getElementById("guide-input");
     return input.scrollWidth > input.clientWidth + 1;
@@ -261,11 +269,53 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     return "";
   });
   if (b2Cover) fail(label, b2Cover);
+  const b2Marks = await page.evaluate(() => {
+    const go = document.querySelector(".salon-go");
+    const track = getComputedStyle(document.querySelector(".progress")).backgroundColor;
+    return {
+      goBg: go && go.disabled ? getComputedStyle(go).backgroundColor : "",
+      goColor: go && go.disabled ? getComputedStyle(go).color : "",
+      goOpacity: go ? getComputedStyle(go).opacity : "",
+      track,
+    };
+  });
+  if (b2Marks.goOpacity !== "1" || b2Marks.goBg !== "rgb(229, 231, 235)" || b2Marks.goColor !== "rgb(75, 85, 99)") {
+    fail(label, "pasif Onayla kontrastı zayıf: " + JSON.stringify(b2Marks));
+  }
+  if (b2Marks.track !== "rgb(134, 141, 153)") fail(label, "ilerleme izi kontrastı düşük: " + b2Marks.track);
 
-  await book("14:00", "Selin");
+  await tap("[data-service]");
+  const picked = await page.evaluate(() => {
+    const on = document.querySelector(".svc.is-on");
+    return {
+      check: !!(on && on.querySelector(".svc-check")),
+      weight: on ? getComputedStyle(on).fontWeight : "",
+      stripe: on ? getComputedStyle(on).boxShadow : "",
+    };
+  });
+  if (!picked.check || Number(picked.weight) < 700 || !/inset/.test(picked.stripe)) {
+    fail(label, "seçili işlem satırında tik, şerit veya kalın yazı yok: " + JSON.stringify(picked));
+  }
+  await tap('[data-time="14:00"]');
+  await tap('[data-name="Selin"]');
+  await tap("[data-action=book]");
+  await settled();
   await check("b2-alindi", shots ? "04b-b2-alindi" : null);
   await tap("#primary-btn");
   await check("b3", shots ? "05-b3" : null);
+  const needPhone = await page.evaluate(() => {
+    const phone = document.getElementById("salon-frame");
+    const title = document.getElementById("guide-title").textContent;
+    const nameDup = document.getElementById("need-from");
+    return {
+      phone: phone && !phone.hidden && phone.getBoundingClientRect().height > 120,
+      title,
+      dup: nameDup && !nameDup.closest("[hidden]") && nameDup.getBoundingClientRect().height > 0,
+    };
+  });
+  if (!needPhone.phone) fail(label, "B3 ihtiyaç ekranında telefon yok");
+  if (!/iptal/i.test(needPhone.title)) fail(label, "B3 isteği görünmüyor: " + needPhone.title);
+  if (needPhone.dup) fail(label, "B3 kişi adı tekrar ediyor");
 
   if (pathName === "dikkatli") {
     await tap("#primary-btn");
@@ -322,9 +372,13 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
 
   await page.waitForSelector("#final-panel:not([hidden])");
   await check("final", shots ? "08-final" : null);
-  const card = await page.locator("#share-card").innerText();
-  if (!/Defne/.test(card)) fail(label, "final kartında salon adı yok");
-  if (await page.locator("#share-card .habits li").count() !== 3) fail(label, "üç alışkanlık satırı yok");
+  const card = await page.locator("#salon-frame").innerText();
+  if (!/Defne/.test(card)) fail(label, "final telefonunda salon adı yok");
+  if (await page.locator("#salon-frame .habits li").count() !== 3) fail(label, "üç alışkanlık satırı yok");
+  if (await page.locator("#salon-frame #share-card").count() !== 1) fail(label, "final özeti telefon kabında değil");
+  if (await page.locator(".share-card").evaluate(node => getComputedStyle(node).borderTopWidth !== "0px")) {
+    fail(label, "finalde ikinci kenarlıklı kart var");
+  }
 
   await tap("#share-button");
   await page.waitForTimeout(200);

@@ -912,7 +912,8 @@ function mountApp(doc) {
       return;
     }
 
-    const showTabs = s.chapter !== "b1";
+    const previewOnly = (s.chapter === "b3" || s.chapter === "b4" || s.chapter === "b5") && s.phase === "direct";
+    const showTabs = s.chapter !== "b1" && !previewOnly;
     if (showTabs) {
       const tabs = el("div", "salon-tabs");
       [["book", "Randevu Al"], ["mine", "Randevularım"]].forEach(([id, label]) => {
@@ -926,11 +927,11 @@ function mountApp(doc) {
     }
 
     const body = el("div", "salon-body");
-    if (s.chapter === "b1" || s.salonTab === "book") renderBook(body, s);
+    if (previewOnly || s.chapter === "b1" || s.salonTab === "book") renderBook(body, previewOnly ? Object.assign({}, s, { chapter: "b1" }) : s);
     else renderMine(body, s);
     root.append(body);
 
-    if (s.chapter !== "b1" && s.salonTab === "book") {
+    if (!previewOnly && s.chapter !== "b1" && s.salonTab === "book") {
       const confirm = el("button", "salon-go", "Onayla");
       confirm.type = "button";
       confirm.dataset.action = "book";
@@ -966,10 +967,15 @@ function mountApp(doc) {
 
     body.append(el("p", "salon-label", "İşlem"));
     s.salon.services.forEach(service => {
-      const btn = el("button", "svc" + (s.pick.service === service.name ? " is-on" : ""));
+      const on = s.pick.service === service.name;
+      const btn = el("button", "svc" + (on ? " is-on" : ""));
       btn.type = "button";
       btn.dataset.service = service.name;
-      btn.append(el("span", "", service.name), el("span", "mins", service.minutes + " dk"));
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      const label = el("span", "svc-label");
+      if (on) label.append(checkMark());
+      label.append(el("span", "", service.name));
+      btn.append(label, el("span", "mins", service.minutes + " dk"));
       body.append(btn);
     });
 
@@ -1022,11 +1028,30 @@ function mountApp(doc) {
     });
   }
 
+  function checkMark() {
+    const mark = el("span", "svc-check");
+    mark.setAttribute("aria-hidden", "true");
+    const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "24");
+    svg.setAttribute("height", "24");
+    const use = doc.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#icon-check");
+    svg.append(use);
+    mark.append(svg);
+    return mark;
+  }
+
   function renderShareCard(s) {
-    const card = byId("share-card");
-    card.dataset.salonColor = s.salon.color;
-    card.replaceChildren();
-    const bar = el("div", "share-bar", "Senin salonun");
+    const frame = byId("salon-frame");
+    frame.dataset.salonColor = s.salon.color || "adacayi";
+    frame.dataset.empty = "false";
+    const root = byId("salon-app");
+    root.replaceChildren();
+    const head = el("div", "salon-head");
+    head.append(el("span", "salon-name", s.salon.name));
+    const card = el("div", "share-card");
+    card.id = "share-card";
     const body = el("div", "share-body");
     body.append(el("h2", "", s.salon.name));
     const list = el("ul", "share-services");
@@ -1037,12 +1062,13 @@ function mountApp(doc) {
     });
     const habits = el("ul", "habits");
     [
-      "Müşterilere açmadan önce kendi gözünle dene.",
-      "Yeni bir özellik eklenince eski işlerin hâlâ çalıştığına bak.",
-      "Bir kural koyunca hem kapanması gerekeni hem açık kalması gerekeni dene.",
+      "Önce kendi gözünle dene.",
+      "Yeni özellikte eski işi de dene.",
+      "Kuralda kapananı ve açığı dene.",
     ].forEach(line => habits.append(el("li", "", line)));
     body.append(list, habits);
-    card.append(bar, body);
+    card.append(body);
+    root.append(head, card);
   }
 
   function fillExamples(host, lines) {
@@ -1093,31 +1119,21 @@ function mountApp(doc) {
     whisper.hidden = !s.whisper || onLock;
     whisper.textContent = s.whisper || "";
 
-    const need = byId("need-line");
-    const showNeed = (s.chapter === "b3" || s.chapter === "b4" || s.chapter === "b5") && s.phase === "direct" && !s.freePlay;
-    need.hidden = !showNeed;
-    if (showNeed) {
-      byId("need-from").textContent = NOTES[s.chapter].from;
-      byId("need-text").hidden = true;
-      byId("need-text").textContent = "";
-    }
+    byId("need-line").hidden = true;
 
     const feedback = byId("feedback-card");
     feedback.hidden = !onLock;
-    const showPhone = !onLock && !(s.chapter === "final" && !s.freePlay) && s.phase !== "direct";
-    byId("salon-frame").hidden = !showPhone && !(s.chapter === "b1" || s.chapter === "b2" || s.freePlay);
-    if (s.phase === "direct") byId("salon-frame").hidden = true;
-    if (s.chapter === "b1" || s.chapter === "b2" || s.freePlay || s.phase === "try" || s.phase === "fixing") {
-      if (!onLock) byId("salon-frame").hidden = false;
-    }
-    byId("final-panel").hidden = !(s.chapter === "final" && !s.freePlay);
+    const onFinal = s.chapter === "final" && !s.freePlay;
+    const showPhone = !onLock && (s.chapter === "b1" || s.chapter === "b2" || s.freePlay || onFinal || s.phase === "direct" || s.phase === "try" || s.phase === "fixing");
+    byId("salon-frame").hidden = !showPhone;
+    byId("final-panel").hidden = !onFinal;
     if (onLock && s.feedback) {
       byId("feedback-from").textContent = s.feedback.from;
       byId("feedback-text").textContent = s.feedback.text;
       byId("feedback-card").querySelector(".phone").dataset.salonColor = s.salon.color || "adacayi";
     }
-    if (!byId("salon-frame").hidden) renderSalon(s);
-    if (s.chapter === "final" && !s.freePlay) renderShareCard(s);
+    if (onFinal) renderShareCard(s);
+    else if (!byId("salon-frame").hidden) renderSalon(s);
 
     const confirm = byId("confirm-line");
     confirm.hidden = !s.confirm || onLock || s.chapter === "final";
