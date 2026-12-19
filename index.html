@@ -3,107 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FFDA4A">
-  <title>AppLab — Kendi salon uygulamanı kur</title>
-  <link rel="icon" href='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIGZpbGw9IiNFMkU2RkYiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzIDMuODc1KSBzY2FsZSgwLjg3NSkiPgogICAgICAKICAgICAgPGcgc3Ryb2tlPSIjMTkyMzM5IiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgICAgICA8cGF0aCBkPSJNMjQgOXY2Ii8+CiAgICAgICAgPGNpcmNsZSBjeD0iMjQiIGN5PSI2IiByPSIzIiBmaWxsPSIjRTJFNkZGIi8+CiAgICAgICAgPHJlY3QgeD0iMS43NSIgeT0iMjMiIHdpZHRoPSI4IiBoZWlnaHQ9IjExIiByeD0iMyIgZmlsbD0iI0UyRTZGRiIvPgogICAgICAgIDxyZWN0IHg9IjM4LjI1IiB5PSIyMyIgd2lkdGg9IjgiIGhlaWdodD0iMTEiIHJ4PSIzIiBmaWxsPSIjRTJFNkZGIi8+CiAgICAgICAgPHJlY3QgeD0iNyIgeT0iMTQiIHdpZHRoPSIzNCIgaGVpZ2h0PSIyOSIgcng9IjkiIGZpbGw9IiMzQTQ0QjkiLz4KICAgICAgPC9nPgogICAgCiAgICAgIDxjaXJjbGUgY3g9IjE3IiBjeT0iMjUiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPgogICAgICA8Y2lyY2xlIGN4PSIzMSIgY3k9IjI1IiByPSIyLjUiIGZpbGw9IiNGRkZGRkYiLz4KICAgICAgPHBhdGggZD0iTTE4IDMycTYgOCAxMiAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDwvZz48L3N2Zz4='>
+  <meta name="theme-color" content="#F4F1EC">
+  <title>AppLab — Kendi salon uygulamanı sözlerinle kur</title>
+  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="%231B4D3E"/><rect x="8" y="9" width="16" height="14" rx="3" fill="%23F4F1EC"/><rect x="11" y="13" width="10" height="2" rx="1" fill="%231B4D3E"/><rect x="11" y="17" width="7" height="2" rx="1" fill="%23B85A3A"/></svg>'>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <svg class="svg-library" aria-hidden="true">
-    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
-    <symbol id="icon-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-    <symbol id="icon-pass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></symbol>
-    <symbol id="icon-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/></symbol>
-    <symbol id="icon-box-checked" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
-    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
-    <symbol id="icon-send" viewBox="0 0 24 24"><path d="m3 4 18 8-18 8 3-8-3-8Zm3 8h8"/></symbol>
-    <symbol id="icon-look" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10l2 2 4-4"/></symbol>
-    <symbol id="icon-flag" viewBox="0 0 24 24"><path d="M5 21V4c5-5 9 5 15 0v10c-6 5-10-5-15 0"/></symbol>
-    <symbol id="icon-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19l-5 1Zm9-13 4 4"/></symbol>
-    <symbol id="icon-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-.55 7M4 3v6h6"/></symbol>
-    <symbol id="icon-device" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
-    <symbol id="icon-cut" viewBox="0 0 24 24"><circle cx="5.5" cy="6" r="3"/><circle cx="5.5" cy="18" r="3"/><path d="m8 8 13 11M8 16 21 5"/></symbol>
-    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="icon-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C10 9 9 10 0 12c9 2 10 3 12 12 2-9 3-10 12-12C15 10 14 9 12 0"/></symbol>
-    <symbol id="client-face" viewBox="0 0 40 40">
-      <circle cx="20" cy="20" r="20" fill="currentColor"/>
-      <path fill="#342335" d="M5 30C3 24 6 5 20 5s15 14 15 25q-14 8-30 0Z"/>
-      <path fill="#FFF4D2" d="M9 36q10-15 22 0-10 8-22 0Z"/>
-      <path fill="#F5B481" d="M9 19q9-1 12-8 2 5 10 7 0 14-11 14T9 19Z"/>
-      <path d="M15 21v1m10-1v1m-7 4q2 2 4 0" stroke="#342335" stroke-width="2" stroke-linecap="round" fill="none"/>
-    </symbol>
-    <symbol id="salon-art" viewBox="0 0 340 202">
-      <g stroke="#211D2A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-        <ellipse cx="170" cy="182" rx="132" ry="9" fill="#211D2A" stroke="none" opacity=".17"/>
-        <!-- A ring-bound booking sheet. -->
-        <g transform="rotate(9 225 107)">
-          <rect x="160" y="43" width="132" height="129" rx="17" fill="#211D2A"/>
-          <rect x="155" y="37" width="132" height="129" rx="17" fill="#fffdf6"/>
-          <path d="M155 69V54q0-17 17-17h98q17 0 17 17v15Z" fill="#B2A2FF"/>
-          <g fill="white"><rect x="177" y="25" width="11" height="27" rx="5"/><rect x="254" y="25" width="11" height="27" rx="5"/></g>
-          <path d="M180 92h32m-32 21h24m-24 21h64" stroke="#C6BBDC" stroke-width="8"/>
-          <circle cx="245" cy="105" r="23" fill="#63D5AC"/>
-          <path d="m235 105 7 7 14-16" stroke-width="5"/>
-        </g>
-        <!-- AppLab's assistant, leaning in to inspect the booking. -->
-        <path d="M64 161q-21-19-22 0t22 7m58-19 30 9" fill="white" stroke-width="9"/>
-        <path d="M82 129q-15 0-18 18l-3 25q0 10 12 10h48q13 0 12-12l-6-27q-3-14-15-14Z" fill="#fffdf6"/>
-        <path d="M83 179v-15h28v15" fill="#B2A2FF"/>
-        <g transform="rotate(-9 94 98)">
-          <path d="M96 55V33"/><circle cx="96" cy="28" r="10" fill="#fffdf6"/>
-          <rect x="23" y="82" width="145" height="37" rx="10" fill="#211D2A"/>
-          <rect x="34" y="52" width="122" height="92" rx="38" fill="#211D2A"/>
-          <rect x="47" y="70" width="100" height="60" rx="27" stroke="#534A61" fill="#332C41"/>
-          <path d="M70 93v9m48-9v9" stroke="#FFDA49" stroke-width="10"/>
-          <path d="M85 111q10 12 20 0" stroke="#FFDA49" fill="none" stroke-width="5"/>
-          <path d="M55 65q8-7 22-7" stroke="#726982" fill="none"/>
-        </g>
-        <g class="lens">
-          <path d="m172 130-23 38" stroke-width="19"/><path d="m172 130-23 38" stroke="#967FF3" stroke-width="10"/>
-          <circle cx="189" cy="105" r="36" fill="#fffdf6"/>
-          <circle cx="189" cy="105" r="27" fill="#D6F8F1"/>
-          <path d="M173 104q2-12 14-15" fill="none" stroke="#fff" stroke-width="6"/>
-          <path d="M142 151q6-9 16-4l9 6q7 6 2 13l-5 7q-6 8-15 3l-9-5q-8-5 2-20Z" fill="#fffdf6"/>
-          <path d="m158 154 7 5m-12 2 7 5" stroke-width="2.5"/>
-        </g>
-        <g stroke-width="3">
-          <path d="M28 33q0 15 15 17-15 1-17 16-2-14-15-17 15-2 17-16Z" fill="#fffdf6"/>
-          <path d="M305 126q2 18 19 20-16 1-20 20-1-17-18-20 17-3 19-20Z" fill="#fffdf6"/>
-          <path d="m130 37 6-14m5 22 12-7M310 73l9-7m-9 20 14 1" fill="none" stroke-width="4"/>
-        </g>
-      </g>
-    </symbol>
-  </svg>
-
-  <div class="shell" id="app" hidden>
-    <header class="chrome">
-      <div class="chrome-row">
-        <p id="chapter-label"><span id="slogan"></span> <span id="progress-label"></span></p>
-        <button type="button" id="hint" hidden aria-controls="hint-text">İpucu</button>
+  <div class="shell" id="app" data-mode="cover">
+    <section id="cover" class="cover" aria-labelledby="cover-title">
+      <p class="brand">AppLab</p>
+      <div class="cover-copy">
+        <h1 id="cover-title" tabindex="-1">Kendi salon uygulamanı sözlerinle kur.</h1>
+        <p class="cover-lead">Nasıl bir randevu uygulaması istediğini gündelik Türkçeyle söyle; uygulaman gözünün önünde şekillensin, kendi elinle dene ve adım adım büyüt.</p>
       </div>
-      <div id="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
-    </header>
 
-    <main id="content" class="content">
-      <section id="intro" aria-labelledby="intro-title" hidden>
-        <div class="intro-top">
-          <p class="wordmark">AppLab <span class="wordmark-tag">Kısa oyun</span></p>
+      <div class="vitrine" aria-hidden="true">
+        <div class="vitrine-head">
+          <span class="salon-dot"></span>
+          <span class="vitrine-name">Defne Saç Stüdyosu</span>
         </div>
-        <div class="intro-hero">
-          <svg class="salon-art" aria-hidden="true" viewBox="0 0 340 202"><use href="#salon-art"/></svg>
-          <h1 id="intro-title" tabindex="-1">Salonunun randevu <span>uygulamasını kur</span></h1>
-          <p id="intro-purpose">Yapay zeka hazırlasın, ne zaman yayına alacağına sen karar ver.</p>
+        <div class="vitrine-rule"></div>
+        <div class="vitrine-service is-picked">
+          <span>Saç Kesimi</span>
+          <span class="mins">45 dk</span>
         </div>
-        <button type="button" class="primary" data-intro-start>Başla<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
-      </section>
-    </main>
+        <div class="vitrine-service">
+          <span>Fön &amp; Şekillendirme</span>
+          <span class="mins">30 dk</span>
+        </div>
+        <div class="vitrine-times">
+          <span>11:00</span>
+          <span class="is-picked">14:00</span>
+          <span>16:30</span>
+        </div>
+        <div class="vitrine-cta">Randevuyu onayla</div>
+      </div>
 
-    <footer id="action-bar" data-owner="start" data-empty="true">
-      <p id="hint-text" role="status" aria-live="polite" tabindex="-1" hidden></p>
-      <div id="action-slot"></div>
-    </footer>
+      <p class="cover-trust">Hesap açmadan, doğrudan telefonunda deneyebilirsin.</p>
+
+      <div class="cover-foot">
+        <button type="button" class="btn btn-primary" data-intro-start>Uygulamamı kurmaya başla</button>
+      </div>
+    </section>
+
+    <div id="stage" class="stage" hidden>
+      <header class="topbar">
+        <div class="topbar-row">
+          <p class="brand">AppLab</p>
+          <p id="step-label" class="step-label">1 / 5</p>
+        </div>
+        <div id="progress" class="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20">
+          <span id="progress-fill"></span>
+        </div>
+      </header>
+
+      <main id="content" class="content">
+        <h1 id="guide-title" class="guide-title" tabindex="-1">Salonunun nasıl olmasını istediğini söyle.</h1>
+        <p id="guide-sub" class="guide-sub" hidden></p>
+        <p id="whisper" class="whisper" role="status" hidden></p>
+
+        <article id="note-card" class="note-card" hidden>
+          <p class="note-from" id="note-from"></p>
+          <p class="note-text" id="note-text"></p>
+        </article>
+
+        <article id="feedback-card" class="feedback-card" hidden>
+          <p class="feedback-kicker">Ertesi gün</p>
+          <p class="feedback-from" id="feedback-from"></p>
+          <p class="feedback-text" id="feedback-text"></p>
+          <button type="button" class="btn btn-primary" data-action="resume">Uygulamama dön</button>
+        </article>
+
+        <div id="salon-frame" class="salon-frame" data-salon-color="adacayi" data-empty="true">
+          <div id="salon-app" class="salon-app"></div>
+        </div>
+
+        <section id="final-panel" class="final-panel" hidden>
+          <div id="share-card" class="share-card" data-salon-color="adacayi"></div>
+          <div id="share" class="share">
+            <button type="button" class="btn btn-outline" id="share-button">Kartı paylaş</button>
+            <p id="share-status" class="share-status" aria-live="polite"></p>
+          </div>
+          <button type="button" class="btn btn-primary" data-action="use-app">Uygulamamı kullan</button>
+          <ol class="habits" id="habits">
+            <li><span>01</span> Müşterilere açmadan önce kendi gözünle dene.</li>
+            <li><span>02</span> Yeni bir özellik eklenince eski işlerin durduğuna bak.</li>
+            <li><span>03</span> Bir kural koyunca hem kapanması gerekeni hem açık kalması gerekeni dene.</li>
+          </ol>
+          <button type="button" class="btn btn-ghost" data-action="restart">Yeni bir salon kur</button>
+        </section>
+      </main>
+
+      <footer id="drawer" class="drawer">
+        <p id="confirm-line" class="confirm-line" hidden></p>
+        <div id="direct-tools" class="direct-tools">
+          <div class="ask-row">
+            <label class="visually-hidden" for="guide-input">Yönlendirmen</label>
+            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Örn: Adı Defne olsun, saç kesimi ve fön ekle">
+            <button type="button" class="btn btn-apply" id="apply-btn" data-action="apply" disabled>Uygula</button>
+          </div>
+          <div id="examples" class="examples"></div>
+        </div>
+        <div id="try-tools" class="try-tools" hidden>
+          <button type="button" class="change-line" data-action="open-change">Değişiklik iste</button>
+          <div id="change-box" class="change-box" hidden>
+            <div class="ask-row">
+              <label class="visually-hidden" for="change-input">Değişiklik isteğin</label>
+              <input id="change-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Bir değişiklik iste...">
+              <button type="button" class="btn btn-apply" id="change-apply" data-action="apply-change" disabled>Uygula</button>
+            </div>
+            <div id="fix-examples" class="examples"></div>
+          </div>
+        </div>
+        <p id="b2-hint" class="b2-hint" hidden>Yukarıdan bir işlem, saat ve ad seçip Randevuyu onayla düğmesine dokun.</p>
+        <button type="button" class="btn btn-primary" id="primary-btn" data-action="primary" hidden></button>
+      </footer>
+    </div>
   </div>
 </body>
 </html>
