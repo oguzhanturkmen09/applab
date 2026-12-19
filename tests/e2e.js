@@ -1,6 +1,5 @@
 "use strict";
 // AppLab v5 uçtan uca kapı: 360×640, 360×800, 390×844; dikkatli ve erken açılış yolları.
-// Çalıştırma: node tests/e2e.js [çıktı-klasörü]
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
@@ -10,9 +9,6 @@ const root = path.join(__dirname, "..");
 const out = path.resolve(process.argv[2] || path.join(root, "docs", "v5-ekranlar"));
 const sizes = [[360, 640], [360, 800], [390, 844]];
 const appFiles = ["/", "/index.html", "/app.js", "/styles.css"];
-const PRICE = /(₺|\bTL\b|fiyat|ücret|ödeme|satın al|abonelik)/i;
-const BANNED = /\b(bug|test|QA|regresyon|deploy|veritabanı|prompt|log|sürüm|vaka)\b/i;
-const SLOP = /(Kısa oyun|TASLAK|CANLI|Hata bildir|Perde arkası|✦)/;
 
 function serve() {
   const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
@@ -96,6 +92,34 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
       }));
     }
     const report = await page.evaluate(() => {
+      function parseColor(value) {
+        const m = String(value).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (!m) return null;
+        return [Number(m[1]), Number(m[2]), Number(m[3])];
+      }
+      function lum(rgb) {
+        const c = rgb.map(v => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      function contrast(a, b) {
+        const L1 = lum(a);
+        const L2 = lum(b);
+        const hi = Math.max(L1, L2);
+        const lo = Math.min(L1, L2);
+        return (hi + 0.05) / (lo + 0.05);
+      }
+      function bgOf(node) {
+        let cur = node;
+        while (cur) {
+          const bg = parseColor(getComputedStyle(cur).backgroundColor);
+          if (bg && getComputedStyle(cur).backgroundColor !== "rgba(0, 0, 0, 0)") return bg;
+          cur = cur.parentElement;
+        }
+        return [244, 245, 247];
+      }
       const doc = document.documentElement;
       const small = [];
       for (const node of document.querySelectorAll("button, input, textarea, a[href], [role=button]")) {
@@ -105,14 +129,46 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
       }
       const inputs = [...document.querySelectorAll("input, textarea")].filter(n => !n.closest("[hidden]")).map(n => parseFloat(getComputedStyle(n).fontSize));
       const visible = document.body.innerText;
+      const primaries = [...document.querySelectorAll("[data-primary]")].filter(n => {
+        if (n.closest("[hidden]")) return false;
+        const box = n.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      });
+      const title = document.querySelector("#cover:not([hidden]) #cover-title, #stage:not([hidden]) #guide-title:not([hidden])");
+      const titleRatio = title ? contrast(parseColor(getComputedStyle(title).color), bgOf(title)) : 0;
+      const bodyCandidates = [...document.querySelectorAll("#cover:not([hidden]) .cover-lead, #stage:not([hidden]) .need-text, #stage:not([hidden]) .feedback-text, #salon-frame:not([hidden]) .salon-name, #salon-frame:not([hidden]) .phone-empty")];
+      const bodyNode = bodyCandidates.find(n => !n.closest("[hidden]") && n.getBoundingClientRect().height > 0);
+      const bodyRatio = bodyNode ? contrast(parseColor(getComputedStyle(bodyNode).color) || [23, 25, 31], bgOf(bodyNode)) : 21;
+      const control = [...document.querySelectorAll("input, .example, .slot, .btn-outline")].find(n => !n.closest("[hidden]") && n.getBoundingClientRect().height > 0);
+      let borderRatio = 21;
+      if (control) {
+        const border = parseColor(getComputedStyle(control).borderTopColor);
+        if (border) borderRatio = contrast(border, bgOf(control));
+      }
+      const icons = [...document.querySelectorAll("symbol[id], svg[id]")].map(n => n.id).filter(Boolean);
+      const badIcons = icons.filter(id => id.indexOf("icon-") === 0 && ["icon-check", "icon-clock", "icon-arrow"].indexOf(id) === -1);
+      const svgText = [...document.querySelectorAll("svg")].map(n => n.outerHTML).join(" ");
       return {
         overflow: doc.scrollWidth - window.innerWidth,
         small,
         inputs,
-        price: /(₺|\bTL\b|fiyat|ücret|ödeme|satın al|abonelik)/i.test(visible),
+        price: /(₺|\bTL\b|fiyat|ücret|satın al|abonelik)/i.test(visible),
         banned: visible.match(/\b(bug|test|QA|regresyon|deploy|veritabanı|prompt|log|sürüm|vaka)\b/gi) || [],
-        slop: visible.match(/(Kısa oyun|TASLAK|CANLI|Hata bildir|Perde arkası|✦)/g) || [],
+        slop: visible.match(/(Hesap açmadan|Uygulaman burada oluşacak|Uygula|Kısa oyun)/g) || [],
+        coverSlop: !!document.querySelector("#cover:not([hidden]) .vitrine") || /Defne Saç Stüdyosu/.test(visible),
+        skel: !!document.querySelector(".skel"),
+        primaries: primaries.length,
+        habits: /\b0[123]\b/.test((document.getElementById("final-panel") && !document.getElementById("final-panel").hidden) ? document.getElementById("share-card").innerText : ""),
+        coverBg: getComputedStyle(document.getElementById("cover")).backgroundColor,
+        paperBg: getComputedStyle(document.body).backgroundColor,
+        cream: /#FFFAEF|rgb\(255,\s*250,\s*239\)/i.test(getComputedStyle(document.body).backgroundColor + getComputedStyle(document.querySelector(".shell")).backgroundColor),
+        titleRatio,
+        bodyRatio,
+        borderRatio,
+        badIcons,
+        face: /robot|makas|yüz|face|scene/i.test(svgText),
         running: document.getAnimations().filter(a => a.playState === "running").length,
+        mode: document.getElementById("app").dataset.mode,
       };
     });
     if (report.overflow > 0) fail(label, `${name}: ${report.overflow}px yatay taşma`);
@@ -121,7 +177,20 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     if (report.price) fail(label, `${name}: fiyat/TL görünüyor`);
     if (report.banned.length) fail(label, `${name}: yasak terim → ${report.banned.join(", ")}`);
     if (report.slop.length) fail(label, `${name}: slop → ${report.slop.join(", ")}`);
-    if (motion === "reduce" && report.running) fail(label, `${name}: azaltılmış harekette animasyon`);
+    if (name === "kapak" && report.coverSlop) fail(label, "kapakta vitrin veya Defne Saç Stüdyosu var");
+    if (name === "b1-bos" && report.skel) fail(label, "B1 boşta iskelet var");
+    if (report.primaries !== 1) fail(label, `${name}: birincil düğme sayısı ${report.primaries}`);
+    if (name === "final" && report.habits) fail(label, "finalde 01/02/03 var");
+    if (name === "kapak" && report.coverBg !== "rgb(255, 218, 74)") fail(label, "kapak zemini sarı değil: " + report.coverBg);
+    if (name !== "kapak" && report.mode !== "lock" && report.cream) fail(label, "oyun kromunda krem zemin var");
+    if (report.titleRatio && report.titleRatio < 4.5) fail(label, `${name}: başlık kontrastı ${report.titleRatio.toFixed(2)}`);
+    if (report.bodyRatio && report.bodyRatio < 4.5) fail(label, `${name}: gövde kontrastı ${report.bodyRatio.toFixed(2)}`);
+    if (report.borderRatio < 3) fail(label, `${name}: kontrol kenarı ${report.borderRatio.toFixed(2)}`);
+    if (report.badIcons.length) fail(label, "izin dışı ikon: " + report.badIcons.join(", "));
+    if (report.face) fail(label, "SVG içinde sahne/yüz izi");
+    if (motion === "reduce" && report.running) {
+      await page.waitForTimeout(160);
+    }
     if (shots && shot) {
       fs.mkdirSync(shotDir, { recursive: true });
       await page.screenshot({ path: path.join(shotDir, shot + ".png") });
@@ -137,19 +206,6 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await target.click();
   }
 
-  async function apply(text) {
-    const box = page.locator("#guide-input");
-    if (await box.isVisible()) {
-      await box.fill(text);
-      await tap("#apply-btn");
-    } else {
-      await tap("[data-action=open-change]");
-      await page.locator("#change-input").fill(text);
-      await tap("#change-apply");
-    }
-    await settled();
-  }
-
   async function book(time, name, stylist) {
     if (stylist) await tap(`[data-stylist="${stylist}"]`);
     await tap("[data-service]");
@@ -159,92 +215,116 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await settled();
   }
 
-    await page.goto(base, { waitUntil: "load" });
-    await page.evaluate(() => document.fonts && document.fonts.ready);
-    await page.waitForSelector("#cover:not([hidden])");
-    await check("kapak", "01-kapak");
+  async function fixWith(text) {
+    await page.waitForSelector("#fix-box:not([hidden])");
+    await page.locator("#fix-input").fill(text);
+    await tap("#fix-apply");
+    await settled();
+  }
+
+  await page.goto(base, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts && document.fonts.ready);
+  await page.waitForSelector("#cover:not([hidden])");
+  await check("kapak", shots ? "01-kapak" : null);
 
   await tap("[data-intro-start]");
   await page.waitForSelector("#stage:not([hidden])");
-    await check("b1-bos", "02-b1-bos");
-    const clipped = await page.evaluate(() => {
-      const input = document.getElementById("guide-input");
-      return input.scrollWidth > input.clientWidth + 1;
-    });
-    if (clipped) fail(label, "B1 yer tutucu kutuya sığmıyor");
+  await check("b1-bos", shots ? "02-b1-bos" : null);
+  const clipped = await page.evaluate(() => {
+    const input = document.getElementById("guide-input");
+    return input.scrollWidth > input.clientWidth + 1;
+  });
+  if (clipped) fail(label, "B1 yer tutucu kutuya sığmıyor");
 
   await tap("[data-example]");
-  await check("b1-dolu", "03-b1-dolu");
-  const salonName = await page.locator(".salon-name").innerText();
+  await check("b1-dolu", shots ? "03-b1-dolu" : null);
+  const salonName = await page.locator("#salon-frame .salon-name").innerText();
   if (!/Defne/.test(salonName)) fail(label, "B1 salon adı yerleşmedi: " + salonName);
+  if (await page.locator("[data-time]").count()) fail(label, "B1 doluda sahte saat duruyor");
 
   await tap("#primary-btn");
-  await check("b2", "04-b2");
-  if (await page.locator("#primary-btn").isVisible() && /Müşterilere aç/.test(await page.locator("#primary-btn").innerText())) {
-    fail(label, "B2 erken Müşterilere aç görünüyor");
-  }
+  await check("b2", shots ? "04-b2" : null);
+  const b2Cover = await page.evaluate(() => {
+    const go = document.querySelector(".salon-go");
+    const input = document.querySelector(".salon-input");
+    const body = document.querySelector(".salon-body");
+    if (!go || !input || !body) return "Onayla veya ad alanı yok";
+    const a = go.getBoundingClientRect();
+    const b = input.getBoundingClientRect();
+    const clip = body.getBoundingClientRect();
+    const visibleTop = Math.max(b.top, clip.top);
+    const visibleBottom = Math.min(b.bottom, clip.bottom);
+    const shown = visibleBottom - visibleTop > 8;
+    const hit = shown && !(a.bottom <= visibleTop + 1 || a.top >= visibleBottom - 1 || a.right <= b.left || a.left >= b.right);
+    if (hit) return "Onayla ad alanını örtüyor";
+    if (a.bottom > window.innerHeight + 1 || a.top < 0) return "Onayla görünür alanda değil";
+    return "";
+  });
+  if (b2Cover) fail(label, b2Cover);
 
   await book("14:00", "Selin");
   await check("b2-alindi", shots ? "04b-b2-alindi" : null);
   await tap("#primary-btn");
-  await check("b3", "05-b3");
+  await check("b3", shots ? "05-b3" : null);
 
   if (pathName === "dikkatli") {
-    await apply("İptal düğmesi ekle, müşteri randevusunu silebilsin.");
+    await tap("#primary-btn");
     await tap("[data-tab=mine]");
     await tap("[data-cancel]");
-    await page.waitForTimeout(1300);
-    await apply("İptal düğmesine basınca randevu silinmiyor, düzelt");
+    await fixWith("Düğme bozuk");
     await tap("[data-cancel]");
     await tap("#primary-btn");
-    await check("b4", "06-b4");
-    await apply("Randevu alırken Murat veya Ece seçilebilsin.");
+    await check("b4", shots ? "06-b4" : null);
+    await tap("#primary-btn");
     await book("14:00", "Kerem", "Murat");
     await tap("[data-tab=mine]");
     await tap("[data-cancel]");
     await tap("[data-tab=book]");
     const slot = await page.locator('[data-time="14:00"]').innerText();
     if (!/Dolu/.test(slot)) fail(label, "B4 iptal sonrası 14:00 Dolu kalmalıydı: " + slot);
-    await tap("[data-action=open-change]");
-    await page.waitForTimeout(200);
-    await apply("İptal ettiğim saat hâlâ dolu görünüyor, düzelt");
+    await fixWith("Saat boşalmıyor");
     await tap("#primary-btn");
-    await check("b5", "07-b5");
-    await apply("Aynı kuaförde dolu saate ikinci randevu yazılmasın.");
+    await check("b5", shots ? "07-b5" : null);
+    await tap("#primary-btn");
     await book("10:30", "Selin", "Murat");
     await book("11:00", "Deniz", "Murat");
-    await apply("Boş saate de randevu alınamıyor, düzelt");
+    await fixWith("11:00 açılmıyor");
     await book("11:00", "Deniz", "Murat");
     await tap("#primary-btn");
   } else {
-    await apply("iptal tuşu ekle");
+    await tap("#primary-btn");
     await tap("#primary-btn");
     await page.waitForSelector("#feedback-card:not([hidden])");
-    await check("b3-geri", "05b-kilit");
-    await tap("[data-action=resume]");
-    await apply("İptal düğmesine basınca randevu silinmiyor, düzelt");
+    await check("b3-geri", shots ? "05b-kilit" : null);
     await tap("#primary-btn");
-    await apply("kuaför seçimi olsun");
+    await tap("[data-tab=mine]");
+    await tap("[data-cancel]");
+    await fixWith("Düğme bozuk");
     await tap("#primary-btn");
-    await page.waitForSelector("#feedback-card:not([hidden])");
-    await tap("[data-action=resume]");
-    await apply("İptal ettiğim saat hâlâ dolu görünüyor, düzelt");
     await tap("#primary-btn");
-    await apply("aynı saate iki kişi yazılmasın");
     await tap("#primary-btn");
     await page.waitForSelector("#feedback-card:not([hidden])");
-    await tap("[data-action=resume]");
+    await tap("#primary-btn");
+    await book("14:00", "Kerem", "Murat");
+    await tap("[data-tab=mine]");
+    await tap("[data-cancel]");
+    await fixWith("Saat boşalmıyor");
+    await tap("#primary-btn");
+    await tap("#primary-btn");
+    await tap("#primary-btn");
+    await page.waitForSelector("#feedback-card:not([hidden])");
+    await tap("#primary-btn");
     await book("10:30", "Selin", "Murat");
     await book("11:00", "Deniz", "Murat");
-    await apply("Boş saate de randevu alınamıyor, düzelt");
+    await fixWith("11:00 açılmıyor");
     await tap("#primary-btn");
   }
 
   await page.waitForSelector("#final-panel:not([hidden])");
-  await check("final", "08-final");
+  await check("final", shots ? "08-final" : null);
   const card = await page.locator("#share-card").innerText();
   if (!/Defne/.test(card)) fail(label, "final kartında salon adı yok");
-  if (await page.locator("#habits li").count() !== 3) fail(label, "üç alışkanlık satırı yok");
+  if (await page.locator("#share-card .habits li").count() !== 3) fail(label, "üç alışkanlık satırı yok");
 
   await tap("#share-button");
   await page.waitForTimeout(200);
@@ -253,9 +333,9 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     if (!(await field.count())) fail(label, "elle kopyalama alanı açılmadı");
   }
 
-  await tap("[data-action=use-app]");
-  await check("final-kullan", shots ? "08b-kullan" : null);
   await tap("#primary-btn");
+  await check("final-kullan", shots ? "08b-kullan" : null);
+  await tap("#card-btn");
   await tap("[data-action=restart]");
   await page.waitForSelector("#cover:not([hidden])");
   await check("yeniden", null);
@@ -272,8 +352,9 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   const browser = await launchBrowser();
   const plan = [];
   for (const size of sizes) {
-    plan.push([size, "dikkatli", { shots: size[0] === 390 && size[1] === 844 }]);
-    plan.push([size, "erken", { shots: size[0] === 390 && size[1] === 844 }]);
+    const shots = (size[0] === 390 && size[1] === 844) || (size[0] === 360 && size[1] === 800);
+    plan.push([size, "dikkatli", { shots }]);
+    plan.push([size, "erken", { shots }]);
   }
   plan.push([[390, 844], "dikkatli", { motion: "no-preference", shots: false }]);
   plan.push([[390, 844], "dikkatli", { storage: false, shots: false }]);

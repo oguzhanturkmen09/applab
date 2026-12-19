@@ -3,106 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FFFAEF">
-  <title>AppLab — Kendi salon uygulamanı kur ve dene</title>
-  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="%2317191F"/><rect x="8" y="9" width="16" height="14" rx="3" fill="%23FFFAEF"/><rect x="11" y="13" width="10" height="2" rx="1" fill="%2317191F"/><rect x="11" y="17" width="7" height="2" rx="1" fill="%231E3A5F"/></svg>'>
+  <meta name="theme-color" content="#FFDA4A">
+  <title>AppLab — Kendi salon uygulamanı kur</title>
+  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="%2317191F"/><rect x="8" y="9" width="16" height="14" rx="3" fill="%23FFDA4A"/></svg>'>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v4.5l3 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
   <div class="shell" id="app" data-mode="cover">
     <section id="cover" class="cover" aria-labelledby="cover-title">
       <p class="brand">AppLab</p>
       <div class="cover-copy">
-        <h1 id="cover-title" tabindex="-1">Kendi salon uygulamanı kur ve dene.</h1>
-        <p class="cover-lead">Salonunun adını, işlemlerini ve tonunu tarif et; uygulaman gözünün önünde şekillensin, kendi elinle dene ve her adımda birlikte düzelt.</p>
+        <h1 id="cover-title" tabindex="-1">Kendi salon uygulamanı kur.</h1>
+        <p class="cover-lead">Adını söyle. Telefonda belirsin.</p>
       </div>
 
-      <div class="vitrine" aria-hidden="true">
-        <div class="vitrine-bar">
-          <span class="salon-mono">D</span>
-          <span class="vitrine-name">Defne Saç Stüdyosu</span>
-        </div>
-        <div class="vitrine-body">
-          <div class="vitrine-service is-picked">
-            <span>Saç Kesimi</span>
-            <span class="mins">45 dk</span>
+      <div class="phone phone-hero" data-salon-color="adacayi" aria-hidden="true">
+        <div class="phone-screen">
+          <div class="salon-head">
+            <span class="salon-name is-placeholder">Salonun</span>
           </div>
-          <div class="vitrine-service">
-            <span>Fön &amp; Şekillendirme</span>
-            <span class="mins">30 dk</span>
-          </div>
-          <div class="vitrine-times">
-            <span>11:00</span>
-            <span class="is-picked">14:00</span>
-            <span>16:30</span>
-          </div>
-          <div class="vitrine-cta">Randevuyu onayla</div>
+          <p class="phone-empty">Adın burada görünecek.</p>
         </div>
       </div>
 
-      <p class="cover-trust">Hesap açmadan, doğrudan telefonunda deneyebilirsin.</p>
-      <button type="button" class="btn btn-primary" data-intro-start>Uygulamamı kurmaya başla</button>
+      <button type="button" class="btn btn-cover" data-intro-start data-primary>Başla</button>
     </section>
 
     <div id="stage" class="stage" hidden>
       <header class="topbar">
-        <div class="topbar-row">
-          <p class="brand">AppLab</p>
-          <p id="step-label" class="step-label">1 / 5</p>
-        </div>
         <div id="progress" class="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20">
           <span id="progress-fill"></span>
         </div>
+        <p id="step-label" class="step-label">Kuruluyor</p>
       </header>
 
       <main id="content" class="content">
-        <h1 id="guide-title" class="guide-title" tabindex="-1">Salonunun nasıl olmasını istediğini söyle.</h1>
+        <div id="need-line" class="need-line" hidden>
+          <p class="need-from" id="need-from"></p>
+          <p class="need-text" id="need-text" hidden></p>
+        </div>
+        <h1 id="guide-title" class="guide-title" tabindex="-1">Salonunu tarif et.</h1>
         <p id="guide-sub" class="guide-sub" hidden></p>
         <p id="whisper" class="whisper" role="status" hidden></p>
 
-        <article id="note-card" class="note-card" hidden>
-          <p class="note-from" id="note-from"></p>
-          <p class="note-text" id="note-text"></p>
-        </article>
-
         <article id="feedback-card" class="phone-lock" hidden>
-          <p class="lock-kicker">Ertesi sabah</p>
-          <div class="lock-phone">
-            <div class="lock-status">
-              <span>08:12</span>
-              <span class="lock-battery" aria-hidden="true"></span>
-            </div>
-            <p class="lock-time">08:12</p>
-            <div class="notice-system">
-              <span class="notice-avatar" id="feedback-avatar">A</span>
-              <div class="notice-copy">
+          <div class="phone phone-lock-body" data-salon-color="adacayi">
+            <div class="phone-screen lock-screen">
+              <p class="lock-time">08:12</p>
+              <div class="notice-system">
                 <p class="feedback-from" id="feedback-from"></p>
                 <p class="feedback-text" id="feedback-text"></p>
               </div>
             </div>
           </div>
-          <p class="lock-note">Müşterilere açmadan önce kendi elinle deneseydin bunu hemen fark ederdin.</p>
-          <button type="button" class="btn btn-primary" data-action="resume">Uygulamama dön</button>
         </article>
 
-        <div id="salon-frame" class="salon-frame" data-salon-color="adacayi" data-empty="true">
-          <div id="salon-app" class="salon-app"></div>
+        <div id="salon-frame" class="phone salon-frame" data-salon-color="adacayi" data-empty="true">
+          <div class="phone-screen">
+            <div id="salon-app" class="salon-app"></div>
+          </div>
         </div>
 
         <section id="final-panel" class="final-panel" hidden>
           <div id="share-card" class="share-card" data-salon-color="adacayi"></div>
           <div id="share" class="share">
-            <button type="button" class="btn btn-outline" id="share-button">Kartı paylaş</button>
             <p id="share-status" class="share-status" aria-live="polite"></p>
           </div>
-          <button type="button" class="btn btn-primary" data-action="use-app">Uygulamamı kullan</button>
-          <ol class="habits" id="habits">
-            <li><span>01</span> Müşterilere açmadan önce kendi gözünle dene.</li>
-            <li><span>02</span> Yeni bir özellik eklenince eski işlerin hâlâ çalıştığına bak.</li>
-            <li><span>03</span> Bir kural koyunca hem kapanması gerekeni hem açık kalması gerekeni dene.</li>
-          </ol>
-          <button type="button" class="btn btn-ghost" data-action="restart">Yeni bir salon kur</button>
         </section>
       </main>
 
@@ -110,25 +83,47 @@
         <p id="confirm-line" class="confirm-line" hidden></p>
         <div id="direct-tools" class="direct-tools">
           <div class="ask-row">
-            <label class="visually-hidden" for="guide-input">Yönlendirmen</label>
-            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Örn: Adı Defne, kesim ve fön, lacivert">
-            <button type="button" class="btn btn-apply" id="apply-btn" data-action="apply" disabled>Uygula</button>
+            <label class="visually-hidden" for="guide-input">Tarifin</label>
+            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Adı Defne, kesim ve fön">
+            <button type="button" class="btn btn-action" id="apply-btn" data-action="apply" data-primary disabled>Kur</button>
           </div>
           <div id="examples" class="examples"></div>
         </div>
-        <div id="try-tools" class="try-tools" hidden>
-          <button type="button" class="change-line" data-action="open-change">Değişiklik iste</button>
+        <div id="ready-tools" class="ready-tools" hidden>
+          <button type="button" class="text-btn" data-action="open-change">Değiştir</button>
           <div id="change-box" class="change-box" hidden>
             <div class="ask-row">
-              <label class="visually-hidden" for="change-input">Değişiklik isteğin</label>
-              <input id="change-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Bir değişiklik iste...">
-              <button type="button" class="btn btn-apply" id="change-apply" data-action="apply-change" disabled>Uygula</button>
+              <label class="visually-hidden" for="change-input">Değişiklik</label>
+              <input id="change-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Başka ne değiştirelim?">
+              <button type="button" class="btn btn-action" id="change-apply" data-action="apply-change" disabled>Kur</button>
+            </div>
+          </div>
+        </div>
+        <div id="need-tools" class="need-tools" hidden>
+          <button type="button" class="text-btn" data-action="open-need">Kendi cümlen</button>
+          <div id="need-box" class="change-box" hidden>
+            <div class="ask-row">
+              <label class="visually-hidden" for="need-input">İsteğin</label>
+              <input id="need-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Ne ekleyelim?">
+              <button type="button" class="btn btn-action" id="need-apply" data-action="apply-need" disabled>Ekle</button>
+            </div>
+          </div>
+        </div>
+        <div id="try-tools" class="try-tools" hidden>
+          <div id="fix-box" class="change-box" hidden>
+            <div class="ask-row">
+              <label class="visually-hidden" for="fix-input">Düzeltme</label>
+              <input id="fix-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Ne düzeltelim?">
+              <button type="button" class="btn btn-action" id="fix-apply" data-action="apply-fix" disabled>Düzelt</button>
             </div>
             <div id="fix-examples" class="examples"></div>
           </div>
         </div>
-        <p id="b2-hint" class="b2-hint" hidden>Yukarıdan bir işlem, saat ve ad seçip Randevuyu onayla düğmesine dokun.</p>
-        <button type="button" class="btn btn-primary" id="primary-btn" data-action="primary" hidden></button>
+        <button type="button" class="btn btn-action" id="primary-btn" data-action="primary" data-primary hidden></button>
+        <button type="button" class="btn btn-outline" id="share-button" hidden>Paylaş</button>
+        <button type="button" class="text-btn" data-action="again" id="again-btn" hidden>Yeni randevu</button>
+        <button type="button" class="text-btn" data-go="card" id="card-btn" hidden>Karta dön</button>
+        <button type="button" class="text-btn" data-action="restart" id="restart-btn" hidden>Yeni salon</button>
       </footer>
     </div>
   </div>

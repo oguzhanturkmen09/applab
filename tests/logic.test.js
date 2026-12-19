@@ -99,6 +99,15 @@ test("B1 özel salon adı, tırnak ve unvan yakalanır", () => {
   assert.ok(A.extractSalonName("Adı Defne Saç Stüdyosu olsun").length <= 28);
 });
 
+test("B1 kısa çipler salon adını kurar", () => {
+  const defne = A.parseSetup("Defne, kesim ve fön", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(defne.name, "Defne");
+  assert.ok(defne.add.some(s => s.name === "Saç Kesimi"));
+  const nehir = A.parseSetup("Nehir, kiremit", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(nehir.name, "Nehir");
+  assert.strictEqual(nehir.color, "kiremit");
+});
+
 test("B1 doğal salon adı olsun olmadan ve genel unvan tek başına değil", () => {
   assert.strictEqual(A.extractSalonName("Kadın kuaförü açıyorum, adı Melis"), "Melis");
   assert.strictEqual(A.extractSalonName("Adı Defne, kesim ekle"), "Defne");
@@ -349,7 +358,9 @@ test("statik kurallar: Object.hasOwn ve :has() yok, dış ağ yok, 3 dosya", () 
   assert.ok(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\b/.test(js));
   assert.ok(/font-family: "Jakarta"/.test(css) && /font-family: "Bricolage"/.test(css), "gömülü Jakarta ve Bricolage durmalı");
   assert.ok(/--display: "Bricolage"/.test(css) && /--font: "Jakarta"/.test(css));
-  assert.ok(!/#F4F1EC|#1B4D3E/.test(css + html), "eski soluk palet kalmamalı");
+  assert.ok(!/#F4F1EC|#1B4D3E|#FFFAEF/.test(css + html), "eski soluk palet kalmamalı");
+  assert.ok(/#FFDA4A/.test(css) && /#F4F5F7/.test(css));
+  assert.ok(!/\.vitrine|\.skel/.test(html + css));
   const refs = [...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)].map(m => m[1]).filter(r => !r.startsWith("data:"));
   assert.deepStrictEqual(refs.sort(), ["app.js", "styles.css"]);
 });

@@ -51,48 +51,54 @@ const UNRECOGNIZED_SETUP = "Bu adımda salon adı, işlemler (ör. kesim, boya, 
 const WHISPER = "Beklediğin gibi çalışmadıysa aşağıdan düzeltmesini isteyebilirsin.";
 
 const COPY = {
-  b1empty: "Salonunun adını, işlemlerini ve rengini yaz.",
-  b1ready: "Uygulaman şekillendi. İstersen yeni bir şey söyle ya da dene.",
-  b2before: "Uygulaman hazır. Müşteri gibi ilk randevunu al.",
-  b2beforeSub: "Aşağıdaki ekrana doğrudan dokunarak kendi elinle dene.",
-  b2after: "İlk randevun alındı — uygulaman gerçekten çalışıyor.",
-  b2afterSub: "İstersen Randevularım sekmesine bak ya da bir randevu daha dene; hazır olunca sıradaki özelliği ekle.",
-  b3direct: "Ayşe randevusunu kendisi iptal etmek istiyor.",
-  b3try: "İptal düğmesi eklendi. Müşterilere açmadan önce kendi gözünle dene.",
-  b3fixed: "Ayşe artık randevusunu kendisi iptal edebiliyor.",
-  b4direct: "Mert randevu alırken kuaförünü seçmek istiyor.",
-  b4try: "Kuaför seçimi eklendi. Yeni adımı dene, sonra eski iptale de bak.",
-  b4fixed: "İptal edilen saat yeniden boşalıyor.",
-  b5direct: "Zeynep, dolu saate ikinci bir randevu yazılmamasını istiyor.",
-  b5try: "Tek koltuk kuralı eklendi. Dolu saati ve boş saati ayrı ayrı dene.",
-  b5fixed: "Dolu saat kapalı, boş saat açık kaldı.",
-  final: "Salon uygulaman hazır.",
+  b1empty: "Salonunu tarif et.",
+  b1ready: "Salonun hazır.",
+  b2before: "İlk randevunu al.",
+  b2after: "Randevun alındı.",
+  b3direct: "Ayşe iptal istiyor.",
+  b3try: "İptali dene.",
+  b3fixed: "İptal çalışıyor.",
+  b4direct: "Mert kuaför seçmek istiyor.",
+  b4try: "Seçimi dene.",
+  b4fixed: "Saat yeniden boşalıyor.",
+  b5direct: "Zeynep dolu saati kapatmak istiyor.",
+  b5try: "İki saati dene.",
+  b5fixed: "Dolu saat kapalı, boş saat açık.",
+  final: "Salonun hazır.",
+  lockB3: "İptal çalışmadı.",
+  lockB4: "Saat boşalmadı.",
+  lockB5: "Boş saat kapandı.",
 };
 
 const NOTES = {
-  b3: { from: "Ayşe", text: "Yarınki randevumu kendim iptal edebilsem çok iyi olur." },
-  b4: { from: "Mert", text: "Randevu alırken Murat veya Ece’yi seçebilmek istiyorum." },
-  b5: { from: "Zeynep", text: "10:30 doluysa o saate ikinci kişi yazılmasın." },
+  b3: { from: "Ayşe", text: "Ayşe iptal istiyor." },
+  b4: { from: "Mert", text: "Mert kuaför seçmek istiyor." },
+  b5: { from: "Zeynep", text: "Zeynep dolu saati kapatmak istiyor." },
 };
 
 const FEEDBACK = {
-  b3: { from: "Ayşe", text: "Randevumu iptal etmek istedim ama düğmeye basınca hiçbir şey olmadı." },
-  b4: { from: "Mert", text: "Murat’taki 14:00 randevumu iptal ettim ama arkadaşım o saati hâlâ dolu görüyor." },
-  b5: { from: "Zeynep", text: "Yarın 11:00 boştu ama uygulama randevu vermedi." },
+  b3: { from: "Ayşe", text: "Düğmeye bastım, bir şey olmadı." },
+  b4: { from: "Mert", text: "İptal ettim, saat hâlâ dolu görünüyor." },
+  b5: { from: "Zeynep", text: "11:00 boştu ama randevu alamadım." },
 };
 
 const EXAMPLES = {
   b1start: [
-    "Adı Defne Saç Stüdyosu olsun, saç kesimi ve fön için randevu alınsın.",
-    "Adı Nehir Kuaför olsun; saç kesimi, boya ve bakım olsun, sıcak kiremit tonunda görünsün.",
+    "Defne, kesim ve fön",
+    "Nehir, kiremit",
   ],
   b1more: ["Boya ve bakım ekle", "Kiremit tonuna geç"],
-  b3: ["İptal düğmesi ekle, müşteri randevusunu silebilsin."],
-  b3fix: ["İptal düğmesine basınca randevu silinmiyor, düzelt"],
-  b4: ["Randevu alırken Murat veya Ece seçilebilsin."],
-  b4fix: ["İptal ettiğim saat hâlâ dolu görünüyor, düzelt"],
-  b5: ["Aynı kuaförde dolu saate ikinci randevu yazılmasın."],
-  b5fix: ["Boş saate de randevu alınamıyor, düzelt"],
+  b3: ["İptal ekle"],
+  b3fix: ["Düğme bozuk"],
+  b4: ["Personel seçimi ekle"],
+  b4fix: ["Saat boşalmıyor"],
+  b5: ["Saatler çakışmasın"],
+  b5fix: ["11:00 açılmıyor"],
+};
+
+const CHIP_SETUP = {
+  "Defne, kesim ve fön": "Adı Defne, kesim ve fön",
+  "Nehir, kiremit": "Adı Nehir, kiremit",
 };
 
 function hasOwn(object, key) {
@@ -262,7 +268,8 @@ function isOutOfScope(text) {
 }
 
 function parseSetup(text, salon) {
-  const raw = String(text || "").trim();
+  const typed = String(text || "").trim();
+  const raw = CHIP_SETUP[typed] || typed;
   const result = {
     ok: false,
     name: "",
@@ -396,6 +403,8 @@ function createGame(options) {
     lastBooked: null,
     refuse: "",
     brokenTaps: 0,
+    needsFix: false,
+    nameFresh: false,
     triedBusy: false,
     triedFree: false,
     checkedSlot: false,
@@ -436,6 +445,8 @@ function createGame(options) {
 
   function markBroken() {
     state.brokenTaps += 1;
+    state.needsFix = true;
+    state.phase = "fixing";
     if (state.brokenTaps >= 2) state.whisper = WHISPER;
     const hint = state.chapter === "b3" ? EXAMPLES.b3fix[0]
       : state.chapter === "b4" ? EXAMPLES.b4fix[0]
@@ -464,6 +475,7 @@ function createGame(options) {
       state.salon = applySetup(state.salon, parsed);
       state.confirm = setupMessage(parsed, state.salon);
       state.updateFlash = true;
+      state.nameFresh = !!parsed.name;
       emit();
       return true;
     }
@@ -480,6 +492,7 @@ function createGame(options) {
       if (state.features.cancel && !state.features.cancelWorks && (wantsFix(raw) || wantsCancel(raw))) {
         state.features.cancelWorks = true;
         state.phase = "try";
+        state.needsFix = false;
         state.confirm = COPY.b3fixed;
         state.hint = "";
         state.whisper = "";
@@ -502,6 +515,8 @@ function createGame(options) {
       if (state.features.stylists && !state.features.cancelFreesSlot && (wantsFix(raw) || /dolu/.test(fold(raw)))) {
         state.features.cancelFreesSlot = true;
         state.ghosts = [];
+        state.needsFix = false;
+        state.phase = "try";
         state.confirm = COPY.b4fixed;
         state.hint = "";
         state.whisper = "";
@@ -523,6 +538,8 @@ function createGame(options) {
     if (state.chapter === "b5") {
       if (state.features.chair === "broken" && (wantsFix(raw) || /boş|bos|11:00/.test(fold(raw)))) {
         state.features.chair = "fixed";
+        state.needsFix = false;
+        state.phase = "try";
         state.confirm = COPY.b5fixed;
         state.hint = "";
         state.whisper = "";
@@ -633,7 +650,10 @@ function createGame(options) {
     state.bookings.push(booking);
     state.lastBooked = booking;
     state.refuse = "";
-    if (state.chapter === "b2") state.firstBooking = true;
+    if (state.chapter === "b2") {
+      state.firstBooking = true;
+      state.salonTab = "mine";
+    }
     emit();
     return true;
   }
@@ -732,7 +752,7 @@ function createGame(options) {
   function resume() {
     if (state.phase !== "feedback") return false;
     state.feedback = null;
-    state.phase = "try";
+    state.phase = state.needsFix ? "fixing" : "try";
     state.noteFolded = true;
     emit();
     return true;
@@ -755,6 +775,8 @@ function createGame(options) {
     state.features.stylists = true;
     state.features.cancelFreesSlot = true;
     state.features.chair = "fixed";
+    state.refuse = "";
+    state.pick = { service: state.salon.services[0] ? state.salon.services[0].name : "", time: "", name: "", stylist: "Murat" };
     emit();
     return true;
   }
@@ -777,6 +799,8 @@ function createGame(options) {
     state.triedFree = false;
     state.cancelledOnce = false;
     state.checkedSlot = false;
+    state.needsFix = false;
+    state.nameFresh = false;
     emit();
     return true;
   }
@@ -851,6 +875,11 @@ function mountApp(doc) {
   }
 
   function guideCopy(s) {
+    if (s.phase === "feedback") {
+      if (s.chapter === "b4") return COPY.lockB4;
+      if (s.chapter === "b5") return COPY.lockB5;
+      return COPY.lockB3;
+    }
     if (s.chapter === "b1") return s.salon.ready ? COPY.b1ready : COPY.b1empty;
     if (s.chapter === "b2") return s.firstBooking ? COPY.b2after : COPY.b2before;
     if (s.chapter === "b3") return s.features.cancelWorks ? COPY.b3fixed : (s.phase === "direct" ? COPY.b3direct : COPY.b3try);
@@ -861,9 +890,9 @@ function mountApp(doc) {
   }
 
   function stepLabel(s) {
-    if (s.chapter === "final") return "Tamamlandı";
-    const n = { b1: 1, b2: 2, b3: 3, b4: 4, b5: 5 }[s.chapter] || 1;
-    return n + " / 5";
+    if (s.chapter === "final") return "Hazır";
+    if (s.chapter === "b1") return "Kuruluyor";
+    return "Deniyorsun";
   }
 
   function renderSalon(s) {
@@ -871,27 +900,22 @@ function mountApp(doc) {
     const frame = byId("salon-frame");
     frame.dataset.salonColor = s.salon.color || "adacayi";
     frame.dataset.empty = s.salon.ready ? "false" : "true";
-    frame.classList.toggle("is-updating", !!s.updateFlash);
     root.replaceChildren();
 
     const head = el("div", "salon-head");
-    const mono = (s.salon.ready && s.salon.name ? s.salon.name : "S").trim().charAt(0).toLocaleUpperCase("tr-TR");
-    head.append(el("span", "salon-mono", mono), el("span", "salon-name" + (s.salon.ready ? "" : " is-placeholder"), s.salon.ready ? s.salon.name : "Salonunun Adı"));
+    const name = el("span", "salon-name" + (s.salon.ready ? "" : " is-placeholder") + (s.nameFresh ? " is-fresh" : ""), s.salon.ready ? s.salon.name : "Salonun");
+    head.append(name);
     root.append(head);
 
     if (!s.salon.ready) {
-      const empty = el("div", "salon-empty");
-      empty.append(el("h2", "", "Uygulaman burada oluşacak"), el("p", "", "Aşağıya salonunun adını, hizmetlerini veya istediğin renk tonunu yaz."));
-      const skel = el("div", "skel");
-      skel.append(el("span"), el("span"), el("span"), el("span"), el("span"));
-      root.append(empty, skel);
+      root.append(el("p", "phone-empty", "Adın burada görünecek."));
       return;
     }
 
     const showTabs = s.chapter !== "b1";
     if (showTabs) {
       const tabs = el("div", "salon-tabs");
-      [["book", "Randevu Al"], ["mine", "Randevularım (" + s.bookings.length + ")"]].forEach(([id, label]) => {
+      [["book", "Randevu Al"], ["mine", "Randevularım"]].forEach(([id, label]) => {
         const btn = el("button", "", label);
         btn.type = "button";
         btn.setAttribute("aria-selected", s.salonTab === id ? "true" : "false");
@@ -905,23 +929,24 @@ function mountApp(doc) {
     if (s.chapter === "b1" || s.salonTab === "book") renderBook(body, s);
     else renderMine(body, s);
     root.append(body);
+
+    if (s.chapter !== "b1" && s.salonTab === "book") {
+      const confirm = el("button", "salon-go", "Onayla");
+      confirm.type = "button";
+      confirm.dataset.action = "book";
+      if ((s.chapter === "b2" && !s.firstBooking) || s.freePlay) confirm.dataset.primary = "";
+      confirm.disabled = !(s.pick.service && s.pick.time && clipCustomer(s.pick.name) && (!s.features.stylists || s.pick.stylist));
+      root.append(confirm);
+    }
   }
 
   function renderBook(body, s) {
-    if (s.lastBooked && s.chapter !== "b1") {
-      const box = el("div", "confirm-box");
-      box.append(el("h2", "", "Randevun oluşturuldu"));
-      box.append(el("p", "", "İşlem: " + s.lastBooked.service + " (" + s.lastBooked.minutes + " dk)"));
-      box.append(el("p", "", "Zaman: Yarın, " + s.lastBooked.time));
-      box.append(el("p", "", "Müşteri: " + s.lastBooked.customer));
-      if (s.lastBooked.stylist) box.append(el("p", "", "Kuaför: " + s.lastBooked.stylist));
-      const mine = el("button", "btn btn-outline", "Randevularıma bak");
-      mine.type = "button";
-      mine.dataset.tab = "mine";
-      const again = el("button", "salon-quiet", "Yeni randevu al");
-      again.type = "button";
-      again.dataset.action = "again";
-      body.append(box, mine, again);
+    if (s.chapter === "b1") {
+      s.salon.services.forEach(service => {
+        const row = el("div", "svc");
+        row.append(el("span", "", service.name), el("span", "mins", service.minutes + " dk"));
+        body.append(row);
+      });
       return;
     }
 
@@ -939,39 +964,20 @@ function mountApp(doc) {
       body.append(grid);
     }
 
-    body.append(el("p", "salon-label", s.chapter === "b1" ? "Hangi işlem için randevu istersin?" : "İşlem"));
+    body.append(el("p", "salon-label", "İşlem"));
     s.salon.services.forEach(service => {
       const btn = el("button", "svc" + (s.pick.service === service.name ? " is-on" : ""));
       btn.type = "button";
       btn.dataset.service = service.name;
       btn.append(el("span", "", service.name), el("span", "mins", service.minutes + " dk"));
-      if (s.chapter === "b1") btn.disabled = true;
       body.append(btn);
     });
-
-    if (s.chapter === "b1") {
-      body.append(el("p", "salon-label", "Yarın için saat"));
-      const preview = el("div", "slot-grid");
-      ["11:00", "14:00", "16:30"].forEach((time, index) => {
-        const chip = el("button", "slot" + (index === 1 ? " is-on" : ""), time);
-        chip.type = "button";
-        chip.disabled = true;
-        preview.append(chip);
-      });
-      body.append(preview);
-      const go = el("button", "salon-go is-preview", "Randevuyu onayla");
-      go.type = "button";
-      go.disabled = true;
-      go.setAttribute("aria-disabled", "true");
-      body.append(go);
-      return;
-    }
 
     body.append(el("p", "salon-label", "Yarın için saat"));
     const slots = el("div", "slot-grid");
     game.times().forEach(time => {
       const busy = game.slotState(time, s.pick.stylist) === "busy";
-      const btn = el("button", "slot" + (s.pick.time === time ? " is-on" : "") + (busy ? " is-busy" : ""), busy ? time + " · Dolu" : time);
+      const btn = el("button", "slot" + (s.pick.time === time ? " is-on" : "") + (busy ? " is-busy" : ""), busy ? time + " Dolu" : time);
       btn.type = "button";
       btn.dataset.time = time;
       slots.append(btn);
@@ -995,12 +1001,6 @@ function mountApp(doc) {
     input.dataset.customer = "true";
     input.setAttribute("aria-label", "Adın");
     body.append(input);
-
-    const confirm = el("button", "salon-go", "Randevuyu onayla");
-    confirm.type = "button";
-    confirm.dataset.action = "book";
-    confirm.disabled = !(s.pick.service && s.pick.time && clipCustomer(s.pick.name) && (!s.features.stylists || s.pick.stylist));
-    body.append(confirm);
   }
 
   function renderMine(body, s) {
@@ -1011,7 +1011,7 @@ function mountApp(doc) {
     s.bookings.forEach(item => {
       const row = el("div", "book-row");
       row.append(el("strong", "", "Yarın · " + item.time));
-      row.append(el("span", "", item.service + " (" + item.minutes + " dk) — " + item.customer + (item.stylist ? " · " + item.stylist : "")));
+      row.append(el("span", "", item.service + " · " + item.customer + (item.stylist ? " · " + item.stylist : "")));
       if (s.features.cancel) {
         const btn = el("button", "btn-cancel", "İptal et");
         btn.type = "button";
@@ -1026,9 +1026,7 @@ function mountApp(doc) {
     const card = byId("share-card");
     card.dataset.salonColor = s.salon.color;
     card.replaceChildren();
-    const bar = el("div", "share-bar");
-    const mono = (s.salon.name || "S").trim().charAt(0).toLocaleUpperCase("tr-TR");
-    bar.append(el("span", "salon-mono", mono), el("span", "share-kicker", "Senin salonun"));
+    const bar = el("div", "share-bar", "Senin salonun");
     const body = el("div", "share-body");
     body.append(el("h2", "", s.salon.name));
     const list = el("ul", "share-services");
@@ -1037,13 +1035,18 @@ function mountApp(doc) {
       item.append(el("span", "", service.name), el("span", "", service.minutes + " dk"));
       list.append(item);
     });
-    body.append(list);
+    const habits = el("ul", "habits");
+    [
+      "Müşterilere açmadan önce kendi gözünle dene.",
+      "Yeni bir özellik eklenince eski işlerin hâlâ çalıştığına bak.",
+      "Bir kural koyunca hem kapanması gerekeni hem açık kalması gerekeni dene.",
+    ].forEach(line => habits.append(el("li", "", line)));
+    body.append(list, habits);
     card.append(bar, body);
   }
 
-  function fillExamples(host, lines, pair) {
+  function fillExamples(host, lines) {
     host.replaceChildren();
-    host.classList.toggle("is-pair", !!pair);
     lines.forEach(line => {
       const btn = el("button", "example", line);
       btn.type = "button";
@@ -1052,12 +1055,24 @@ function mountApp(doc) {
     });
   }
 
+  function setPrimary(node, on) {
+    if (!node) return;
+    if (on) node.setAttribute("data-primary", "");
+    else node.removeAttribute("data-primary");
+  }
+
+  let changeOpen = false;
+  let needOpen = false;
+
   function draw() {
     const s = game.state;
     const onCover = s.chapter === "cover";
+    const onLock = s.phase === "feedback";
     cover.hidden = !onCover;
     stage.hidden = onCover;
-    app.dataset.mode = onCover ? "cover" : "play";
+    app.dataset.mode = onCover ? "cover" : (onLock ? "lock" : "play");
+    const theme = doc.querySelector('meta[name="theme-color"]');
+    if (theme) theme.setAttribute("content", onCover ? "#FFDA4A" : (onLock ? "#17191F" : "#F4F5F7"));
     if (onCover) {
       byId("cover-title").focus({ preventScroll: true });
       return;
@@ -1071,92 +1086,141 @@ function mountApp(doc) {
 
     const title = byId("guide-title");
     title.textContent = keepLastWords(guideCopy(s));
-    const sub = byId("guide-sub");
-    if (s.chapter === "b2") {
-      sub.hidden = false;
-      sub.textContent = s.firstBooking ? COPY.b2afterSub : COPY.b2beforeSub;
-    } else sub.hidden = true;
+    title.hidden = !!s.freePlay;
+    byId("guide-sub").hidden = true;
 
     const whisper = byId("whisper");
-    whisper.hidden = !s.whisper;
+    whisper.hidden = !s.whisper || onLock;
     whisper.textContent = s.whisper || "";
 
-    const note = byId("note-card");
-    const showNote = (s.chapter === "b3" || s.chapter === "b4" || s.chapter === "b5") && s.phase !== "feedback" && !s.freePlay;
-    note.hidden = !showNote;
-    note.classList.toggle("is-folded", !!s.noteFolded);
-    if (showNote) {
-      byId("note-from").textContent = NOTES[s.chapter].from;
-      byId("note-text").textContent = NOTES[s.chapter].text;
+    const need = byId("need-line");
+    const showNeed = (s.chapter === "b3" || s.chapter === "b4" || s.chapter === "b5") && s.phase === "direct" && !s.freePlay;
+    need.hidden = !showNeed;
+    if (showNeed) {
+      byId("need-from").textContent = NOTES[s.chapter].from;
+      byId("need-text").hidden = true;
+      byId("need-text").textContent = "";
     }
 
     const feedback = byId("feedback-card");
-    feedback.hidden = s.phase !== "feedback";
-    byId("salon-frame").hidden = s.phase === "feedback" || (s.chapter === "final" && !s.freePlay);
+    feedback.hidden = !onLock;
+    const showPhone = !onLock && !(s.chapter === "final" && !s.freePlay) && s.phase !== "direct";
+    byId("salon-frame").hidden = !showPhone && !(s.chapter === "b1" || s.chapter === "b2" || s.freePlay);
+    if (s.phase === "direct") byId("salon-frame").hidden = true;
+    if (s.chapter === "b1" || s.chapter === "b2" || s.freePlay || s.phase === "try" || s.phase === "fixing") {
+      if (!onLock) byId("salon-frame").hidden = false;
+    }
     byId("final-panel").hidden = !(s.chapter === "final" && !s.freePlay);
-    if (s.phase === "feedback" && s.feedback) {
+    if (onLock && s.feedback) {
       byId("feedback-from").textContent = s.feedback.from;
       byId("feedback-text").textContent = s.feedback.text;
-      byId("feedback-avatar").textContent = (s.feedback.from || "M").trim().charAt(0).toLocaleUpperCase("tr-TR");
+      byId("feedback-card").querySelector(".phone").dataset.salonColor = s.salon.color || "adacayi";
     }
     if (!byId("salon-frame").hidden) renderSalon(s);
     if (s.chapter === "final" && !s.freePlay) renderShareCard(s);
 
     const confirm = byId("confirm-line");
-    confirm.hidden = !s.confirm;
+    confirm.hidden = !s.confirm || onLock || s.chapter === "final";
     confirm.textContent = s.confirm || "";
 
     const direct = byId("direct-tools");
+    const readyTools = byId("ready-tools");
+    const needTools = byId("need-tools");
     const tryTools = byId("try-tools");
     const primary = byId("primary-btn");
-    const b2hint = byId("b2-hint");
+    const shareBtn = byId("share-button");
+    const againBtn = byId("again-btn");
+    const restartBtn = byId("restart-btn");
+    const cardBtn = byId("card-btn");
     const drawer = byId("drawer");
-    drawer.hidden = s.phase === "feedback" || (s.chapter === "final" && !s.freePlay);
+    drawer.hidden = false;
 
-    const directing = s.chapter === "b1" || s.phase === "direct";
-    direct.hidden = !directing || s.freePlay;
-    tryTools.hidden = !(s.phase === "try" || s.phase === "fixing") || s.freePlay;
-    byId("change-box").hidden = s.phase !== "fixing";
-    b2hint.hidden = !(s.chapter === "b2" && !s.firstBooking);
+    direct.hidden = true;
+    readyTools.hidden = true;
+    needTools.hidden = true;
+    tryTools.hidden = true;
     primary.hidden = true;
+    shareBtn.hidden = true;
+    againBtn.hidden = true;
+    restartBtn.hidden = true;
+    cardBtn.hidden = true;
+    setPrimary(byId("apply-btn"), false);
+    setPrimary(byId("change-apply"), false);
+    setPrimary(primary, false);
 
-    if (s.chapter === "b1") {
-      byId("guide-input").placeholder = s.salon.ready ? "Başka ne değiştirelim?" : "Örn: Adı Defne, kesim ve fön, lacivert";
-      fillExamples(byId("examples"), s.salon.ready ? EXAMPLES.b1more : EXAMPLES.b1start, s.salon.ready);
-      if (s.salon.ready) {
-        primary.hidden = false;
-        primary.textContent = "Kendi elimle dene";
-        primary.dataset.go = "try";
-      }
-    } else if (s.phase === "direct") {
-      byId("guide-input").placeholder = "Ne ekleyelim?";
-      fillExamples(byId("examples"), EXAMPLES[s.chapter] || [], false);
-    }
-
-    if (s.phase === "try" || s.phase === "fixing") {
-      const lines = [];
-      if (s.hint) lines.push(s.hint);
-      fillExamples(byId("fix-examples"), lines, false);
+    if (onLock) {
       primary.hidden = false;
-      primary.textContent = "Müşterilere aç";
-      primary.dataset.go = "open";
-    }
-
-    if (s.chapter === "b2" && s.firstBooking) {
-      primary.hidden = false;
-      primary.textContent = "Salonuna yeni özellik ekle";
-      primary.dataset.go = "next";
+      primary.textContent = "Dön";
+      primary.dataset.go = "resume";
+      setPrimary(primary, true);
+      return;
     }
 
     if (s.freePlay) {
+      byId("card-btn").hidden = false;
+      return;
+    }
+
+    if (s.chapter === "b1" && !s.salon.ready) {
+      direct.hidden = false;
+      byId("guide-input").placeholder = "Adı Defne, kesim ve fön";
+      byId("apply-btn").textContent = "Kur";
+      fillExamples(byId("examples"), EXAMPLES.b1start);
+      setPrimary(byId("apply-btn"), true);
+    } else if (s.chapter === "b1" && s.salon.ready) {
+      readyTools.hidden = false;
+      byId("change-box").hidden = !changeOpen;
+      if (changeOpen) {
+        byId("change-apply").textContent = "Kur";
+        setPrimary(byId("change-apply"), true);
+      } else {
+        primary.hidden = false;
+        primary.textContent = "Dene";
+        primary.dataset.go = "try";
+        setPrimary(primary, true);
+      }
+    } else if (s.chapter === "b2" && !s.firstBooking) {
+      drawer.hidden = true;
+    } else if (s.chapter === "b2" && s.firstBooking) {
       primary.hidden = false;
-      primary.textContent = "Karta dön";
-      primary.dataset.go = "card";
+      primary.textContent = "Devam";
+      primary.dataset.go = "next";
+      setPrimary(primary, true);
+      againBtn.hidden = false;
+    } else if (s.phase === "direct") {
+      needTools.hidden = false;
+      byId("need-box").hidden = !needOpen;
+      if (needOpen) {
+        setPrimary(byId("need-apply"), true);
+      } else {
+        primary.hidden = false;
+        primary.textContent = "Ekle";
+        primary.dataset.go = "add";
+        setPrimary(primary, true);
+      }
+    } else if (s.phase === "try" || s.phase === "fixing") {
+      tryTools.hidden = false;
+      byId("fix-box").hidden = !s.needsFix;
+      if (s.needsFix) {
+        const lines = s.chapter === "b3" ? EXAMPLES.b3fix : s.chapter === "b4" ? EXAMPLES.b4fix : EXAMPLES.b5fix;
+        fillExamples(byId("fix-examples"), lines);
+      }
+      primary.hidden = false;
+      primary.textContent = "Aç";
+      primary.dataset.go = "open";
+      setPrimary(primary, true);
+    } else if (s.chapter === "final") {
+      primary.hidden = false;
+      primary.textContent = "Kullan";
+      primary.dataset.go = "use";
+      setPrimary(primary, true);
+      shareBtn.hidden = false;
+      restartBtn.hidden = false;
     }
 
     if (s.updateFlash) {
       if (flashTimer) win.clearTimeout(flashTimer);
-      flashTimer = win.setTimeout(() => { s.updateFlash = false; byId("salon-frame").classList.remove("is-updating"); }, UPDATE_MS);
+      flashTimer = win.setTimeout(() => { s.updateFlash = false; s.nameFresh = false; }, UPDATE_MS);
     }
   }
 
@@ -1166,7 +1230,7 @@ function mountApp(doc) {
     const share = byId("share");
     let mode = win.isSecureContext && win.navigator && typeof win.navigator.share === "function" ? "share" : "copy";
     let pending = false;
-    const paint = () => { button.textContent = mode === "share" ? "Kartı paylaş" : "Metni kopyala"; };
+    const paint = () => { button.textContent = "Paylaş"; };
     paint();
     button.addEventListener("click", event => {
       if (!accepts(event) || pending || !game) return;
@@ -1209,6 +1273,14 @@ function mountApp(doc) {
   function syncApply() {
     byId("apply-btn").disabled = !byId("guide-input").value.trim();
     byId("change-apply").disabled = !byId("change-input").value.trim();
+    byId("need-apply").disabled = !byId("need-input").value.trim();
+    byId("fix-apply").disabled = !byId("fix-input").value.trim();
+  }
+
+  function featureLine(chapter) {
+    if (chapter === "b3") return "İptal ekle";
+    if (chapter === "b4") return "Personel seçimi ekle";
+    return "Saatler çakışmasın";
   }
 
   cover.querySelector("[data-intro-start]").addEventListener("click", event => {
@@ -1226,6 +1298,8 @@ function mountApp(doc) {
       game.applyInstruction(t.dataset.example);
       byId("guide-input").value = "";
       byId("change-input").value = "";
+      byId("need-input").value = "";
+      byId("fix-input").value = "";
       syncApply();
       return;
     }
@@ -1238,16 +1312,33 @@ function mountApp(doc) {
     if (t.dataset.action === "apply-change") {
       game.applyInstruction(byId("change-input").value);
       byId("change-input").value = "";
+      changeOpen = false;
+      syncApply();
+      draw();
+      return;
+    }
+    if (t.dataset.action === "apply-need") {
+      game.applyInstruction(byId("need-input").value);
+      byId("need-input").value = "";
+      needOpen = false;
       syncApply();
       return;
     }
-    if (t.dataset.action === "open-change") { game.openChange(); return; }
-    if (t.dataset.action === "resume") { game.resume(); return; }
-    if (t.dataset.action === "use-app") { game.useApp(); return; }
-    if (t.dataset.action === "restart") { game.restart(); settle(); return; }
+    if (t.dataset.action === "apply-fix") {
+      game.applyInstruction(byId("fix-input").value);
+      byId("fix-input").value = "";
+      syncApply();
+      return;
+    }
+    if (t.dataset.action === "open-change") { changeOpen = !changeOpen; draw(); return; }
+    if (t.dataset.action === "open-need") { needOpen = !needOpen; draw(); return; }
+    if (t.dataset.action === "resume" || t.dataset.go === "resume") { game.resume(); return; }
+    if (t.dataset.action === "use-app" || t.dataset.go === "use") { game.useApp(); return; }
+    if (t.dataset.action === "restart") { changeOpen = false; needOpen = false; game.restart(); settle(); return; }
     if (t.dataset.go === "try") { game.goTry(); settle(); byId("guide-title").focus({ preventScroll: true }); return; }
     if (t.dataset.go === "next") { game.nextFeature(); settle(); byId("guide-title").focus({ preventScroll: true }); return; }
     if (t.dataset.go === "open") { game.openToCustomers(); settle(); return; }
+    if (t.dataset.go === "add") { game.applyInstruction(featureLine(game.state.chapter)); settle(); return; }
     if (t.dataset.go === "card") { game.state.freePlay = false; game.state.phase = "final"; draw(); return; }
     if (t.dataset.tab) { game.setTab(t.dataset.tab); return; }
     if (t.dataset.service) { game.pick("service", t.dataset.service); return; }
@@ -1255,29 +1346,23 @@ function mountApp(doc) {
     if (t.dataset.name) { game.pick("name", t.dataset.name); return; }
     if (t.dataset.stylist) { game.pick("stylist", t.dataset.stylist); return; }
     if (t.dataset.action === "book") { game.book(); return; }
-    if (t.dataset.action === "again") { game.state.lastBooked = null; game.state.salonTab = "book"; draw(); return; }
+    if (t.dataset.action === "again") { game.state.lastBooked = null; game.state.salonTab = "book"; game.state.firstBooking = true; draw(); return; }
     if (t.dataset.cancel) { game.cancel(t.dataset.cancel); return; }
   });
 
   stage.addEventListener("input", event => {
-    if (event.target.id === "guide-input" || event.target.id === "change-input") syncApply();
+    if (["guide-input", "change-input", "need-input", "fix-input"].indexOf(event.target.id) !== -1) syncApply();
     if (event.target.dataset.customer && game) game.state.pick.name = clipCustomer(event.target.value);
   });
 
   stage.addEventListener("keydown", event => {
     if (event.key !== "Enter") return;
-    if (event.target.id === "guide-input") {
-      event.preventDefault();
-      game.applyInstruction(byId("guide-input").value);
-      byId("guide-input").value = "";
-      syncApply();
-    }
-    if (event.target.id === "change-input") {
-      event.preventDefault();
-      game.applyInstruction(byId("change-input").value);
-      byId("change-input").value = "";
-      syncApply();
-    }
+    const map = { "guide-input": "apply", "change-input": "apply-change", "need-input": "apply-need", "fix-input": "apply-fix" };
+    const action = map[event.target.id];
+    if (!action) return;
+    event.preventDefault();
+    const btn = stage.querySelector('[data-action="' + action + '"]');
+    if (btn) btn.click();
   });
 
   game = createGame({ onChange: draw });
