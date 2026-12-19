@@ -220,7 +220,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await apply("iptal tuşu ekle");
     await tap("#primary-btn");
     await page.waitForSelector("#feedback-card:not([hidden])");
-    await check("b3-geri", "05b-b3-geri");
+    await check("b3-geri", "05b-kilit");
     await tap("[data-action=resume]");
     await apply("İptal düğmesine basınca randevu silinmiyor, düzelt");
     await tap("#primary-btn");

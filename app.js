@@ -886,9 +886,10 @@ function mountApp(doc) {
         preview.append(chip);
       });
       body.append(preview);
-      const go = el("button", "salon-go", "Saat seçmeye geç");
+      const go = el("button", "salon-go is-preview", "Randevuyu onayla");
       go.type = "button";
       go.disabled = true;
+      go.setAttribute("aria-disabled", "true");
       body.append(go);
       return;
     }
