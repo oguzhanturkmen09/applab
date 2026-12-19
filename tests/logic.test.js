@@ -99,6 +99,55 @@ test("B1 özel salon adı, tırnak ve unvan yakalanır", () => {
   assert.ok(A.extractSalonName("Adı Defne Saç Stüdyosu olsun").length <= 28);
 });
 
+test("B1 doğal salon adı olsun olmadan ve genel unvan tek başına değil", () => {
+  assert.strictEqual(A.extractSalonName("Kadın kuaförü açıyorum, adı Melis"), "Melis");
+  assert.strictEqual(A.extractSalonName("Adı Defne, kesim ekle"), "Defne");
+  assert.strictEqual(A.extractSalonName("İsmi Nehir"), "Nehir");
+  assert.strictEqual(A.extractSalonName("Salonun adı Lale"), "Lale");
+  assert.strictEqual(A.extractSalonName("Benim adım Ahmet, erkek kuaförüyüm"), "Ahmet");
+  assert.strictEqual(A.extractSalonName("Kadın kuaförü"), "");
+  assert.strictEqual(A.extractSalonName("Erkek kuaförü"), "");
+});
+
+test("B1 yeni renk tonları ve eşanlamlılar", () => {
+  assert.strictEqual(A.extractColor("Mavi olsun"), "gece");
+  assert.strictEqual(A.extractColor("Mor olsun"), "murdu");
+  assert.strictEqual(A.extractColor("Siyah olsun"), "komur");
+  assert.ok(A.COLORS.murdu && A.COLORS.komur);
+});
+
+test("B1 saç sakal yıkama ve olumsuzlama ile karma düzenleme", () => {
+  const setup = A.parseSetup("Benim adım Ahmet, erkek kuaförüyüm, saç sakal yıkama", { name: "", color: "adacayi", services: [], ready: false });
+  assert.ok(setup.ok);
+  assert.strictEqual(setup.name, "Ahmet");
+  const names = setup.add.map(s => s.name);
+  assert.ok(names.includes("Saç Kesimi"));
+  assert.ok(names.includes("Sakal"));
+  assert.ok(names.includes("Yıkama"));
+  const game = newGame();
+  setupSalon(game);
+  game.applyInstruction("boya ekle");
+  game.applyInstruction("Boya istemiyorum, bakım olsun");
+  assert.ok(!game.state.salon.services.some(s => s.name === "Boya"));
+  assert.ok(game.state.salon.services.some(s => s.name === "Bakım"));
+  setupSalon(newGame());
+  const swap = newGame();
+  setupSalon(swap);
+  swap.applyInstruction("Fönü çıkar, röfle ekle");
+  assert.ok(!swap.state.salon.services.some(s => /Fön/.test(s.name)));
+  assert.ok(swap.state.salon.services.some(s => s.name === "Röfle"));
+});
+
+test("B1 kapsam dışı çalışma saati ve yönlendirici mesajlar", () => {
+  const hours = A.parseSetup("Pazarları kapalı olsun, sabah 9 akşam 8", { ready: false, services: [] });
+  assert.strictEqual(hours.ok, false);
+  assert.strictEqual(hours.outOfScope, true);
+  assert.strictEqual(hours.message, A.OUT_OF_SCOPE);
+  const vague = A.parseSetup("şunu bir düzenle", { ready: false, services: [] });
+  assert.strictEqual(vague.ok, false);
+  assert.ok(vague.message.includes("kesim, boya, yıkama"));
+});
+
 test("B1 açık uçlu hizmet, süre ve fiyatın yok sayılması", () => {
   const services = A.extractServices("saç kesimi 50 dk, keratin bakımı ekle ve ombre 1 saat");
   const names = services.map(s => s.name);
@@ -273,9 +322,19 @@ test("ilerleme geri gitmez, finalde karne yok, paylaşım metni salon adını ta
 
 test("özellik cümleleri benzer anlamda tetiklenir", () => {
   assert.ok(A.wantsCancel("iptal tuşu ekle"));
-  assert.ok(A.wantsCancel("randevu silinsin"));
-  assert.ok(A.wantsStylist("kuaför seçimi olsun"));
-  assert.ok(A.wantsChair("aynı saate iki kişi yazılmasın"));
+  assert.ok(A.wantsCancel("Müşteri randevusunu geri alabilsin"));
+  assert.ok(A.wantsStylist("Personel seçimi ekle"));
+  assert.ok(A.wantsChair("Saatler çakışmasın"));
+  assert.ok(A.wantsFix("Düğme bozuk"));
+  assert.ok(A.wantsFix("Saat boşalmıyor"));
+  assert.ok(A.wantsFix("11:00 açılmıyor"));
+});
+
+test("paylaşım metni dürüst kur ve dene vaadi", () => {
+  const game = newGame();
+  setupSalon(game);
+  assert.match(A.shareMessage(game.state.salon), /kurup test ettim/);
+  assert.ok(!A.shareMessage(game.state.salon).includes("sözlerimle"));
 });
 
 test("statik kurallar: Object.hasOwn ve :has() yok, dış ağ yok, 3 dosya", () => {

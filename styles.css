@@ -447,6 +447,16 @@ h1[tabindex="-1"]:focus { outline: none; }
   --salon-soft: #E8EEF5;
   --salon-line: #C9D5E4;
 }
+.salon-frame[data-salon-color="murdu"] {
+  --salon: #6B2D5C;
+  --salon-soft: #F3E8F0;
+  --salon-line: #DBC9D6;
+}
+.salon-frame[data-salon-color="komur"] {
+  --salon: #211D2A;
+  --salon-soft: #ECEAEE;
+  --salon-line: #D4D0D8;
+}
 .salon-head { background: var(--salon); }
 .salon-name.is-placeholder { color: rgba(255, 255, 255, 0.82); }
 .salon-app {
@@ -611,6 +621,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 .share-card[data-salon-color="adacayi"] { --salon: #1F6F54; }
 .share-card[data-salon-color="kiremit"] { --salon: #B84A39; }
 .share-card[data-salon-color="gece"] { --salon: #1E3A5F; }
+.share-card[data-salon-color="murdu"] { --salon: #6B2D5C; }
+.share-card[data-salon-color="komur"] { --salon: #211D2A; }
 .share-bar { background: var(--night); }
 .share-kicker {
   font-size: 12px;

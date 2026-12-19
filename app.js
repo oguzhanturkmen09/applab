@@ -11,14 +11,23 @@ const COLORS = {
   adacayi: { id: "adacayi", label: "Adaçayı", hex: "#1F6F54" },
   kiremit: { id: "kiremit", label: "Kiremit", hex: "#B84A39" },
   gece: { id: "gece", label: "Gece Laciverti", hex: "#1E3A5F" },
+  murdu: { id: "murdu", label: "Mürdüm", hex: "#6B2D5C" },
+  komur: { id: "komur", label: "Kömür", hex: "#211D2A" },
 };
 
 const KNOWN_SERVICES = [
+  { keys: ["cilt bakımı", "cilt bakimi"], name: "Cilt Bakımı", minutes: 60 },
+  { keys: ["çocuk kesimi", "cocuk kesimi"], name: "Çocuk Kesimi", minutes: 30 },
   { keys: ["saç kesimi", "sac kesimi", "kesim"], name: "Saç Kesimi", minutes: 45 },
   { keys: ["fön şekillendirme", "fön", "fon", "şekillendirme"], name: "Fön & Şekillendirme", minutes: 30 },
   { keys: ["boya"], name: "Boya", minutes: 90 },
   { keys: ["bakım", "bakim"], name: "Bakım", minutes: 60 },
   { keys: ["sakal"], name: "Sakal", minutes: 30 },
+  { keys: ["yıkama", "yikama"], name: "Yıkama", minutes: 15 },
+  { keys: ["röfle", "rofle"], name: "Röfle", minutes: 90 },
+  { keys: ["perma"], name: "Perma", minutes: 90 },
+  { keys: ["ağda", "agda"], name: "Ağda", minutes: 30 },
+  { keys: ["makyaj"], name: "Makyaj", minutes: 45 },
   { keys: ["manikür", "manikur"], name: "Manikür", minutes: 45 },
   { keys: ["pedikür", "pedikur"], name: "Pedikür", minutes: 45 },
   { keys: ["kaş", "kas"], name: "Kaş", minutes: 30 },
@@ -28,6 +37,8 @@ const KNOWN_SERVICES = [
   { keys: ["gelin başı", "gelin basi"], name: "Gelin Başı", minutes: 90 },
 ];
 
+const GENERIC_SALON_NAMES = /^(kadın kuaförü?|kadin kuaforu?|erkek kuaförü?|erkek kuaforu?|güzellik salonu|guzellik salonu)$/u;
+
 const TIMES_DEFAULT = ["11:00", "12:30", "14:00", "15:30", "17:00", "18:30"];
 const TIMES_B5 = ["10:30", "11:00", "12:30", "14:00", "15:30", "17:00"];
 const SAMPLE_NAMES = ["Selin", "Kerem", "Deniz"];
@@ -35,11 +46,12 @@ const STYLISTS = ["Murat", "Ece"];
 const BUSY_B5 = "10:30";
 const FREE_B5 = "11:00";
 
-const OUT_OF_SCOPE = "Bu ilk adımda salon adı, işlemler ve renk tonunu kuruyoruz; diğer özellikleri sıradaki adımlarda ekleyeceğiz.";
+const OUT_OF_SCOPE = "Çalışma saati, bildirim veya ödeme bu demoda yok; şu an salon adı, işlemler ve renk tonunu ayarlayabilirsin.";
+const UNRECOGNIZED_SETUP = "Bu adımda salon adı, işlemler (ör. kesim, boya, yıkama) ve renk tonu ayarlanıyor; örnek cümlelerden birine dokunabilir ya da bu üçünden birini yazabilirsin.";
 const WHISPER = "Beklediğin gibi çalışmadıysa aşağıdan düzeltmesini isteyebilirsin.";
 
 const COPY = {
-  b1empty: "Salonunun nasıl olmasını istediğini söyle.",
+  b1empty: "Salonunun adını, işlemlerini ve rengini yaz.",
   b1ready: "Uygulaman şekillendi. İstersen yeni bir şey söyle ya da dene.",
   b2before: "Uygulaman hazır. Müşteri gibi ilk randevunu al.",
   b2beforeSub: "Aşağıdaki ekrana doğrudan dokunarak kendi elinle dene.",
@@ -129,45 +141,90 @@ function knownService(token) {
   return null;
 }
 
+function isGenericSalonLabel(name) {
+  return GENERIC_SALON_NAMES.test(fold(name));
+}
+
 function extractSalonName(raw) {
   const text = String(raw || "").trim();
   const quoted = text.match(/[“"']([^“"']{2,28})[”"']/);
   if (quoted) return clipName(quoted[1]);
+  const salonLabel = text.match(/salonun\s+ad[ıi]\s+([A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü0-9\s]{0,24}?)(?:\s+olsun|,|$)/i);
+  if (salonLabel) return clipName(salonLabel[1]);
+  const myName = text.match(/benim\s+ad[ıi]m\s+([A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü]{0,22}?)(?:\s*,|,|$)/i);
+  if (myName) return clipName(myName[1]);
   const named = text.match(/ad[ıi]\s+(.+?)\s+olsun/i);
   if (named) return clipName(named[1]);
+  const foldText = fold(text);
+  const ismiFold = foldText.match(/\bismi\s+([a-zçğıöşü][a-zçğıöşü\s]{0,22}?)(?:\s+olsun|,|$|\s+ve\s+)/);
+  if (ismiFold) return clipName(titleCaseTr(ismiFold[1]));
+  const adShortFold = foldText.match(/ad[ıi]\s+([a-zçğıöşü][a-zçğıöşü0-9\s]{0,22}?)(?=\s*,|\s+olsun|\s*$|\s+ve\s+)/);
+  if (adShortFold) return clipName(titleCaseTr(adShortFold[1]));
   const titled = text.match(/([A-Za-zÇĞİÖŞÜçğıöşü0-9][A-Za-zÇĞİÖŞÜçğıöşü0-9\s]{1,26}?)\s+(Kuaför|Kuaförü|Salon|Salonu|Stüdyo|Stüdyosu|Berber)\b/);
-  if (titled) return clipName(titled[1] + " " + titled[2].replace(/ü$/, "ü").replace(/u$/, "u"));
+  if (titled) {
+    const full = clipName(titled[1] + " " + titled[2]);
+    if (!isGenericSalonLabel(full)) return full;
+  }
   const titledFold = fold(text).match(/([a-zçğıöşü0-9][a-zçğıöşü0-9\s]{1,26}?)\s+(kuaför|kuafor|salon|stüdyo|studyo|berber)\b/);
   if (titledFold) {
     const kind = { kuafor: "Kuaför", kuaför: "Kuaför", salon: "Salon", studyo: "Stüdyo", stüdyo: "Stüdyo", berber: "Berber" }[titledFold[2]] || titleCaseTr(titledFold[2]);
-    return clipName(titleCaseTr(titledFold[1]) + " " + kind);
+    const full = clipName(titleCaseTr(titledFold[1]) + " " + kind);
+    if (!isGenericSalonLabel(full)) return full;
   }
   return "";
 }
 
 function extractColor(text) {
   const folded = fold(text);
-  if (/(kiremit|sıcak|sicak|turuncu)/.test(folded)) return "kiremit";
-  if (/(lacivert|gece|modern|koyu)/.test(folded)) return "gece";
-  if (/(yeşil|yesil|doğal|dogal|ferah|adaçayı|adacayi)/.test(folded)) return "adacayi";
+  if (/(mor|mürdüm|murdum|lila|eflatun|pembe|gül|gul)/.test(folded)) return "murdu";
+  if (/(siyah|kömür|komur|antrasit|sade|minimal|monokrom)/.test(folded)) return "komur";
+  if (/(kiremit|sıcak|sicak|turuncu|bordo|kırmızı|kirmizi|kahve)/.test(folded)) return "kiremit";
+  if (/(mavi|lacivert|gece|indigo|modern|koyu)/.test(folded)) return "gece";
+  if (/(yeşil|yesil|adaçayı|adacayi|doğal|dogal|ferah|mint)/.test(folded)) return "adacayi";
   return "";
+}
+
+function pushRemoval(removals, token) {
+  const trimmed = String(token || "").replace(/^(ve|ile)\s+/, "").trim();
+  if (!trimmed || trimmed.length < 2) return;
+  if (removals.indexOf(trimmed) === -1) removals.push(trimmed);
 }
 
 function extractRemovals(text) {
   const folded = fold(text);
   const removals = [];
-  const pattern = /([a-zçğıöşü0-9 &]+?)(?:['’]?[ıiuünyaei])?\s+(kaldır|kaldir|çıkar|cikar|sil)/g;
   let match;
-  while ((match = pattern.exec(folded))) {
-    const token = match[1].replace(/^(ve|ile)\s+/, "").trim();
-    if (token && token.length > 1) removals.push(token);
-  }
+  const pattern = /([a-zçğıöşü0-9 &]+?)(?:['’]?[ıiuünyaei])?\s+(kaldır|kaldir|çıkar|cikar|sil)/g;
+  while ((match = pattern.exec(folded))) pushRemoval(removals, match[1]);
+  const negPatterns = [
+    /([a-zçğıöşü0-9 &]+?)\s+istemiyorum/g,
+    /([a-zçğıöşü0-9 &]+?)\s+olmasın/g,
+    /([a-zçğıöşü0-9 &]+?)\s+yok(?:\s|$|,)/g,
+    /([a-zçğıöşü0-9 &]+?)\s+hariç/g,
+    /([a-zçğıöşü0-9 &]+?)(?:['’]?[ıiuünyae])?\s+iptal\s+et/g,
+  ];
+  negPatterns.forEach(re => {
+    while ((match = re.exec(folded))) pushRemoval(removals, match[1]);
+  });
   return removals;
 }
 
+function stripRemovalPhrases(text) {
+  let folded = fold(text);
+  folded = folded.replace(/([a-zçğıöşü0-9 &]+?)(?:['’]?[ıiuünyaei])?\s+(kaldır|kaldir|çıkar|cikar|sil)/g, " ");
+  folded = folded.replace(/([a-zçğıöşü0-9 &]+?)\s+istemiyorum/g, " ");
+  folded = folded.replace(/([a-zçğıöşü0-9 &]+?)\s+olmasın/g, " ");
+  folded = folded.replace(/([a-zçğıöşü0-9 &]+?)\s+yok(?:\s|$|,)/g, " ");
+  folded = folded.replace(/([a-zçğıöşü0-9 &]+?)\s+hariç/g, " ");
+  folded = folded.replace(/([a-zçğıöşü0-9 &]+?)(?:['’]?[ıiuünyae])?\s+iptal\s+et/g, " ");
+  return folded;
+}
+
 function extractServices(text) {
-  const folded = fold(text)
+  const folded = stripRemovalPhrases(text)
     .replace(/ad[ıi]\s+.+?\s+olsun/g, " ")
+    .replace(/salonun\s+ad[ıi]\s+[^,]+/g, " ")
+    .replace(/benim\s+ad[ıi]m\s+[^,]+/g, " ")
     .replace(/[“"'][^“"']+[”"']/g, " ")
     .replace(/\b\d+\s*(tl|lira)\b/g, " ")
     .replace(/(renk|ton|olsun|için|icin|randevu|alınsın|alinsin|görünsün|gorunsun|geç|gec)/g, " ");
@@ -183,10 +240,12 @@ function extractServices(text) {
   for (const item of KNOWN_SERVICES) {
     if (item.keys.some(key => folded.indexOf(key) !== -1)) add(item.name, duration || item.minutes);
   }
+  const hairOther = /(saç kesimi|sac kesimi|kesim|boya|röfle|rofle|perma|keratin|ombre|gelin|çocuk|cocuk|fön|fon|maşa|masa)/;
+  if (/(^|\s)(saç|sac)(\s|$)/.test(folded) && !hairOther.test(folded)) add("Saç Kesimi", duration || 45);
   const chunks = folded.split(/,| ve | ile /).map(part => part.replace(/[^a-zçğıöşü0-9\s]/g, " ").trim()).filter(Boolean);
   for (const chunk of chunks) {
     if (chunk.length < 3 || chunk.length > 28) continue;
-    if (/^(adı|adi|ekle|olsun|sıcak|sicak|kiremit|yeşil|yesil|doğal|dogal|ferah|koyu|lacivert|gece|modern|salon|kuaför|kuafor)$/.test(chunk)) continue;
+    if (/^(adı|adi|ekle|olsun|sıcak|sicak|kiremit|yeşil|yesil|doğal|dogal|ferah|koyu|lacivert|gece|modern|mavi|mor|siyah|salon|kuaför|kuafor|mint|lila)$/.test(chunk)) continue;
     if (knownService(chunk)) continue;
     if (KNOWN_SERVICES.some(item => item.keys.some(key => chunk.indexOf(key) !== -1))) continue;
     if (/(kaldır|çıkar|sms|ödeme|odeme|kapalı|kapali)/.test(chunk)) continue;
@@ -198,7 +257,8 @@ function extractServices(text) {
 }
 
 function isOutOfScope(text) {
-  return /(sms|whatsapp|ödeme|odeme|kapora|kapalı gün|kapali gun|pazar kapalı|instagram|harita|konum|bildirim)/.test(fold(text));
+  const folded = fold(text);
+  return /(sms|whatsapp|ödeme|odeme|kapora|kapalı gün|kapali gun|pazar|instagram|harita|konum|bildirim|çalışma saati|calisma saati|sabah\s*\d|akşam|aksam)/.test(folded);
 }
 
 function parseSetup(text, salon) {
@@ -219,7 +279,20 @@ function parseSetup(text, salon) {
   result.name = extractSalonName(raw);
   result.color = extractColor(raw);
   result.remove = extractRemovals(raw);
-  result.add = result.remove.length ? [] : extractServices(raw);
+  result.add = extractServices(raw);
+  if (result.remove.length) {
+    result.add = result.add.filter(item => {
+      const nameFold = fold(item.name);
+      return !result.remove.some(token => {
+        const t = fold(token);
+        return nameFold.indexOf(t) !== -1 || t.indexOf(nameFold) !== -1;
+      });
+    });
+  }
+  if (isOutOfScope(raw) && !result.name && !result.color) {
+    result.add = [];
+    result.remove = [];
+  }
   const scoped = result.name || result.color || result.add.length || result.remove.length;
   if (!scoped && isOutOfScope(raw)) {
     result.outOfScope = true;
@@ -227,7 +300,7 @@ function parseSetup(text, salon) {
     return result;
   }
   if (!scoped) {
-    result.message = "Bunu salon adı, işlem veya renk olarak okuyamadım. Örnek cümlelerden birine dokunabilir veya kendi cümleni yazabilirsin.";
+    result.message = UNRECOGNIZED_SETUP;
     return result;
   }
   result.ok = true;
@@ -268,26 +341,26 @@ function setupMessage(parsed, salon) {
   if (parsed.remove.length) bits.push("istenmeyen işlem çıkarıldı");
   if (parsed.color) bits.push(COLORS[parsed.color].label + " tonu uygulandı");
   let line = "✓ " + bits.join("; ") + ".";
-  if (parsed.outOfScope) line += " Diğer isteği sıradaki adımlara bıraktım.";
+  if (parsed.outOfScope) line += " " + OUT_OF_SCOPE;
   return line;
 }
 
 function wantsCancel(text) {
-  return /(iptal|silinsin|randevu sil|vazgeç|vazgec)/.test(fold(text));
+  return /(iptal|sil|vazgeç|vazgec|geri al|kaldır|kaldir)/.test(fold(text));
 }
 function wantsStylist(text) {
-  return /(kuaför seç|kuafor sec|murat|ece|çalışan seç|calisan sec|usta seç)/.test(fold(text));
+  return /(kuaför|kuafor|berber|personel|çalışan|calisan|usta|uzman|ekip|murat|ece|kim yapsın|kim yapsin|seçim|secim)/.test(fold(text));
 }
 function wantsChair(text) {
-  return /(tek koltuk|aynı saat|ayni saat|çift randevu|cift randevu|dolu saat|ikinci randevu|çakış|cakis|iki kişi|iki kisi)/.test(fold(text));
+  return /(koltuk|aynı saat|ayni saat|çift|cift|dolu saat|ikinci|çakış|cakis|iki kişi|iki kisi|üst üste|ust uste|doluysa|engelle|kapat|vermesin|yazılmasın|yazilmasin|olmasın|olmasin)/.test(fold(text));
 }
 function wantsFix(text) {
-  return /(düzelt|duzelt|çalışmıyor|calismiyor|silinmiyor|hâlâ dolu|hala dolu|alınamıyor|alinamiyor|boş saat|bos saat)/.test(fold(text));
+  return /(düzelt|duzelt|çalışmıyor|calismiyor|olmuyor|bozuk|hata|sorun|silinmiyor|silmiyor|kalkmıyor|kalkmiyor|hâlâ dolu|hala dolu|boşalmıyor|bosalmiyor|açılmıyor|acilmiyor|alınamıyor|alinamiyor|vermiyor|kapalı|kapali|boş saat|bos saat|çöz|coz|tamir)/.test(fold(text));
 }
 
 function shareMessage(salon) {
   const name = salon && salon.name ? salon.name : "salonum";
-  return "AppLab’de " + name + " için randevu uygulamamı sözlerimle kurdum.";
+  return "AppLab’de " + name + " için randevu uygulamamı kurup test ettim.";
 }
 
 function slotKey(time, stylist) {
@@ -1048,7 +1121,7 @@ function mountApp(doc) {
     primary.hidden = true;
 
     if (s.chapter === "b1") {
-      byId("guide-input").placeholder = s.salon.ready ? "Başka ne değiştirelim?" : "Örn: Adı Defne olsun, kesim ekle";
+      byId("guide-input").placeholder = s.salon.ready ? "Başka ne değiştirelim?" : "Örn: Adı Defne, kesim ve fön, lacivert";
       fillExamples(byId("examples"), s.salon.ready ? EXAMPLES.b1more : EXAMPLES.b1start, s.salon.ready);
       if (s.salon.ready) {
         primary.hidden = false;
