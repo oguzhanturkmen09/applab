@@ -496,7 +496,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .form-error { color: var(--bad); font-size: var(--text-callout); font-weight: 650; }
 .booking-form input[aria-invalid=true] { box-shadow: inset 0 0 0 2px var(--bad); }
 .booking-form input:focus { border-color: var(--app); outline: 3px solid var(--app-soft); outline-offset: 0; }
-.booking-form input::placeholder { color: #7A808B; opacity: 1; }
+.booking-form input::placeholder { color: #626873; opacity: 1; }
 
 /* Messages. Inside the app a message is a sender row and its text; only the morning lock screen
    keeps the system notification card. */
@@ -528,7 +528,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* A message that never arrived: what a customer would have written had the draft been live. */
 .notice-hypothetical { background: #F6F4F9; box-shadow: inset 0 1px var(--app-soft); }
-.notice-hypothetical .notice-avatar { background: #8A8496; }
+.notice-hypothetical .notice-avatar { background: #6F6A7B; }
 .notice-kind { color: var(--muted); font-size: var(--text-footnote); font-weight: 600; }
 
 .live-notice { display: grid; background: #FFFFFF; }
@@ -615,9 +615,9 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .log-row:enabled:active { background: #232631; }
 .log-row:focus-visible { outline-color: var(--marker); outline-offset: -3px; }
 
-.log-row[data-state=wrong] { background: #351D1C; box-shadow: inset 3px 0 #F07A70; color: #F5C3BE; }
+.log-row[data-state=wrong] { background: #351D1C; color: #F5C3BE; }
 .log-row[data-state=wrong] .log-event { color: #F5C3BE; }
-.log-row[data-state=correct] { background: #3A3214; box-shadow: inset 3px 0 var(--marker); color: #FFF1B8; }
+.log-row[data-state=correct] { background: #3A3214; color: #FFF1B8; }
 .log-row:disabled[data-state=idle] { opacity: 0.55; }
 
 /* Simulated app controls use the business colour. Decisions stay outside the phone. */
