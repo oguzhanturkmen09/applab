@@ -288,7 +288,9 @@ test("statik kurallar: Object.hasOwn ve :has() yok, dış ağ yok, 3 dosya", () 
   assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(js + html));
   assert.ok(!/url\(\s*["']?https?:/.test(css));
   assert.ok(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\b/.test(js));
-  assert.ok(!/@font-face/.test(css));
+  assert.ok(/font-family: "Jakarta"/.test(css) && /font-family: "Bricolage"/.test(css), "gömülü Jakarta ve Bricolage durmalı");
+  assert.ok(/--display: "Bricolage"/.test(css) && /--font: "Jakarta"/.test(css));
+  assert.ok(!/#F4F1EC|#1B4D3E/.test(css + html), "eski soluk palet kalmamalı");
   const refs = [...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)].map(m => m[1]).filter(r => !r.startsWith("data:"));
   assert.deepStrictEqual(refs.sort(), ["app.js", "styles.css"]);
 });

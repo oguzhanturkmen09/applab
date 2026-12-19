@@ -8,9 +8,9 @@ const NAME_LIMIT = 28;
 const CUSTOMER_LIMIT = 24;
 
 const COLORS = {
-  adacayi: { id: "adacayi", label: "Adaçayı", hex: "#3A5A40" },
-  kiremit: { id: "kiremit", label: "Kiremit", hex: "#A44A3F" },
-  gece: { id: "gece", label: "Gece Laciverti", hex: "#283845" },
+  adacayi: { id: "adacayi", label: "Adaçayı", hex: "#1F6F54" },
+  kiremit: { id: "kiremit", label: "Kiremit", hex: "#B84A39" },
+  gece: { id: "gece", label: "Gece Laciverti", hex: "#1E3A5F" },
 };
 
 const KNOWN_SERVICES = [
@@ -802,14 +802,15 @@ function mountApp(doc) {
     root.replaceChildren();
 
     const head = el("div", "salon-head");
-    head.append(el("span", "salon-dot"), el("span", "salon-name" + (s.salon.ready ? "" : " is-placeholder"), s.salon.ready ? s.salon.name : "Salonunun Adı"));
+    const mono = (s.salon.ready && s.salon.name ? s.salon.name : "S").trim().charAt(0).toLocaleUpperCase("tr-TR");
+    head.append(el("span", "salon-mono", mono), el("span", "salon-name" + (s.salon.ready ? "" : " is-placeholder"), s.salon.ready ? s.salon.name : "Salonunun Adı"));
     root.append(head);
 
     if (!s.salon.ready) {
       const empty = el("div", "salon-empty");
       empty.append(el("h2", "", "Uygulaman burada oluşacak"), el("p", "", "Aşağıya salonunun adını, hizmetlerini veya istediğin renk tonunu yaz."));
       const skel = el("div", "skel");
-      skel.append(el("span"), el("span"), el("span"));
+      skel.append(el("span"), el("span"), el("span"), el("span"), el("span"));
       root.append(empty, skel);
       return;
     }
@@ -854,7 +855,7 @@ function mountApp(doc) {
     if (s.refuse) body.append(el("p", "refuse", s.refuse));
 
     if (s.features.stylists) {
-      body.append(el("p", "salon-label", "Kuaför seç"));
+      body.append(el("p", "salon-label", "Kuaför"));
       const grid = el("div", "stylist-grid");
       STYLISTS.forEach(name => {
         const btn = el("button", "stylist" + (s.pick.stylist === name ? " is-on" : ""), name);
@@ -865,7 +866,7 @@ function mountApp(doc) {
       body.append(grid);
     }
 
-    body.append(el("p", "salon-label", s.chapter === "b1" ? "Hangi işlem için randevu istersin?" : "1. İşlem seç"));
+    body.append(el("p", "salon-label", s.chapter === "b1" ? "Hangi işlem için randevu istersin?" : "İşlem"));
     s.salon.services.forEach(service => {
       const btn = el("button", "svc" + (s.pick.service === service.name ? " is-on" : ""));
       btn.type = "button";
@@ -876,6 +877,15 @@ function mountApp(doc) {
     });
 
     if (s.chapter === "b1") {
+      body.append(el("p", "salon-label", "Yarın için saat"));
+      const preview = el("div", "slot-grid");
+      ["11:00", "14:00", "16:30"].forEach((time, index) => {
+        const chip = el("button", "slot" + (index === 1 ? " is-on" : ""), time);
+        chip.type = "button";
+        chip.disabled = true;
+        preview.append(chip);
+      });
+      body.append(preview);
       const go = el("button", "salon-go", "Saat seçmeye geç");
       go.type = "button";
       go.disabled = true;
@@ -883,7 +893,7 @@ function mountApp(doc) {
       return;
     }
 
-    body.append(el("p", "salon-label", "2. Yarın için saat seç"));
+    body.append(el("p", "salon-label", "Yarın için saat"));
     const slots = el("div", "slot-grid");
     game.times().forEach(time => {
       const busy = game.slotState(time, s.pick.stylist) === "busy";
@@ -894,7 +904,7 @@ function mountApp(doc) {
     });
     body.append(slots);
 
-    body.append(el("p", "salon-label", "3. Adın"));
+    body.append(el("p", "salon-label", "Adın"));
     const names = el("div", "name-grid");
     SAMPLE_NAMES.forEach(name => {
       const btn = el("button", "name-chip" + (s.pick.name === name ? " is-on" : ""), name);
@@ -942,16 +952,19 @@ function mountApp(doc) {
     const card = byId("share-card");
     card.dataset.salonColor = s.salon.color;
     card.replaceChildren();
-    const head = el("div", "vitrine-head");
-    head.append(el("span", "salon-dot"), el("span", "share-kicker", "Senin salonun"));
-    card.append(head, el("h2", "", s.salon.name));
+    const bar = el("div", "share-bar");
+    const mono = (s.salon.name || "S").trim().charAt(0).toLocaleUpperCase("tr-TR");
+    bar.append(el("span", "salon-mono", mono), el("span", "share-kicker", "Senin salonun"));
+    const body = el("div", "share-body");
+    body.append(el("h2", "", s.salon.name));
     const list = el("ul", "share-services");
     s.salon.services.forEach(service => {
       const item = el("li");
       item.append(el("span", "", service.name), el("span", "", service.minutes + " dk"));
       list.append(item);
     });
-    card.append(list);
+    body.append(list);
+    card.append(bar, body);
   }
 
   function fillExamples(host, lines, pair) {
@@ -1010,6 +1023,7 @@ function mountApp(doc) {
     if (s.phase === "feedback" && s.feedback) {
       byId("feedback-from").textContent = s.feedback.from;
       byId("feedback-text").textContent = s.feedback.text;
+      byId("feedback-avatar").textContent = (s.feedback.from || "M").trim().charAt(0).toLocaleUpperCase("tr-TR");
     }
     if (!byId("salon-frame").hidden) renderSalon(s);
     if (s.chapter === "final" && !s.freePlay) renderShareCard(s);
@@ -1033,7 +1047,7 @@ function mountApp(doc) {
     primary.hidden = true;
 
     if (s.chapter === "b1") {
-      byId("guide-input").placeholder = s.salon.ready ? "Başka ne ekleyelim veya değiştirelim?" : "Örn: Adı Defne olsun, saç kesimi ve fön ekle";
+      byId("guide-input").placeholder = s.salon.ready ? "Başka ne değiştirelim?" : "Örn: Adı Defne olsun, kesim ekle";
       fillExamples(byId("examples"), s.salon.ready ? EXAMPLES.b1more : EXAMPLES.b1start, s.salon.ready);
       if (s.salon.ready) {
         primary.hidden = false;

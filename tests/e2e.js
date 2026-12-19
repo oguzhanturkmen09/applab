@@ -159,13 +159,19 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await settled();
   }
 
-  await page.goto(base, { waitUntil: "load" });
-  await page.waitForSelector("#cover:not([hidden])");
-  await check("kapak", "01-kapak");
+    await page.goto(base, { waitUntil: "load" });
+    await page.evaluate(() => document.fonts && document.fonts.ready);
+    await page.waitForSelector("#cover:not([hidden])");
+    await check("kapak", "01-kapak");
 
   await tap("[data-intro-start]");
   await page.waitForSelector("#stage:not([hidden])");
-  await check("b1-bos", "02-b1-bos");
+    await check("b1-bos", "02-b1-bos");
+    const clipped = await page.evaluate(() => {
+      const input = document.getElementById("guide-input");
+      return input.scrollWidth > input.clientWidth + 1;
+    });
+    if (clipped) fail(label, "B1 yer tutucu kutuya sığmıyor");
 
   await tap("[data-example]");
   await check("b1-dolu", "03-b1-dolu");
@@ -214,7 +220,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await apply("iptal tuşu ekle");
     await tap("#primary-btn");
     await page.waitForSelector("#feedback-card:not([hidden])");
-    await check("b3-geri", shots ? "05b-b3-geri" : null);
+    await check("b3-geri", "05b-b3-geri");
     await tap("[data-action=resume]");
     await apply("İptal düğmesine basınca randevu silinmiyor, düzelt");
     await tap("#primary-btn");
@@ -267,7 +273,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   const plan = [];
   for (const size of sizes) {
     plan.push([size, "dikkatli", { shots: size[0] === 390 && size[1] === 844 }]);
-    plan.push([size, "erken", { shots: false }]);
+    plan.push([size, "erken", { shots: size[0] === 390 && size[1] === 844 }]);
   }
   plan.push([[390, 844], "dikkatli", { motion: "no-preference", shots: false }]);
   plan.push([[390, 844], "dikkatli", { storage: false, shots: false }]);

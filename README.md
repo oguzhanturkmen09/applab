@@ -18,7 +18,7 @@ Kullanıcının seçtiği renk yalnız iç salon uygulamasını (`data-salon-col
 
 ## Çalıştırma
 
-Klasörü statik sun, örneğin `python3 -m http.server 8000`, sonra [localhost](http://localhost:8000/) adresini aç. Yalnız `index.html`, `app.js` ve `styles.css` gerekir. Derleme, hesap, dış kütüphane ve üçüncü taraf isteği yoktur. Yazı tipi sistem sans-serif / SF Pro’dur. `Object.hasOwn` ve CSS `:has()` kullanılmaz. Azaltılmış hareket desteklenir.
+Klasörü statik sun, örneğin `python3 -m http.server 8000`, sonra [localhost](http://localhost:8000/) adresini aç. Yalnız `index.html`, `app.js` ve `styles.css` gerekir. Derleme, hesap, dış kütüphane ve üçüncü taraf isteği yoktur. [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) ve [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) stil dosyasına SIL Open Font License 1.1 ile gömülüdür. `Object.hasOwn` ve CSS `:has()` kullanılmaz. Azaltılmış hareket desteklenir.
 
 Sürüm: `2026-12-19-v5`. Salon adı, renk, müşteri adı ve yazılan cümleler tarayıcı deposuna yazılmaz. Depolama kapalıyken de çalışır.
 

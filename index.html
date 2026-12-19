@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F4F1EC">
+  <meta name="theme-color" content="#FFFAEF">
   <title>AppLab — Kendi salon uygulamanı sözlerinle kur</title>
-  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="%231B4D3E"/><rect x="8" y="9" width="16" height="14" rx="3" fill="%23F4F1EC"/><rect x="11" y="13" width="10" height="2" rx="1" fill="%231B4D3E"/><rect x="11" y="17" width="7" height="2" rx="1" fill="%23B85A3A"/></svg>'>
+  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="%2317191F"/><rect x="8" y="9" width="16" height="14" rx="3" fill="%23FFFAEF"/><rect x="11" y="13" width="10" height="2" rx="1" fill="%2317191F"/><rect x="11" y="17" width="7" height="2" rx="1" fill="%231E3A5F"/></svg>'>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -19,32 +19,30 @@
       </div>
 
       <div class="vitrine" aria-hidden="true">
-        <div class="vitrine-head">
-          <span class="salon-dot"></span>
+        <div class="vitrine-bar">
+          <span class="salon-mono">D</span>
           <span class="vitrine-name">Defne Saç Stüdyosu</span>
         </div>
-        <div class="vitrine-rule"></div>
-        <div class="vitrine-service is-picked">
-          <span>Saç Kesimi</span>
-          <span class="mins">45 dk</span>
+        <div class="vitrine-body">
+          <div class="vitrine-service is-picked">
+            <span>Saç Kesimi</span>
+            <span class="mins">45 dk</span>
+          </div>
+          <div class="vitrine-service">
+            <span>Fön &amp; Şekillendirme</span>
+            <span class="mins">30 dk</span>
+          </div>
+          <div class="vitrine-times">
+            <span>11:00</span>
+            <span class="is-picked">14:00</span>
+            <span>16:30</span>
+          </div>
+          <div class="vitrine-cta">Randevuyu onayla</div>
         </div>
-        <div class="vitrine-service">
-          <span>Fön &amp; Şekillendirme</span>
-          <span class="mins">30 dk</span>
-        </div>
-        <div class="vitrine-times">
-          <span>11:00</span>
-          <span class="is-picked">14:00</span>
-          <span>16:30</span>
-        </div>
-        <div class="vitrine-cta">Randevuyu onayla</div>
       </div>
 
       <p class="cover-trust">Hesap açmadan, doğrudan telefonunda deneyebilirsin.</p>
-
-      <div class="cover-foot">
-        <button type="button" class="btn btn-primary" data-intro-start>Uygulamamı kurmaya başla</button>
-      </div>
+      <button type="button" class="btn btn-primary" data-intro-start>Uygulamamı kurmaya başla</button>
     </section>
 
     <div id="stage" class="stage" hidden>
@@ -68,10 +66,18 @@
           <p class="note-text" id="note-text"></p>
         </article>
 
-        <article id="feedback-card" class="feedback-card" hidden>
-          <p class="feedback-kicker">Ertesi gün</p>
-          <p class="feedback-from" id="feedback-from"></p>
-          <p class="feedback-text" id="feedback-text"></p>
+        <article id="feedback-card" class="phone-lock" hidden>
+          <p class="lock-kicker">Ertesi sabah</p>
+          <div class="lock-phone">
+            <p class="lock-time">08:12</p>
+            <div class="notice-system">
+              <span class="notice-avatar" id="feedback-avatar">A</span>
+              <div class="notice-copy">
+                <p class="feedback-from" id="feedback-from"></p>
+                <p class="feedback-text" id="feedback-text"></p>
+              </div>
+            </div>
+          </div>
           <button type="button" class="btn btn-primary" data-action="resume">Uygulamama dön</button>
         </article>
 
@@ -88,7 +94,7 @@
           <button type="button" class="btn btn-primary" data-action="use-app">Uygulamamı kullan</button>
           <ol class="habits" id="habits">
             <li><span>01</span> Müşterilere açmadan önce kendi gözünle dene.</li>
-            <li><span>02</span> Yeni bir özellik eklenince eski işlerin durduğuna bak.</li>
+            <li><span>02</span> Yeni bir özellik eklenince eski işlerin hâlâ çalıştığına bak.</li>
             <li><span>03</span> Bir kural koyunca hem kapanması gerekeni hem açık kalması gerekeni dene.</li>
           </ol>
           <button type="button" class="btn btn-ghost" data-action="restart">Yeni bir salon kur</button>
@@ -100,7 +106,7 @@
         <div id="direct-tools" class="direct-tools">
           <div class="ask-row">
             <label class="visually-hidden" for="guide-input">Yönlendirmen</label>
-            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Örn: Adı Defne olsun, saç kesimi ve fön ekle">
+            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Örn: Adı Defne olsun, kesim ekle">
             <button type="button" class="btn btn-apply" id="apply-btn" data-action="apply" disabled>Uygula</button>
           </div>
           <div id="examples" class="examples"></div>
