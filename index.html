@@ -18,51 +18,144 @@
 
   <div class="shell" id="app" data-mode="cover" data-screen="01">
     <section id="cover" class="cover" aria-labelledby="cover-title">
-      <div class="cover-top">
-        <p class="brand">AppLab</p>
-        <span class="cover-badge">Bölüm 1 · 3 dk</span>
-      </div>
-      <div class="cover-copy">
-        <h1 id="cover-title" tabindex="-1">İlk uygulamanı kur, müşteriyle sına.</h1>
-        <p class="cover-lead">AI ile randevu uygulaması kur. Gerçek müşteri tepkilerinde eksik kuralları yakala ve tamamla.</p>
-      </div>
-
-      <div class="phone phone-hero" data-salon-color="adacayi" aria-label="Örnek randevu uygulaması önizlemesi">
-        <div class="phone-screen">
-          <div class="salon-head">
-            <span class="salon-name">Defne Kuaför</span>
-            <span class="head-tag">Örnek · v1</span>
-          </div>
-          <div class="salon-body">
-            <div class="svc is-on">
-              <span class="svc-label">
-                <span class="svc-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"/></svg></span>
-                <span>Saç Kesimi</span>
-              </span>
-              <span class="mins">45 dk</span>
-            </div>
-            <div class="cover-slots-wrap">
-              <p class="salon-label">Yarın için saat</p>
-              <div class="slot-grid">
-                <div class="slot">11:00</div>
-                <div class="slot">12:30</div>
-                <div class="slot is-on">
-                  <span class="choice-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"/></svg></span>
-                  <span>14:00</span>
-                </div>
-                <div class="slot">15:30</div>
-                <div class="slot">17:00</div>
-                <div class="slot">18:30</div>
-              </div>
-            </div>
-            <div class="cover-foot-strip">Selin · Yarın 14:00 randevusu</div>
-          </div>
+      <header class="cover-identity">
+        <div class="cover-wordmark-row">
+          <svg class="cover-brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="36" height="36" rx="10" fill="#17191F"/>
+            <rect x="9" y="10" width="22" height="20" rx="4.5" fill="#FFDA4A"/>
+            <rect x="13" y="14" width="14" height="5.5" rx="2" fill="#1F6F54"/>
+            <rect x="13" y="22" width="8" height="4" rx="1.5" fill="#17191F"/>
+            <circle cx="24.5" cy="24" r="2.2" fill="#1F6F54"/>
+          </svg>
+          <h1 id="cover-title" class="cover-wordmark" tabindex="-1">AppLab</h1>
         </div>
-      </div>
+      </header>
 
-      <div class="cover-cta">
-        <button type="button" id="start-btn" class="btn btn-cover" data-action="start" data-primary>Bölüm 1'e Başla</button>
-        <p class="cover-meta">Kod yok · Yazı yazmadan · 3 dakika</p>
+      <figure class="cover-art">
+        <svg class="cover-art-svg" viewBox="10 62 324 282" role="img" aria-label="Defne Kuaför dükkanı, bekleyen müşteriler ve yapay zekâyla büyüyen salon uygulaması illüstrasyonu">
+          <!-- Soft architectural sun-arch backdrop behind scene -->
+          <path d="M22 290 A149 149 0 0 1 320 290 Z" fill="#F2C92E"/>
+
+          <!-- Ground shadow ellipse & crisp sidewalk baseline -->
+          <ellipse cx="171" cy="293" rx="150" ry="11" fill="#E0B61E"/>
+          <line x1="14" y1="290" x2="328" y2="290" stroke="#17191F" stroke-width="3" stroke-linecap="round"/>
+          <line x1="42" y1="301" x2="100" y2="301" stroke="#17191F" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+
+          <!-- Defne Kuaför storefront -->
+          <g id="cover-salon-shop">
+            <rect x="38" y="128" width="166" height="162" rx="10" fill="#17191F"/>
+            <rect x="32" y="122" width="166" height="168" rx="10" fill="#FFFDF7" stroke="#17191F" stroke-width="3"/>
+
+            <!-- Roof cornice fascia with fixed shop name -->
+            <rect x="26" y="106" width="178" height="30" rx="7" fill="#1F6F54" stroke="#17191F" stroke-width="3"/>
+            <text x="115" y="126" text-anchor="middle" font-family="Bricolage, sans-serif" font-weight="800" font-size="14" letter-spacing="2.2" fill="#FFDA4A">DEFNE</text>
+
+            <!-- Scalloped green & white striped awning -->
+            <g id="cover-awning">
+              <path d="M22 136 L208 136 L214 162 L16 162 Z" fill="#FFFFFF" stroke="#17191F" stroke-width="3" stroke-linejoin="round"/>
+              <polygon points="22,136 50,136 46,162 16,162" fill="#1F6F54"/>
+              <polygon points="78,136 106,136 105,162 76,162" fill="#1F6F54"/>
+              <polygon points="134,136 162,136 164,162 135,162" fill="#1F6F54"/>
+              <polygon points="188,136 208,136 214,162 192,162" fill="#1F6F54"/>
+              <path d="M22 136 L208 136 L214 162 L16 162 Z" fill="none" stroke="#17191F" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M16 162 a16.5 10 0 0 0 33 0 a16.5 10 0 0 0 33 0 a16.5 10 0 0 0 33 0 a16.5 10 0 0 0 33 0 a16.5 10 0 0 0 33 0 a16.5 10 0 0 0 33 0" fill="#1F6F54" stroke="#17191F" stroke-width="2.6"/>
+              <path d="M49 162 a16.5 10 0 0 0 33 0" fill="#FFFFFF" stroke="#17191F" stroke-width="2.6"/>
+              <path d="M115 162 a16.5 10 0 0 0 33 0" fill="#FFFFFF" stroke="#17191F" stroke-width="2.6"/>
+              <path d="M181 162 a16.5 10 0 0 0 33 0" fill="#FFFFFF" stroke="#17191F" stroke-width="2.6"/>
+            </g>
+
+            <!-- Warm display window -->
+            <rect x="44" y="186" width="70" height="68" rx="8" fill="#FFF3B0" stroke="#17191F" stroke-width="2.6"/>
+            <path d="M54 190 L70 190 L48 226 L48 208 Z" fill="#FFFFFF" opacity="0.65"/>
+            <line x1="79" y1="187" x2="79" y2="199" stroke="#17191F" stroke-width="2"/>
+            <path d="M70 205 A9 9 0 0 1 88 205 Z" fill="#1F6F54" stroke="#17191F" stroke-width="2"/>
+            <path d="M62 252 L62 225 A17 17 0 0 1 96 225 L96 252 Z" fill="#D8EFE5" stroke="#17191F" stroke-width="2.2"/>
+            <rect x="40" y="253" width="78" height="7" rx="3" fill="#1F6F54" stroke="#17191F" stroke-width="2.2"/>
+
+            <!-- Arched shop door -->
+            <path d="M128 290 L128 208 A24 24 0 0 1 176 208 L176 290 Z" fill="#1F6F54" stroke="#17191F" stroke-width="2.8"/>
+            <path d="M136 240 L136 210 A16 16 0 0 1 168 210 L168 240 Z" fill="#FFDA4A" stroke="#17191F" stroke-width="2.2"/>
+            <rect x="144" y="217" width="16" height="10" rx="2" fill="#FFFFFF" stroke="#17191F" stroke-width="1.6"/>
+            <line x1="148" y1="222" x2="156" y2="222" stroke="#1F6F54" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="137" cy="256" r="3" fill="#FFDA4A" stroke="#17191F" stroke-width="1.6"/>
+
+            <!-- Potted plant beside storefront -->
+            <g id="cover-plant">
+              <path d="M21 268 C12 258 14 244 25 249 C25 238 39 238 37 251 C46 248 48 261 37 268 Z" fill="#1F6F54" stroke="#17191F" stroke-width="2.4" stroke-linejoin="round"/>
+              <polygon points="19,268 41,268 37,290 23,290" fill="#FFFFFF" stroke="#17191F" stroke-width="2.4" stroke-linejoin="round"/>
+              <rect x="17" y="264" width="26" height="6" rx="2.5" fill="#FFDA4A" stroke="#17191F" stroke-width="2.2"/>
+            </g>
+          </g>
+
+          <!-- Minimalist customer silhouettes -->
+          <g id="cover-customers">
+            <circle cx="116" cy="249" r="7.5" fill="#17191F" stroke="#FFFDF7" stroke-width="1.8"/>
+            <path d="M105 290 L109 261 C110 258 122 258 123 261 L127 290 Z" fill="#17191F" stroke="#FFFDF7" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M111 268 L121 268 L123 290 L109 290 Z" fill="#1F6F54"/>
+            <circle cx="94" cy="255" r="6.8" fill="#17191F" stroke="#FFFDF7" stroke-width="1.8"/>
+            <path d="M85 290 L88 265 C89 262 99 262 100 265 L103 290 Z" fill="#17191F" stroke="#FFFDF7" stroke-width="1.6" stroke-linejoin="round"/>
+            <rect x="90" y="269" width="8" height="21" fill="#FFDA4A"/>
+          </g>
+
+          <!-- Rising growing phone companion -->
+          <g id="cover-hero-phone" transform="translate(186, 66)">
+            <rect x="8" y="8" width="122" height="202" rx="22" fill="#1F6F54" stroke="#17191F" stroke-width="3"/>
+            <rect x="0" y="0" width="122" height="202" rx="22" fill="#17191F"/>
+            <rect x="7" y="7" width="108" height="188" rx="16" fill="#FFFFFF"/>
+            <path d="M7 23 A16 16 0 0 1 23 7 L99 7 A16 16 0 0 1 115 23 L115 44 L7 44 Z" fill="#1F6F54"/>
+            <rect x="44" y="13" width="34" height="5" rx="2.5" fill="#17191F" opacity="0.35"/>
+            <circle cx="24" cy="31" r="6" fill="#FFDA4A"/>
+            <rect x="36" y="27" width="46" height="8" rx="4" fill="#FFFFFF" opacity="0.92"/>
+
+            <!-- Empty guide slots -->
+            <rect x="17" y="56" width="88" height="36" rx="10" fill="#F4F5F7" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 4"/>
+            <rect x="17" y="100" width="88" height="36" rx="10" fill="#F4F5F7" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 4"/>
+
+            <!-- Layer 1 (bottom): initial setup foundation -->
+            <g class="layer-v1">
+              <rect x="17" y="144" width="88" height="38" rx="10" fill="#1F6F54" stroke="#17191F" stroke-width="2.4"/>
+              <circle cx="35" cy="163" r="9" fill="#FFDA4A"/>
+              <path d="M31 163.2 l2.8 2.8 l5.2 -5.5" fill="none" stroke="#17191F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="50" y="157" width="42" height="5.5" rx="2.75" fill="#FFFFFF"/>
+              <rect x="50" y="166" width="28" height="4.5" rx="2.25" fill="#A7D7C5"/>
+            </g>
+
+            <!-- Layer 2 (middle): customer rule 1 -->
+            <g class="layer-v2">
+              <rect x="17" y="100" width="88" height="36" rx="10" fill="#D8EFE5" stroke="#17191F" stroke-width="2.4"/>
+              <circle cx="35" cy="118" r="9" fill="#1F6F54"/>
+              <path d="M31 118.2 l2.8 2.8 l5.2 -5.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="50" y="112" width="42" height="5.5" rx="2.75" fill="#17191F"/>
+              <rect x="50" y="121" width="30" height="4.5" rx="2.25" fill="#1F6F54"/>
+            </g>
+
+            <!-- Layer 3 (top): completed rule -->
+            <g class="layer-v3">
+              <rect x="17" y="56" width="88" height="36" rx="10" fill="#FFDA4A" stroke="#17191F" stroke-width="2.4"/>
+              <circle cx="35" cy="74" r="9" fill="#17191F"/>
+              <path d="M31 74.2 l2.8 2.8 l5.2 -5.5" fill="none" stroke="#FFDA4A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="50" y="68" width="42" height="5.5" rx="2.75" fill="#17191F"/>
+              <rect x="50" y="77" width="34" height="4.5" rx="2.25" fill="#1F6F54"/>
+            </g>
+          </g>
+
+          <!-- Outcome hint: fixed non-technical tilted paper stamp (not interactive) -->
+          <g id="cover-stamp" transform="translate(130, 306) rotate(-2.2)">
+            <rect x="0" y="0" width="196" height="34" rx="4" fill="#FFFDF7" stroke="#17191F" stroke-width="2.2"/>
+            <rect x="3.5" y="3.5" width="189" height="27" rx="2" fill="none" stroke="#1F6F54" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <circle cx="19" cy="17" r="6.8" fill="#1F6F54"/>
+            <path d="M15.8 17.2 l2.2 2.2 l4.2 -4.5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="31" y="21.2" font-family="Jakarta, sans-serif" font-weight="700" font-size="12" fill="#17191F">Defne’nin uygulaması hazır</text>
+          </g>
+        </svg>
+      </figure>
+
+      <div class="cover-bottom">
+        <p class="cover-promise">Yapay zekâ ilk sürümü kurar; gerçek müşteriyle onu sen tamamlarsın.</p>
+        <button type="button" id="start-btn" class="btn btn-cover" data-action="start" data-primary>
+          <span>Bölüm 1’i oyna</span>
+          <svg class="cta-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><use href="#icon-arrow"/></svg>
+        </button>
       </div>
     </section>
 

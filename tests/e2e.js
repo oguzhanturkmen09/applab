@@ -93,6 +93,8 @@ const metrics = {
   externalRequests: 0,
   consoleErrors: 0,
   coverGap390: null,
+  coverGap360: null,
+  coverContract: null,
   singleLine1400Dolu360: null,
   keyboardChecks: [],
   reducedMotion: null,
@@ -213,23 +215,29 @@ async function createSession(browser, base, [width, height], opts = {}) {
       const inputPlaceholders = visibleInputs.filter(el => el.tagName === "INPUT" && el.hasAttribute("placeholder")).length;
       const customerInputs = [...document.querySelectorAll("#salon-app input")].length;
 
-      // Kapak ölçümleri
+      // Kapak ölçümleri (Tur 2 Yön A: Vitrindeki Dükkan)
       let coverFit = null;
       if (screenId === "01") {
-        const phone = document.querySelector("#cover .phone-hero");
+        const identity = document.querySelector("#cover .cover-identity");
+        const art = document.querySelector("#cover .cover-art");
+        const promise = document.querySelector("#cover .cover-promise");
         const startBtn = document.getElementById("start-btn");
-        const cta = document.querySelector("#cover .cover-cta");
-        const meta = document.querySelector("#cover .cover-meta");
-        const pr = phone.getBoundingClientRect();
+        const ir = identity.getBoundingClientRect();
+        const ar = art.getBoundingClientRect();
+        const pr = promise.getBoundingClientRect();
         const br = startBtn.getBoundingClientRect();
-        const cr = cta.getBoundingClientRect();
-        const mr = meta.getBoundingClientRect();
+        const logoToArt = Math.round((ar.top - ir.bottom) * 10) / 10;
+        const artToPromise = Math.round((pr.top - ar.bottom) * 10) / 10;
+        const promiseToBtn = Math.round((br.top - pr.bottom) * 10) / 10;
         coverFit = {
           scrollOverflowY: docEl.scrollHeight - window.innerHeight,
-          metaBottom: mr.bottom,
+          btnBottom: Math.round(br.bottom * 10) / 10,
           innerHeight: window.innerHeight,
-          phoneToBtnGap: Math.round((br.top - pr.bottom) * 10) / 10,
-          phoneToCtaGap: Math.round((cr.top - pr.bottom) * 10) / 10,
+          logoToArt,
+          artToPromise,
+          promiseToBtn,
+          maxGap: Math.max(logoToArt, artToPromise, promiseToBtn),
+          promiseFontSize: parseFloat(getComputedStyle(promise).fontSize),
         };
       }
 
@@ -349,13 +357,29 @@ async function createSession(browser, base, [width, height], opts = {}) {
     }
 
     if (rep.coverFit) {
-      if (rep.coverFit.scrollOverflowY > 0 || rep.coverFit.metaBottom > rep.coverFit.innerHeight + 1) {
-        recordFail(label, `${screenTag}: kapak tek ekrana sığmıyor (overflowY=${rep.coverFit.scrollOverflowY}, metaBottom=${rep.coverFit.metaBottom}/${rep.coverFit.innerHeight})`);
+      if (rep.coverFit.scrollOverflowY > 0 || rep.coverFit.btnBottom > rep.coverFit.innerHeight + 1) {
+        recordFail(label, `${screenTag}: kapak tek ekrana sığmıyor (overflowY=${rep.coverFit.scrollOverflowY}, btnBottom=${rep.coverFit.btnBottom}/${rep.coverFit.innerHeight})`);
       }
       if (width === 390 && height === 844) {
-        metrics.coverGap390 = rep.coverFit.phoneToBtnGap;
-        if (rep.coverFit.phoneToBtnGap > 32) {
-          recordFail(label, `${screenTag}: 390×844 telefon-düğme boşluğu > 32px (${rep.coverFit.phoneToBtnGap}px)`);
+        metrics.coverGap390 = {
+          logoToArt: rep.coverFit.logoToArt,
+          artToPromise: rep.coverFit.artToPromise,
+          promiseToBtn: rep.coverFit.promiseToBtn,
+          maxGap: rep.coverFit.maxGap,
+        };
+        if (rep.coverFit.maxGap > 48) {
+          recordFail(label, `${screenTag}: 390×844 kapakta ardışık blok boşluğu > 48px (${JSON.stringify(metrics.coverGap390)})`);
+        }
+      }
+      if (width === 360 && height === 640) {
+        metrics.coverGap360 = {
+          logoToArt: rep.coverFit.logoToArt,
+          artToPromise: rep.coverFit.artToPromise,
+          promiseToBtn: rep.coverFit.promiseToBtn,
+          maxGap: rep.coverFit.maxGap,
+        };
+        if (rep.coverFit.maxGap > 48) {
+          recordFail(label, `${screenTag}: 360×640 kapakta ardışık blok boşluğu > 48px (${JSON.stringify(metrics.coverGap360)})`);
         }
       }
     }
@@ -443,8 +467,11 @@ async function runFullRuleCombo(browser, base, viewport, config) {
 
     // 01 Kapak
     const r01 = await inspectScreen(label, "01-kapak", capturePrimarySet ? shot("01-kapak.png") : null);
-    if (!r01.bodyText.includes("Yazı yazmadan")) {
-      recordFail(label, '01-kapak: "Yazı yazmadan" doğal ifadesi görünmüyor');
+    if (!r01.bodyText.includes("Yapay zekâ ilk sürümü kurar")) {
+      recordFail(label, "01-kapak: vaat cümlesi görünmüyor");
+    }
+    if (/UYGULAMA KURMA OYUNU/i.test(r01.bodyText)) {
+      recordFail(label, "01-kapak: kaldırılmış büyük harfli üst etiket hâlâ mevcut");
     }
 
     // 01 -> 02a
@@ -1199,6 +1226,138 @@ async function runReducedMotionCheck(browser, base) {
 }
 
 // ---------------------------------------------------------------------------
+// Senaryo 4b: Kapak (01) sözleşme testi (tek düğme, 02a geçişi, damga, reduced-motion)
+// ---------------------------------------------------------------------------
+async function runCoverContractCheck(browser, base) {
+  const label = "390x844+360x640 [kapak-sozlesme]";
+  const results = {};
+
+  for (const vp of VIEWPORTS) {
+    const [w, h] = vp;
+    const sz = `${w}x${h}`;
+
+    // 1) Normal hareket modunda kapak denetimi + 02a geçişi
+    const sessAnim = await createSession(browser, base, vp, { reducedMotion: "no-preference" });
+    try {
+      await sessAnim.page.goto(base, { waitUntil: "load" });
+      await sessAnim.page.evaluate(() => document.fonts && document.fonts.ready);
+      await sessAnim.page.waitForSelector("#cover:not([hidden])");
+
+      const animCheck = await sessAnim.page.evaluate(() => {
+        const cover = document.getElementById("cover");
+        const interactive = [...cover.querySelectorAll("button, a[href], input, select, textarea, [role='button'], [role='tab'], [tabindex='0']")]
+          .filter(el => {
+            const cs = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0;
+          });
+        const btn = document.getElementById("start-btn");
+        const br = btn.getBoundingClientRect();
+        const stampText = cover.querySelector("#cover-stamp text")?.textContent.trim() || "";
+        const shopText = cover.querySelector("#cover-salon-shop text")?.textContent.trim() || "";
+        const l2 = cover.querySelector(".cover-art-svg .layer-v2");
+        const l3 = cover.querySelector(".cover-art-svg .layer-v3");
+        const dashedArcs = [...cover.querySelectorAll(".cover-art-svg path[stroke-dasharray]")].length;
+        const sparkleEls = cover.querySelectorAll(".sparkle-v3").length;
+        const fakeButtons = cover.querySelectorAll(".slot, .svc, .cover-badge, .eyebrow, .chip").length;
+        return {
+          interactiveIds: interactive.map(el => el.id || el.tagName),
+          btnAction: btn.dataset.action,
+          btnText: btn.textContent.trim(),
+          btnSize: { w: Math.round(br.width), h: Math.round(br.height) },
+          btnInViewport: br.top >= 0 && br.bottom <= window.innerHeight + 1,
+          overflowX: document.documentElement.scrollWidth - window.innerWidth,
+          overflowY: document.documentElement.scrollHeight - window.innerHeight,
+          stampText,
+          shopText,
+          dashedArcs,
+          sparkleEls,
+          fakeButtons,
+          l2Anim: l2 ? getComputedStyle(l2).animationName : "",
+          l3Anim: l3 ? getComputedStyle(l3).animationName : "",
+        };
+      });
+
+      if (animCheck.interactiveIds.length !== 1 || animCheck.interactiveIds[0] !== "start-btn") {
+        recordFail(label, `${sz}: kapakta tek etkileşimli öğe #start-btn olmalı → ${JSON.stringify(animCheck.interactiveIds)}`);
+      }
+      if (animCheck.btnAction !== "start" || animCheck.btnSize.w < 44 || animCheck.btnSize.h < 44 || !animCheck.btnInViewport) {
+        recordFail(label, `${sz}: ana düğme dokunma alanı/görünürlüğü hatalı → ${JSON.stringify(animCheck)}`);
+      }
+      if (animCheck.overflowX > 0 || animCheck.overflowY > 0) {
+        recordFail(label, `${sz}: kapakta taşma/kaydırma var (x=${animCheck.overflowX}, y=${animCheck.overflowY})`);
+      }
+      if (animCheck.fakeButtons > 0 || animCheck.dashedArcs > 0 || animCheck.sparkleEls > 0) {
+        recordFail(label, `${sz}: sahte düğme/parıltı/yörünge artığı var → ${JSON.stringify(animCheck)}`);
+      }
+      if (!animCheck.stampText.includes("Defne") || /v\d/i.test(animCheck.stampText) || animCheck.stampText.includes("·")) {
+        recordFail(label, `${sz}: damga metni kural dışı ("${animCheck.stampText}")`);
+      }
+      if (animCheck.shopText !== "DEFNE") {
+        recordFail(label, `${sz}: kapak dükkan tabelası sabit DEFNE değil ("${animCheck.shopText}")`);
+      }
+      if (animCheck.l2Anim !== "cover-grow-v2" || animCheck.l3Anim !== "cover-grow-v3") {
+        recordFail(label, `${sz}: normal modda sakin kapak döngüsü çalışmıyor → ${animCheck.l2Anim}, ${animCheck.l3Anim}`);
+      }
+
+      // Düğme -> 02a akış kontrolü
+      await sessAnim.tap("#start-btn");
+      await sessAnim.page.waitForSelector("#stage:not([hidden])");
+      await sessAnim.settled();
+      const afterStart = await sessAnim.page.evaluate(() => ({
+        screen: document.getElementById("app").dataset.screen,
+        coverHidden: document.getElementById("cover").hidden,
+      }));
+      if (afterStart.screen !== "02a" || !afterStart.coverHidden) {
+        recordFail(label, `${sz}: #start-btn 02a ekranını açmadı → ${JSON.stringify(afterStart)}`);
+      }
+
+      // Kurulumda başka salon adı seçilse bile kapaktaki damga sabit Defne kalır
+      await sessAnim.tap('[data-quick-name="Nehir"]');
+      const stampAfterSetupName = await sessAnim.page.evaluate(() =>
+        document.querySelector("#cover-stamp text")?.textContent.trim() || ""
+      );
+      if (!stampAfterSetupName.includes("Defne") || stampAfterSetupName.includes("Nehir")) {
+        recordFail(label, `${sz}: kapak damgası oyuncunun seçtiği salon adına bağlanmış ("${stampAfterSetupName}")`);
+      }
+
+      results[sz] = { animCheck };
+    } finally {
+      await sessAnim.finish(`${label} ${sz} anim`);
+    }
+
+    // 2) prefers-reduced-motion: reduce altında sabit, eksiksiz kare kontrolü
+    const sessRed = await createSession(browser, base, vp, { reducedMotion: "reduce" });
+    try {
+      await sessRed.page.goto(base, { waitUntil: "load" });
+      await sessRed.page.evaluate(() => document.fonts && document.fonts.ready);
+      await sessRed.page.waitForSelector("#cover:not([hidden])");
+
+      const redCheck = await sessRed.page.evaluate(() => {
+        const l2 = document.querySelector(".cover-art-svg .layer-v2");
+        const l3 = document.querySelector(".cover-art-svg .layer-v3");
+        const cs2 = getComputedStyle(l2);
+        const cs3 = getComputedStyle(l3);
+        return {
+          l2: { anim: cs2.animationName, opacity: cs2.opacity, transform: cs2.transform },
+          l3: { anim: cs3.animationName, opacity: cs3.opacity, transform: cs3.transform },
+        };
+      });
+
+      if (redCheck.l2.anim !== "none" || redCheck.l2.opacity !== "1" || redCheck.l2.transform !== "none" ||
+          redCheck.l3.anim !== "none" || redCheck.l3.opacity !== "1" || redCheck.l3.transform !== "none") {
+        recordFail(label, `${sz}: reduced-motion altında kapak sabit tam kare değil → ${JSON.stringify(redCheck)}`);
+      }
+      results[sz].redCheck = redCheck;
+    } finally {
+      await sessRed.finish(`${label} ${sz} reduced-motion`);
+    }
+  }
+
+  metrics.coverContract = results;
+}
+
+// ---------------------------------------------------------------------------
 // Ana koşucu
 // ---------------------------------------------------------------------------
 (async () => {
@@ -1310,6 +1469,11 @@ async function runReducedMotionCheck(browser, base) {
     await runCase("390x844 prefers-reduced-motion (120ms solma)", () =>
       runReducedMotionCheck(browser, base)
     );
+
+    // 8) Kapak (01) sözleşme testi (tek düğme, 02a geçişi, sabit damga, reduced-motion sabit kare)
+    await runCase("390x844+360x640 kapak sözleşmesi (tek düğme, 02a, reduced-motion)", () =>
+      runCoverContractCheck(browser, base)
+    );
   } finally {
     await browser.close();
     server.close();
@@ -1329,7 +1493,8 @@ async function runReducedMotionCheck(browser, base) {
   console.log(`Çıkmaz sayısı             : ${metrics.deadEnds} (hedef = 0)`);
   console.log(`Harici ağ isteği          : ${metrics.externalRequests} (hedef = 0)`);
   console.log(`Konsol/sayfa hatası       : ${metrics.consoleErrors} (hedef = 0)`);
-  console.log(`390×844 telefon-düğme     : ${metrics.coverGap390}px (hedef <= 32px)`);
+  console.log(`390×844 kapak boşlukları  : ${JSON.stringify(metrics.coverGap390)} (hedef maks <= 48px)`);
+  console.log(`360×640 kapak boşlukları  : ${JSON.stringify(metrics.coverGap360)} (hedef maks <= 48px)`);
   console.log(`360×640 "14:00 Dolu"      : ${JSON.stringify(metrics.singleLine1400Dolu360)}`);
   console.log(`Klavye açık ölçümler      : ${JSON.stringify(metrics.keyboardChecks)}`);
   console.log(`Reduced-motion            : ${JSON.stringify(metrics.reducedMotion)}`);
