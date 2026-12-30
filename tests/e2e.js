@@ -25,9 +25,33 @@ function serve() {
   return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
+function findChromium() {
+  const direct = [
+    process.env.CHROMIUM_PATH,
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    typeof pw.chromium.executablePath === "function" ? pw.chromium.executablePath() : "",
+  ].filter(Boolean);
+  for (const candidate of direct) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  const cacheDir = path.join(process.env.HOME || "", ".cache", "puppeteer", "chrome");
+  if (fs.existsSync(cacheDir)) {
+    for (const entry of fs.readdirSync(cacheDir)) {
+      const bin = path.join(cacheDir, entry, "chrome-linux64", "chrome");
+      if (fs.existsSync(bin)) return bin;
+    }
+  }
+  return undefined;
+}
+
 async function launchBrowser() {
-  const executablePath = process.env.CHROMIUM_PATH || "/usr/bin/google-chrome";
-  return pw.chromium.launch({ executablePath, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  const executablePath = findChromium();
+  return pw.chromium.launch(Object.assign(
+    { args: ["--no-sandbox", "--disable-dev-shm-usage"] },
+    executablePath ? { executablePath } : {}
+  ));
 }
 
 const failures = [];
@@ -154,7 +178,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
         inputs,
         price: /(₺|\bTL\b|fiyat|ücret|satın al|abonelik)/i.test(visible),
         banned: visible.match(/\b(bug|test|QA|regresyon|deploy|veritabanı|prompt|log|sürüm|vaka)\b/gi) || [],
-        slop: visible.match(/(Hesap açmadan|Uygulaman burada oluşacak|Uygula|Kısa oyun)/g) || [],
+        slop: visible.match(/(Hesap açmadan|Uygulaman burada oluşacak|(?<![A-Za-zÇĞİÖŞÜçğıöşü])Uygula(?![A-Za-zÇĞİÖŞÜçğıöşü])|Kısa oyun|Kendi cümlen)/g) || [],
         coverSlop: !!document.querySelector("#cover:not([hidden]) .vitrine") || /Defne Saç Stüdyosu/.test(visible),
         skel: !!document.querySelector(".skel"),
         primaries: primaries.length,
@@ -226,10 +250,18 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   await page.evaluate(() => document.fonts && document.fonts.ready);
   await page.waitForSelector("#cover:not([hidden])");
   await check("kapak", shots ? "01-kapak" : null);
+  const coverTexts = await page.evaluate(() => ({
+    lead: document.querySelector("#cover .cover-lead").textContent.trim(),
+    empty: document.querySelector("#cover .phone-empty").textContent.trim(),
+  }));
+  if (coverTexts.lead !== "Salonunun adını yaz, randevu uygulamanı dene.") fail(label, "kapak alt metni yanlış: " + coverTexts.lead);
+  if (coverTexts.empty !== "Salon adın burada görünecek.") fail(label, "kapak boş telefon metni yanlış: " + coverTexts.empty);
 
   await tap("[data-intro-start]");
   await page.waitForSelector("#stage:not([hidden])");
   await check("b1-bos", shots ? "02-b1-bos" : null);
+  const b1EmptyText = await page.locator("#salon-frame .phone-empty").innerText();
+  if (b1EmptyText.trim() !== "Salon adın burada görünecek.") fail(label, "B1 boş telefon metni yanlış: " + b1EmptyText);
   const kurPassive = await page.evaluate(() => {
     const btn = document.getElementById("apply-btn");
     const style = getComputedStyle(btn);
@@ -238,11 +270,34 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   if (!kurPassive.disabled || kurPassive.bg !== "rgb(229, 231, 235)" || kurPassive.color !== "rgb(75, 85, 99)") {
     fail(label, "pasif Kur net değil: " + JSON.stringify(kurPassive));
   }
-  const clipped = await page.evaluate(() => {
+  const placeholderInfo = await page.evaluate(() => {
     const input = document.getElementById("guide-input");
-    return input.scrollWidth > input.clientWidth + 1;
+    const firstChip = document.querySelector("#examples .example");
+    return {
+      clipped: input.scrollWidth > input.clientWidth + 1,
+      placeholder: input.placeholder,
+      firstChip: firstChip ? firstChip.textContent.trim() : "",
+    };
   });
-  if (clipped) fail(label, "B1 yer tutucu kutuya sığmıyor");
+  if (placeholderInfo.clipped) fail(label, "B1 yer tutucu kutuya sığmıyor");
+  if (placeholderInfo.placeholder.includes(placeholderInfo.firstChip)) fail(label, "B1 yer tutucu ilk çiple aynı");
+
+  if (pathName === "dikkatli") {
+    // 1.1 & 1.2: uzun ad reddedilir, metin ve aria-invalid korunur, sessiz Salonum olmaz
+    await page.locator("#guide-input").fill("Adı Muhafazakâr Muhsin Muhammet Mustafa, kesim ve fön");
+    await tap("#apply-btn");
+    await settled();
+    const longCheck = await page.evaluate(() => ({
+      val: document.getElementById("guide-input").value,
+      invalid: document.getElementById("guide-input").getAttribute("aria-invalid"),
+      empty: document.getElementById("salon-frame").dataset.empty,
+      confirm: document.getElementById("confirm-line").textContent,
+    }));
+    if (longCheck.val !== "Adı Muhafazakâr Muhsin Muhammet Mustafa, kesim ve fön") fail(label, "B1 uzun ad hatasında girdi silindi");
+    if (longCheck.invalid !== "true") fail(label, "B1 uzun ad hatasında aria-invalid yok");
+    if (longCheck.empty !== "true") fail(label, "B1 uzun ad hatasında sessizce kuruldu");
+    if (!/28/.test(longCheck.confirm)) fail(label, "B1 uzun ad hatası mesajı belirsiz: " + longCheck.confirm);
+  }
 
   await tap("[data-example]");
   await check("b1-dolu", shots ? "03-b1-dolu" : null);
@@ -250,13 +305,52 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   if (!/Defne/.test(salonName)) fail(label, "B1 salon adı yerleşmedi: " + salonName);
   if (await page.locator("[data-time]").count()) fail(label, "B1 doluda sahte saat duruyor");
 
+  if (pathName === "dikkatli") {
+    // 1.2 & 1.3: Değiştir ekranında düğme "Güncelle", hatalı girdide metin korunur, F17 çalışır
+    await tap('[data-action="open-change"]');
+    const changeLabel = await page.locator("#change-apply").innerText();
+    if (changeLabel.trim() !== "Güncelle") fail(label, "Değiştir düğmesi Güncelle değil: " + changeLabel);
+    await page.locator("#change-input").fill("asdkj qwe");
+    await tap("#change-apply");
+    await settled();
+    const badChange = await page.evaluate(() => ({
+      val: document.getElementById("change-input").value,
+      invalid: document.getElementById("change-input").getAttribute("aria-invalid"),
+      boxHidden: document.getElementById("change-box").hidden,
+    }));
+    if (badChange.val !== "asdkj qwe" || badChange.invalid !== "true" || badChange.boxHidden) {
+      fail(label, "Değiştir hatasında girdi veya kutu korunmadı: " + JSON.stringify(badChange));
+    }
+    await page.locator("#change-input").fill("Boya ekle, çalışma saatleri 9-5 olsun");
+    await tap("#change-apply");
+    await settled();
+    const f17 = await page.evaluate(() => ({
+      services: [...document.querySelectorAll("#salon-app .svc")].map(n => n.textContent.trim()),
+      confirm: document.getElementById("confirm-line").textContent,
+    }));
+    if (!f17.services.some(s => /Boya/.test(s))) fail(label, "F17 Boya eklenmedi");
+    if (f17.services.some(s => /Çalışma|9 5/i.test(s))) fail(label, "F17 çalışma saati hizmet olarak eklendi: " + f17.services.join(", "));
+    if (!/Çalışma saati/.test(f17.confirm)) fail(label, "F17 kapsam dışı mesajı eksik: " + f17.confirm);
+    // Ekran görüntüsü tutarlılığı için Boya'yı çıkarıp 2 hizmete dön
+    await tap('[data-action="open-change"]');
+    await page.locator("#change-input").fill("Boyayı çıkar");
+    await tap("#change-apply");
+    await settled();
+  }
+
   await tap("#primary-btn");
   await check("b2", shots ? "04-b2" : null);
+  const b2Labels = await page.evaluate(() => ({
+    tab: document.querySelector('[data-tab="book"]').textContent.trim(),
+    go: document.querySelector(".salon-go").textContent.trim(),
+  }));
+  if (b2Labels.tab !== "Randevu al") fail(label, "sekme adı Randevu al değil: " + b2Labels.tab);
+  if (b2Labels.go !== "Randevuyu al") fail(label, "onay düğmesi Randevuyu al değil: " + b2Labels.go);
   const b2Cover = await page.evaluate(() => {
     const go = document.querySelector(".salon-go");
     const input = document.querySelector(".salon-input");
     const body = document.querySelector(".salon-body");
-    if (!go || !input || !body) return "Onayla veya ad alanı yok";
+    if (!go || !input || !body) return "Randevuyu al veya ad alanı yok";
     const a = go.getBoundingClientRect();
     const b = input.getBoundingClientRect();
     const clip = body.getBoundingClientRect();
@@ -264,8 +358,8 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     const visibleBottom = Math.min(b.bottom, clip.bottom);
     const shown = visibleBottom - visibleTop > 8;
     const hit = shown && !(a.bottom <= visibleTop + 1 || a.top >= visibleBottom - 1 || a.right <= b.left || a.left >= b.right);
-    if (hit) return "Onayla ad alanını örtüyor";
-    if (a.bottom > window.innerHeight + 1 || a.top < 0) return "Onayla görünür alanda değil";
+    if (hit) return "Randevuyu al ad alanını örtüyor";
+    if (a.bottom > window.innerHeight + 1 || a.top < 0) return "Randevuyu al görünür alanda değil";
     return "";
   });
   if (b2Cover) fail(label, b2Cover);
@@ -280,7 +374,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     };
   });
   if (b2Marks.goOpacity !== "1" || b2Marks.goBg !== "rgb(229, 231, 235)" || b2Marks.goColor !== "rgb(75, 85, 99)") {
-    fail(label, "pasif Onayla kontrastı zayıf: " + JSON.stringify(b2Marks));
+    fail(label, "pasif Randevuyu al kontrastı zayıf: " + JSON.stringify(b2Marks));
   }
   if (b2Marks.track !== "rgb(134, 141, 153)") fail(label, "ilerleme izi kontrastı düşük: " + b2Marks.track);
 
@@ -297,6 +391,30 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     fail(label, "seçili işlem satırında tik, şerit veya kalın yazı yok: " + JSON.stringify(picked));
   }
   await tap('[data-time="14:00"]');
+  if (pathName === "dikkatli") {
+    // 1.6: özel ad yazınca Randevuyu al etkinleşir, seçili çip kalkar, odak korunur
+    await page.locator(".salon-input").click();
+    await page.locator(".salon-input").fill("Seda");
+    const customOnly = await page.evaluate(() => ({
+      disabled: document.querySelector(".salon-go").disabled,
+      focused: document.activeElement === document.querySelector(".salon-input"),
+      val: document.querySelector(".salon-input").value,
+    }));
+    if (customOnly.disabled || !customOnly.focused || customOnly.val !== "Seda") {
+      fail(label, "1.6 özel adla Randevuyu al güncellenmedi: " + JSON.stringify(customOnly));
+    }
+    await tap('[data-name="Selin"]');
+    await page.locator(".salon-input").click();
+    await page.locator(".salon-input").fill("Merve");
+    const chipCleared = await page.evaluate(() => ({
+      onChips: document.querySelectorAll(".name-chip.is-on").length,
+      disabled: document.querySelector(".salon-go").disabled,
+      focused: document.activeElement === document.querySelector(".salon-input"),
+    }));
+    if (chipCleared.onChips !== 0 || chipCleared.disabled || !chipCleared.focused) {
+      fail(label, "1.6 çip sonrası özel ad yazınca çip kalkmadı: " + JSON.stringify(chipCleared));
+    }
+  }
   await tap('[data-name="Selin"]');
   await tap("[data-action=book]");
   await settled();
@@ -307,27 +425,108 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     const phone = document.getElementById("salon-frame");
     const title = document.getElementById("guide-title").textContent;
     const nameDup = document.getElementById("need-from");
+    const primary = document.getElementById("primary-btn").textContent.trim();
+    const secondary = document.querySelector('[data-action="open-need"]').textContent.trim();
+    const rows = [...document.querySelectorAll("#salon-app .book-row")].map(n => n.textContent.trim());
     return {
       phone: phone && !phone.hidden && phone.getBoundingClientRect().height > 120,
       title,
       dup: nameDup && !nameDup.closest("[hidden]") && nameDup.getBoundingClientRect().height > 0,
+      primary,
+      secondary,
+      rows,
     };
   });
   if (!needPhone.phone) fail(label, "B3 ihtiyaç ekranında telefon yok");
   if (!/iptal/i.test(needPhone.title)) fail(label, "B3 isteği görünmüyor: " + needPhone.title);
   if (needPhone.dup) fail(label, "B3 kişi adı tekrar ediyor");
+  if (needPhone.primary !== "İptali ekle") fail(label, "B3 ana düğmesi İptali ekle değil: " + needPhone.primary);
+  if (needPhone.secondary !== "Kendin yaz") fail(label, "B3 ikincil düğmesi Kendin yaz değil: " + needPhone.secondary);
+  if (!needPhone.rows.some(r => /15:30/.test(r) && /Ayşe/.test(r))) {
+    fail(label, "2.1 B3 önizlemesinde Ayşe'nin 15:30 randevusu görünmüyor: " + needPhone.rows.join(" | "));
+  }
 
   if (pathName === "dikkatli") {
-    await tap("#primary-btn");
+    // 1.2: B3 Kendin yaz hatalı istekte metni korur ve örnek çipi gösterir
+    await tap('[data-action="open-need"]');
+    await page.locator("#need-input").fill("hava durumu olsun");
+    await tap("#need-apply");
+    await settled();
+    const b3Bad = await page.evaluate(() => ({
+      val: document.getElementById("need-input").value,
+      invalid: document.getElementById("need-input").getAttribute("aria-invalid"),
+      chips: [...document.querySelectorAll("#need-examples .example")].map(n => n.textContent.trim()),
+    }));
+    if (b3Bad.val !== "hava durumu olsun" || b3Bad.invalid !== "true" || !b3Bad.chips.length) {
+      fail(label, "1.2 B3 hatalı istekte metin veya örnek çip eksik: " + JSON.stringify(b3Bad));
+    }
+    await tap("#need-examples .example");
+    await settled();
+    const tryPrimary = await page.locator("#primary-btn").innerText();
+    if (tryPrimary.trim() !== "Müşterilere aç") fail(label, "deneme düğmesi Müşterilere aç değil: " + tryPrimary);
+
     await tap("[data-tab=mine]");
+    // 1.7: iptal hata dokunuşundan sonra 1.5 sn içinde salon DOM'u yeniden çizilmez
     await tap("[data-cancel]");
+    const noLateRedraw = await page.evaluate(() => new Promise(resolve => {
+      const root = document.getElementById("salon-app");
+      const firstCancel = root.querySelector("[data-cancel]");
+      let count = 0;
+      const obs = new MutationObserver(() => { count += 1; });
+      obs.observe(root, { childList: true, subtree: true });
+      setTimeout(() => {
+        obs.disconnect();
+        resolve({ count, sameNode: root.querySelector("[data-cancel]") === firstCancel });
+      }, 1450);
+    }));
+    if (noLateRedraw.count !== 0 || !noLateRedraw.sameNode) {
+      fail(label, "1.7 iptal hatası sonrası gecikmeli yeniden çizim oldu: " + JSON.stringify(noLateRedraw));
+    }
+    // 1.2: 4. giriş alanı (#fix-input) başarısız gönderimde metni ve aria-invalid'i korur
+    await page.locator("#fix-input").fill("hava durumu olsun");
+    await tap("#fix-apply");
+    await settled();
+    const badFix = await page.evaluate(() => ({
+      val: document.getElementById("fix-input").value,
+      invalid: document.getElementById("fix-input").getAttribute("aria-invalid"),
+      chips: document.querySelectorAll("#fix-examples .example").length,
+    }));
+    if (badFix.val !== "hava durumu olsun" || badFix.invalid !== "true" || !badFix.chips) {
+      fail(label, "1.2 fix-input hatasında girdi veya örnek çip korunmadı: " + JSON.stringify(badFix));
+    }
     await fixWith("Düğme bozuk");
     await tap("[data-cancel]");
     await tap("#primary-btn");
     await check("b4", shots ? "06-b4" : null);
+    const b4Preview = await page.evaluate(() => ({
+      primary: document.getElementById("primary-btn").textContent.trim(),
+      hasStylist: !!document.querySelector("#salon-app .stylist-grid"),
+      hasSlots: document.querySelectorAll("#salon-app .slot").length,
+    }));
+    if (b4Preview.primary !== "Kuaför seçimi ekle") fail(label, "B4 ana düğmesi Kuaför seçimi ekle değil: " + b4Preview.primary);
+    if (b4Preview.hasStylist || b4Preview.hasSlots < 6) fail(label, "2.1 B4 önizlemesi kuaförsüz randevu formu değil: " + JSON.stringify(b4Preview));
+
     await tap("#primary-btn");
     await book("14:00", "Kerem", "Murat");
     await tap("[data-tab=mine]");
+    // 2.3: B4 randevu listesi saat sırasında (14:00 -> 15:30), tabular-nums ve sağda İptal et
+    const agenda = await page.evaluate(() => {
+      const times = [...document.querySelectorAll(".book-row .book-time")].map(n => n.textContent.trim());
+      const timeNode = document.querySelector(".book-row .book-time");
+      const cancelBtn = document.querySelector(".book-row .btn-cancel");
+      const row = document.querySelector(".book-row");
+      return {
+        times,
+        tabular: timeNode ? getComputedStyle(timeNode).fontVariantNumeric : "",
+        cancelRight: cancelBtn && row ? cancelBtn.getBoundingClientRect().left > timeNode.getBoundingClientRect().right : false,
+        cancelW: cancelBtn ? Math.round(cancelBtn.getBoundingClientRect().width) : 0,
+        cancelH: cancelBtn ? Math.round(cancelBtn.getBoundingClientRect().height) : 0,
+      };
+    });
+    if (agenda.times.length >= 2 && agenda.times[0] > agenda.times[1]) fail(label, "2.3 randevu listesi saat sırasında değil: " + agenda.times.join(", "));
+    if (!/tabular-nums/.test(agenda.tabular)) fail(label, "2.3 saatlerde tabular-nums yok: " + agenda.tabular);
+    if (!agenda.cancelRight || agenda.cancelW < 44 || agenda.cancelH < 44) fail(label, "2.3 İptal et sağda/44px değil: " + JSON.stringify(agenda));
+
     await tap("[data-cancel]");
     await tap("[data-tab=book]");
     const slot = await page.locator('[data-time="14:00"]').innerText();
@@ -335,7 +534,49 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await fixWith("Saat boşalmıyor");
     await tap("#primary-btn");
     await check("b5", shots ? "07-b5" : null);
+    const b5Start = await page.evaluate(() => {
+      const primary = document.getElementById("primary-btn").textContent.trim();
+      const progress = Number(document.getElementById("progress").getAttribute("aria-valuenow"));
+      const s1030 = document.querySelector('[data-time="10:30"]');
+      const s1400 = document.querySelector('[data-time="14:00"]');
+      const grid = document.querySelector("#salon-app .slot-grid");
+      const body = document.querySelector("#salon-app .salon-body");
+      const gridRect = grid ? grid.getBoundingClientRect() : null;
+      const bodyRect = body ? body.getBoundingClientRect() : null;
+      return {
+        primary,
+        progress,
+        t1030: s1030 ? s1030.textContent.trim() : "",
+        busy1030: s1030 ? s1030.classList.contains("is-busy") : null,
+        t1400: s1400 ? s1400.textContent.trim() : "",
+        busy1400: s1400 ? s1400.classList.contains("is-busy") : null,
+        slotsVisible: !!(gridRect && bodyRect && gridRect.bottom <= bodyRect.bottom + 2 && gridRect.top >= bodyRect.top - 2),
+      };
+    });
+    if (b5Start.primary !== "Dolu saatleri kapat") fail(label, "B5 sarı düğmesi Dolu saatleri kapat değil: " + b5Start.primary);
+    if (!(b5Start.progress < 100)) fail(label, "1.4 B5 ilerlemesi 100'den küçük olmalı: " + b5Start.progress);
+    if (/Dolu/.test(b5Start.t1030) || b5Start.busy1030) fail(label, "KK(a) B5 başlangıcında 10:30 Dolu görünmemeli: " + b5Start.t1030);
+    if (/Dolu/.test(b5Start.t1400) || b5Start.busy1400) fail(label, "KK(a) B5 başlangıcında 14:00 Dolu görünmemeli: " + b5Start.t1400);
+    if (!b5Start.slotsVisible) fail(label, "2.1 ek B5 saatleri ilk bakışta görünmüyor: " + JSON.stringify(b5Start));
+    // 2.1: önizlemeye dokunmak bölümü ilerletmez
+    await tap('[data-time="10:30"]');
+    const stillB5Direct = await page.evaluate(() => document.getElementById("primary-btn").textContent.trim());
+    if (stillB5Direct !== "Dolu saatleri kapat") fail(label, "2.1 B5 önizlemeye dokunmak bölümü ilerletti");
+
     await tap("#primary-btn");
+    // KK(a) & 2.1 ek: özellik eklendikten sonra 10:30 Dolu görünür ve kuaför seçimi erişilebilir kalır
+    const b5Try = await page.evaluate(() => {
+      const s1030 = document.querySelector('[data-time="10:30"]');
+      const stylists = [...document.querySelectorAll("#salon-app [data-stylist]")].map(n => n.textContent.trim());
+      return {
+        t1030: s1030 ? s1030.textContent.trim() : "",
+        busy1030: s1030 ? s1030.classList.contains("is-busy") : false,
+        stylists,
+      };
+    });
+    if (!/Dolu/.test(b5Try.t1030) || !b5Try.busy1030) fail(label, "KK(a) özellik sonrası 10:30 Dolu olmalı: " + JSON.stringify(b5Try));
+    if (b5Try.stylists.length < 2) fail(label, "2.1 ek B5 denemede kuaför seçimi erişilebilir değil: " + JSON.stringify(b5Try));
+
     await book("10:30", "Selin", "Murat");
     await book("11:00", "Deniz", "Murat");
     await fixWith("11:00 açılmıyor");
@@ -346,6 +587,8 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await tap("#primary-btn");
     await page.waitForSelector("#feedback-card:not([hidden])");
     await check("b3-geri", shots ? "05b-kilit" : null);
+    const lockBtn = await page.locator("#primary-btn").innerText();
+    if (lockBtn.trim() !== "Uygulamaya dön") fail(label, "kilit düğmesi Uygulamaya dön değil: " + lockBtn);
     await tap("#primary-btn");
     await tap("[data-tab=mine]");
     await tap("[data-cancel]");
@@ -372,10 +615,36 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
 
   await page.waitForSelector("#final-panel:not([hidden])");
   await check("final", shots ? "08-final" : null);
-  const card = await page.locator("#salon-frame").innerText();
-  if (!/Defne/.test(card)) fail(label, "final telefonunda salon adı yok");
+  const finalReport = await page.evaluate(() => {
+    const frame = document.getElementById("salon-frame");
+    const screen = frame.querySelector(".phone-screen").getBoundingClientRect();
+    const body = frame.querySelector(".share-body").getBoundingClientRect();
+    const firstSvc = frame.querySelector(".share-services li");
+    const progress = Number(document.getElementById("progress").getAttribute("aria-valuenow"));
+    return {
+      title: document.getElementById("guide-title").textContent.trim(),
+      primary: document.getElementById("primary-btn").textContent.trim(),
+      progress,
+      text: frame.innerText,
+      salonNameCount: (frame.innerText.match(/Defne/g) || []).length,
+      firstSvcBorderTop: firstSvc ? getComputedStyle(firstSvc).borderTopWidth : "",
+      hasHeadings: [...frame.querySelectorAll(".final-heading")].map(n => n.textContent.trim()),
+      fillRatio: screen.height ? (body.bottom - screen.top) / screen.height : 0,
+    };
+  });
+  if (finalReport.title !== "Uygulaman hazır.") fail(label, "final başlığı Uygulaman hazır. değil: " + finalReport.title);
+  if (finalReport.primary !== "Uygulamayı aç") fail(label, "final düğmesi Uygulamayı aç değil: " + finalReport.primary);
+  if (finalReport.progress !== 100) fail(label, "final ilerlemesi 100 değil: " + finalReport.progress);
+  if (!/Defne/.test(finalReport.text)) fail(label, "final telefonunda salon adı yok");
+  if (finalReport.salonNameCount !== 1) fail(label, "2.2 finalde salon adı tekrar ediyor: " + finalReport.salonNameCount);
+  if (finalReport.firstSvcBorderTop !== "0px") fail(label, "KK(b) hizmetlerin üstünde boş çizgi var: " + finalReport.firstSvcBorderTop);
+  if (!/Murat/.test(finalReport.text) || !/Ece/.test(finalReport.text)) fail(label, "KK(b) finalde kuaförler görünmüyor");
+  if (!/Randevu iptali/.test(finalReport.text) || !/Kuaför seçimi/.test(finalReport.text) || !/Dolu saatler kapalı/.test(finalReport.text)) {
+    fail(label, "KK(b) finalde eklenen özellikler eksik: " + finalReport.text);
+  }
+  if (finalReport.fillRatio < 0.65) fail(label, "KK(b) final telefonunun alt yarısı boş kalmış (doluluk " + finalReport.fillRatio.toFixed(2) + ")");
   if (await page.locator("#salon-frame .habits").count()) fail(label, "final telefonunda not listesi duruyor");
-  if (/Önce kendi gözünle|Yeni özellikte eski işi|Kuralda kapananı/.test(card)) fail(label, "final telefonunda salona ait olmayan not var");
+  if (/Önce kendi gözünle|Yeni özellikte eski işi|Kuralda kapananı/.test(finalReport.text)) fail(label, "final telefonunda salona ait olmayan not var");
   if (await page.locator("#salon-frame #share-card").count() !== 1) fail(label, "final özeti telefon kabında değil");
   if (await page.locator(".share-card").evaluate(node => getComputedStyle(node).borderTopWidth !== "0px")) {
     fail(label, "finalde ikinci kenarlıklı kart var");
@@ -390,6 +659,22 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
 
   await tap("#primary-btn");
   await check("final-kullan", shots ? "08b-kullan" : null);
+  if (pathName === "dikkatli") {
+    // 2.3: 24 karakterlik müşteri adı randevu listesinde yatay taşma yapmaz
+    await tap('[data-stylist="Ece"]');
+    await tap("[data-service]");
+    await tap('[data-time="12:30"]');
+    await page.locator(".salon-input").fill("Abdurrahman Şemseddinbey");
+    await tap("[data-action=book]");
+    await settled();
+    await tap("[data-tab=mine]");
+    await settled();
+    const longCustomerOverflow = await page.evaluate(() => {
+      const appNode = document.getElementById("salon-app");
+      return document.documentElement.scrollWidth - window.innerWidth + Math.max(0, appNode.scrollWidth - appNode.clientWidth);
+    });
+    if (longCustomerOverflow > 0) fail(label, "2.3 24 karakterlik müşteri adı taştı: " + longCustomerOverflow + "px");
+  }
   await tap("#card-btn");
   await tap("[data-action=restart]");
   await page.waitForSelector("#cover:not([hidden])");
@@ -407,7 +692,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   const browser = await launchBrowser();
   const plan = [];
   for (const size of sizes) {
-    const shots = (size[0] === 390 && size[1] === 844) || (size[0] === 360 && size[1] === 800);
+    const shots = true;
     plan.push([size, "dikkatli", { shots }]);
     plan.push([size, "erken", { shots }]);
   }
