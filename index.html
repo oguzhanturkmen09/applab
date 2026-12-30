@@ -21,7 +21,7 @@
       <p class="brand">AppLab</p>
       <div class="cover-copy">
         <h1 id="cover-title" tabindex="-1">Kendi salon uygulamanı kur.</h1>
-        <p class="cover-lead">Adını söyle. Telefonda belirsin.</p>
+        <p class="cover-lead">Salonunun adını yaz, randevu uygulamanı dene.</p>
       </div>
 
       <div class="phone phone-hero" data-salon-color="adacayi" aria-hidden="true">
@@ -29,7 +29,7 @@
           <div class="salon-head">
             <span class="salon-name is-placeholder">Salonun</span>
           </div>
-          <p class="phone-empty">Adın burada görünecek.</p>
+          <p class="phone-empty">Salon adın burada görünecek.</p>
         </div>
       </div>
 
@@ -83,7 +83,7 @@
         <div id="direct-tools" class="direct-tools">
           <div class="ask-row">
             <label class="visually-hidden" for="guide-input">Tarifin</label>
-            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Adı Defne, kesim ve fön">
+            <input id="guide-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Lale, bakım ve mürdüm">
             <button type="button" class="btn btn-action" id="apply-btn" data-action="apply" data-primary disabled>Kur</button>
           </div>
           <div id="examples" class="examples"></div>
@@ -94,18 +94,19 @@
             <div class="ask-row">
               <label class="visually-hidden" for="change-input">Değişiklik</label>
               <input id="change-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Başka ne değiştirelim?">
-              <button type="button" class="btn btn-action" id="change-apply" data-action="apply-change" disabled>Kur</button>
+              <button type="button" class="btn btn-action" id="change-apply" data-action="apply-change" disabled>Güncelle</button>
             </div>
           </div>
         </div>
         <div id="need-tools" class="need-tools" hidden>
-          <button type="button" class="text-btn" data-action="open-need">Kendi cümlen</button>
+          <button type="button" class="text-btn" data-action="open-need">Kendin yaz</button>
           <div id="need-box" class="change-box" hidden>
             <div class="ask-row">
               <label class="visually-hidden" for="need-input">İsteğin</label>
               <input id="need-input" type="text" maxlength="180" autocomplete="off" enterkeyhint="done" placeholder="Ne ekleyelim?">
               <button type="button" class="btn btn-action" id="need-apply" data-action="apply-need" disabled>Ekle</button>
             </div>
+            <div id="need-examples" class="examples"></div>
           </div>
         </div>
         <div id="try-tools" class="try-tools" hidden>

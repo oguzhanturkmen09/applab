@@ -220,8 +220,9 @@ test("B3 önce dene: iptal tepkisiz, düzelt, aç", () => {
   const id = game.state.bookings.find(b => b.customer === "Ayşe").id;
   assert.strictEqual(game.cancel(id), false);
   assert.ok(game.state.bookings.some(b => b.id === id));
+  assert.strictEqual(game.state.needsFix, true);
   game.flush();
-  assert.ok(game.state.hint);
+  assert.strictEqual(game.state.hint, "");
   game.cancel(id);
   assert.strictEqual(game.state.whisper, A.WHISPER);
   fixCancel(game);
@@ -344,6 +345,271 @@ test("paylaşım metni dürüst kur ve dene vaadi", () => {
   setupSalon(game);
   assert.match(A.shareMessage(game.state.salon), /kurup test ettim/);
   assert.ok(!A.shareMessage(game.state.salon).includes("sözlerimle"));
+});
+
+test("1.1 uzun veya okunamayan salon adı sessizce Salonum olmaz, kelime ortasından kesilmez", () => {
+  const long1 = A.parseSetup("Adı Muhafazakâr Muhsin Muhammet Mustafa, kesim ve fön", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(long1.ok, false);
+  assert.strictEqual(long1.message, A.NAME_TOO_LONG);
+  const long2 = A.parseSetup("Adı Ayşe Nur Güzellik ve Saç Stüdyosu olsun, kesim ve fön", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(long2.ok, false);
+  assert.strictEqual(long2.message, A.NAME_TOO_LONG);
+  const ok26 = A.parseSetup("Adı Ayşe Nur Güzellik Stüdyosu, kesim ve fön", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(ok26.ok, true);
+  assert.strictEqual(ok26.name, "Ayşe Nur Güzellik Stüdyosu");
+  assert.ok(ok26.add.some(s => s.name === "Saç Kesimi"));
+  assert.ok(ok26.add.some(s => /Fön/.test(s.name)));
+  const unreadable = A.parseSetup("Adı , kesim ve fön", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(unreadable.ok, false);
+  assert.strictEqual(unreadable.message, A.NAME_UNREADABLE);
+  const generic = A.parseSetup("Adı kadın kuaförü, kesim", { name: "", color: "adacayi", services: [], ready: false });
+  assert.strictEqual(generic.ok, false);
+  assert.strictEqual(generic.message, A.NAME_UNREADABLE);
+  const game = newGame();
+  game.start();
+  assert.strictEqual(game.applyInstruction("Adı Muhafazakâr Muhsin Muhammet Mustafa, kesim ve fön"), false);
+  assert.strictEqual(game.state.salon.ready, false);
+  assert.strictEqual(game.state.salon.name, "");
+  assert.strictEqual(game.state.confirmError, true);
+  assert.strictEqual(game.state.confirm, A.NAME_TOO_LONG);
+});
+
+test("1.2 F17 karışık kapsam dışı girdi yalnız geçerli hizmeti ekler ve uyarır", () => {
+  const mixed = A.parseSetup("Boya ekle, çalışma saatleri 9-5 olsun", { name: "Defne", color: "adacayi", services: [], ready: true });
+  assert.strictEqual(mixed.ok, true);
+  assert.strictEqual(mixed.outOfScope, true);
+  assert.deepStrictEqual(mixed.add.map(s => s.name), ["Boya"]);
+  const game = newGame();
+  setupSalon(game);
+  assert.strictEqual(game.applyInstruction("Boya ekle, çalışma saatleri 9-5 olsun"), true);
+  assert.ok(game.state.salon.services.some(s => s.name === "Boya"));
+  assert.ok(!game.state.salon.services.some(s => /Çalışma|Saat/i.test(s.name)));
+  assert.ok(game.state.confirm.includes(A.OUT_OF_SCOPE));
+  assert.strictEqual(game.state.confirmError, false);
+  assert.strictEqual(game.applyInstruction("asdkj qwe"), false);
+  assert.strictEqual(game.state.confirmError, true);
+});
+
+test("1.2 B3–B5 hatalı istekte bölüme özel yönlendirme ve confirmError", () => {
+  const g3 = newGame();
+  toB3(g3);
+  assert.strictEqual(g3.applyInstruction("hava durumu olsun"), false);
+  assert.strictEqual(g3.state.confirmError, true);
+  assert.ok(/iptal/i.test(g3.state.confirm));
+  const g4 = newGame();
+  toB4(g4);
+  assert.strictEqual(g4.applyInstruction("hava durumu olsun"), false);
+  assert.strictEqual(g4.state.confirmError, true);
+  assert.ok(/kuaför/i.test(g4.state.confirm));
+  const g5 = newGame();
+  toB5(g5);
+  assert.strictEqual(g5.applyInstruction("hava durumu olsun"), false);
+  assert.strictEqual(g5.state.confirmError, true);
+  assert.ok(/dolu saat/i.test(g5.state.confirm));
+});
+
+test("1.3 ve KK metinleri: Dolu saatleri kapat, Kendin yaz, Uygulaman hazır.", () => {
+  assert.strictEqual(A.EXAMPLES.b4[0], "Kuaför seçimi ekle");
+  assert.strictEqual(A.EXAMPLES.b5[0], "Dolu saatleri kapat");
+  assert.strictEqual(A.COPY.final, "Uygulaman hazır.");
+  assert.ok(A.wantsChair("Dolu saatleri kapat"));
+  assert.ok(A.wantsStylist("Kuaför seçimi ekle"));
+  const files = ["index.html", "styles.css", "app.js"].map(f => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
+  assert.ok(!/Kendi cümlen/i.test(files), "hiçbir dosyada Kendi cümlen kalmamalı");
+  assert.ok(files.includes("Kendin yaz"));
+  assert.ok(files.includes("Dolu saatleri kapat"));
+  assert.ok(files.includes("Uygulaman hazır."));
+});
+
+test("1.4 ilerleme yalnız finalde 100 olur, B5 100'den küçük ve başlık kısa", () => {
+  const game = newGame();
+  const seq = [game.state.progress];
+  setupSalon(game); seq.push(game.state.progress);
+  game.goTry(); seq.push(game.state.progress);
+  book(game, "14:00", "Selin");
+  game.nextFeature(); seq.push(game.state.progress);
+  addCancel(game); fixCancel(game); game.openToCustomers(); seq.push(game.state.progress);
+  addStylist(game); book(game, "14:00", "Mert", "Murat");
+  const id = game.state.bookings.find(b => b.customer === "Mert").id;
+  game.cancel(id); fixStylistCancel(game); game.openToCustomers(); seq.push(game.state.progress);
+  assert.strictEqual(game.state.chapter, "b5");
+  assert.ok(game.state.progress < 100, "B5 ilerlemesi 100'den küçük olmalı: " + game.state.progress);
+  game.applyInstruction("Dolu saatleri kapat");
+  book(game, "10:30", "Zeynep", "Murat");
+  book(game, "11:00", "Zeynep", "Murat");
+  game.applyInstruction("11:00 açılmıyor");
+  game.openToCustomers(); seq.push(game.state.progress);
+  assert.strictEqual(game.state.chapter, "final");
+  assert.strictEqual(game.state.progress, 100);
+  for (let i = 1; i < seq.length; i++) assert.ok(seq[i] > seq[i - 1], "ilerleme artmalı: " + seq.join(","));
+  assert.ok(/Zeynep/.test(A.COPY.b5direct) && A.COPY.b5direct.length <= 28);
+});
+
+test("1.7 hata dokunuşunda görünmeyen ipucu zamanlayıcısı kurulmaz", () => {
+  let scheduled = 0;
+  let emits = 0;
+  const game = A.createGame({
+    setTimer: () => { scheduled += 1; },
+    onChange: () => { emits += 1; },
+  });
+  toB3(game);
+  addCancel(game);
+  const ayse = game.state.bookings.find(b => b.customer === "Ayşe").id;
+  const beforeEmits = emits;
+  assert.strictEqual(game.cancel(ayse), false);
+  assert.strictEqual(scheduled, 0, "iptal hatasında zamanlayıcı kurulmamalı");
+  assert.strictEqual(emits, beforeEmits + 1);
+  assert.strictEqual(game.state.needsFix, true);
+});
+
+test("2.1 ve KK(a): B5 başlangıcında 10:30/14:00 Dolu değil, özellik sonrası kapanır, önizleme ilerletmez", () => {
+  const game = newGame();
+  toB3(game);
+  assert.strictEqual(game.cancel("ayse"), false);
+  assert.strictEqual(game.state.cancelledOnce, false);
+  assert.strictEqual(game.pick("time", "14:00"), false);
+  assert.strictEqual(game.book(), false);
+
+  addCancel(game); fixCancel(game); game.openToCustomers();
+  assert.strictEqual(game.state.chapter, "b4");
+  assert.strictEqual(game.state.phase, "direct");
+  assert.strictEqual(game.pick("time", "14:00"), false);
+  assert.strictEqual(game.book(), false);
+
+  addStylist(game); book(game, "14:00", "Mert", "Murat");
+  const id = game.state.bookings.find(b => b.customer === "Mert").id;
+  game.cancel(id); fixStylistCancel(game); game.openToCustomers();
+  assert.strictEqual(game.state.chapter, "b5");
+  assert.strictEqual(game.state.phase, "direct");
+  assert.strictEqual(game.state.features.chair, "off");
+  assert.ok(game.state.bookings.some(b => b.customer === "Elif" && b.time === "10:30"));
+  assert.strictEqual(game.slotState("10:30", "Murat"), "free");
+  assert.strictEqual(game.slotState("14:00", "Murat"), "free");
+  assert.strictEqual(game.pick("time", "10:30"), false);
+  assert.strictEqual(game.book(), false);
+  assert.strictEqual(game.state.triedBusy, false);
+  assert.strictEqual(game.state.triedFree, false);
+
+  assert.strictEqual(game.applyInstruction("Dolu saatleri kapat"), true);
+  assert.strictEqual(game.state.features.chair, "broken");
+  assert.strictEqual(game.slotState("10:30", "Murat"), "busy");
+});
+
+test("B-01: Lale, bakım ve mürdüm ve virgüllü salon adları korunur, sessizce Salonum olmaz", () => {
+  const empty = { name: "", color: "adacayi", services: [], ready: false };
+  const placeholder = A.parseSetup("Lale, bakım ve mürdüm", empty);
+  assert.strictEqual(placeholder.ok, true);
+  assert.strictEqual(placeholder.name, "Lale");
+  assert.strictEqual(placeholder.color, "murdu");
+  assert.deepStrictEqual(placeholder.add.map(s => s.name), ["Bakım"]);
+  const applied = A.applySetup(empty, placeholder);
+  assert.strictEqual(applied.name, "Lale");
+  assert.notStrictEqual(applied.name, "Salonum");
+
+  const pelin = A.parseSetup("Pelin, kesim ve boya", empty);
+  assert.strictEqual(pelin.ok, true);
+  assert.strictEqual(pelin.name, "Pelin");
+  assert.deepStrictEqual(pelin.add.map(s => s.name).sort(), ["Boya", "Saç Kesimi"]);
+
+  const withOlsun = A.parseSetup("Lale, bakım ve mürdüm olsun", empty);
+  assert.strictEqual(withOlsun.ok, true);
+  assert.strictEqual(withOlsun.name, "Lale");
+  assert.strictEqual(withOlsun.color, "murdu");
+  assert.deepStrictEqual(withOlsun.add.map(s => s.name), ["Bakım"]);
+
+  const tooLong = A.parseSetup("Muhafazakâr Muhsin Muhammet Mustafa, bakım ve mürdüm", empty);
+  assert.strictEqual(tooLong.ok, false);
+  assert.strictEqual(tooLong.message, A.NAME_TOO_LONG);
+
+  const numeric = A.parseSetup("1234, bakım ve mürdüm", empty);
+  assert.strictEqual(numeric.ok, false);
+  assert.strictEqual(numeric.message, A.NAME_UNREADABLE);
+
+  const generic = A.parseSetup("Kadın kuaförü, bakım ve mürdüm", empty);
+  assert.strictEqual(generic.ok, false);
+  assert.strictEqual(generic.message, A.NAME_UNREADABLE);
+
+  const game = newGame();
+  game.start();
+  assert.strictEqual(game.applyInstruction("Lale, bakım ve mürdüm"), true);
+  assert.strictEqual(game.state.salon.name, "Lale");
+  assert.strictEqual(game.state.salon.color, "murdu");
+  assert.deepStrictEqual(game.state.salon.services.map(s => s.name), ["Bakım"]);
+});
+
+test("B-13: renk adları hizmet listesine eklenmez", () => {
+  ["Mürdüm olsun", "Adaçayı olsun", "Kömür olsun", "Bordo ve pembe olsun", "Gece laciverti olsun", "Antrasit olsun"].forEach(input => {
+    assert.deepStrictEqual(A.extractServices(input), [], "renk hizmete düşmemeli: " + input);
+  });
+  const game = newGame();
+  setupSalon(game);
+  const beforeCount = game.state.salon.services.length;
+  assert.strictEqual(game.applyInstruction("Mürdüm olsun"), true);
+  assert.strictEqual(game.state.salon.color, "murdu");
+  assert.strictEqual(game.state.salon.services.length, beforeCount);
+  assert.ok(!game.state.salon.services.some(s => /Mürdüm/i.test(s.name)));
+  assert.strictEqual(game.applyInstruction("Adaçayı olsun"), true);
+  assert.strictEqual(game.state.salon.color, "adacayi");
+  assert.strictEqual(game.state.salon.services.length, beforeCount);
+  assert.ok(!game.state.salon.services.some(s => /Adaçayı/i.test(s.name)));
+});
+
+test("B-02: B4 başlangıcında hiçbir saat Dolu görünmez; Dolu saatler B5 özelliğiyle kapanır", () => {
+  const game = newGame();
+  toB3(game);
+  // Ayşe'nin 15:30 randevusu silinmeden B4'e geçilse bile B4'te Dolu görünmemeli
+  addCancel(game);
+  fixCancel(game);
+  assert.ok(game.openToCustomers());
+  assert.strictEqual(game.state.chapter, "b4");
+  assert.strictEqual(game.state.phase, "direct");
+  assert.ok(game.state.bookings.some(b => b.time === "15:30" && b.customer === "Ayşe"));
+  A.TIMES_DEFAULT.forEach(t => {
+    assert.strictEqual(game.slotState(t), "free", "B4 başlangıcında Dolu olmamalı: " + t);
+  });
+  addStylist(game);
+  A.TIMES_DEFAULT.forEach(t => {
+    assert.strictEqual(game.slotState(t, "Murat"), "free", "B4 deneme başlangıcında Dolu olmamalı: " + t);
+    assert.strictEqual(game.slotState(t, "Ece"), "free", "B4 deneme başlangıcında Dolu olmamalı: " + t);
+  });
+  // B4 kasıtlı iptal hatası korunur
+  assert.ok(book(game, "14:00", "Mert", "Murat"));
+  const mertId = game.state.bookings.find(b => b.customer === "Mert").id;
+  assert.ok(game.cancel(mertId));
+  assert.strictEqual(game.slotState("14:00", "Murat"), "busy");
+  fixStylistCancel(game);
+  assert.strictEqual(game.slotState("14:00", "Murat"), "free");
+  assert.ok(game.openToCustomers());
+  assert.strictEqual(game.state.chapter, "b5");
+  A.TIMES_B5.forEach(t => {
+    assert.strictEqual(game.slotState(t, "Murat"), "free", "B5 başlangıcında Dolu olmamalı: " + t);
+  });
+  assert.strictEqual(game.applyInstruction("Dolu saatleri kapat"), true);
+  assert.strictEqual(game.slotState("10:30", "Murat"), "busy");
+});
+
+test("B-03: B3–B5 önizlemesinde sekmeler çalışır, deneme koşulları tamamlanmaz", () => {
+  const game = newGame();
+  toB4(game);
+  assert.strictEqual(game.state.phase, "direct");
+  assert.strictEqual(game.setTab("mine"), true);
+  assert.strictEqual(game.state.salonTab, "mine");
+  assert.strictEqual(game.cancel("ayse"), false);
+  assert.strictEqual(game.setTab("book"), true);
+  assert.strictEqual(game.state.checkedSlot, false);
+  assert.strictEqual(game.pick("time", "14:00"), false);
+  assert.strictEqual(game.book(), false);
+  assert.strictEqual(game.state.cancelledOnce, false);
+});
+
+test("B-06: B5 özellik adı ve başarı mesajı Dolu saatleri kapat ile hizalı", () => {
+  const game = newGame();
+  toB5(game);
+  assert.strictEqual(A.EXAMPLES.b5[0], "Dolu saatleri kapat");
+  assert.strictEqual(game.applyInstruction("Dolu saatleri kapat"), true);
+  assert.strictEqual(game.state.confirm, "Dolu saatler kapalı.");
+  const files = ["index.html", "styles.css", "app.js"].map(f => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
+  assert.ok(!/Tek koltuk kuralı hazır/i.test(files), "eski Tek koltuk kuralı hazır metni kalmamalı");
 });
 
 test("statik kurallar: Object.hasOwn ve :has() yok, dış ağ yok, 3 dosya", () => {
