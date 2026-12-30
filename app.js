@@ -47,7 +47,9 @@ const BUSY_B5 = "10:30";
 const FREE_B5 = "11:00";
 
 const OUT_OF_SCOPE = "Çalışma saati, bildirim veya ödeme bu demoda yok; şu an salon adı, işlemler ve renk tonunu ayarlayabilirsin.";
-const UNRECOGNIZED_SETUP = "Bu adımda salon adı, işlemler (ör. kesim, boya, yıkama) ve renk tonu ayarlanıyor; örnek cümlelerden birine dokunabilir ya da bu üçünden birini yazabilirsin.";
+const UNRECOGNIZED_SETUP = "Bunu anlayamadım. Salon adı, işlem (kesim, boya, yıkama) veya renk yaz.";
+const NAME_TOO_LONG = "Salon adı en fazla 28 karakter olabilir.";
+const NAME_UNREADABLE = "Salon adını okuyamadım. En fazla 28 karakterlik bir salon adı yazabilirsin.";
 const WHISPER = "Beklediğin gibi çalışmadıysa aşağıdan düzeltmesini isteyebilirsin.";
 
 const COPY = {
@@ -61,10 +63,10 @@ const COPY = {
   b4direct: "Mert kuaför seçmek istiyor.",
   b4try: "Seçimi dene.",
   b4fixed: "Saat yeniden boşalıyor.",
-  b5direct: "Zeynep dolu saati kapatmak istiyor.",
+  b5direct: "Zeynep çakışma istemiyor.",
   b5try: "İki saati dene.",
   b5fixed: "Dolu saat kapalı, boş saat açık.",
-  final: "Salonun hazır.",
+  final: "Uygulaman hazır.",
   lockB3: "İptal çalışmadı.",
   lockB4: "Saat boşalmadı.",
   lockB5: "Boş saat kapandı.",
@@ -73,7 +75,7 @@ const COPY = {
 const NOTES = {
   b3: { from: "Ayşe", text: "Ayşe iptal istiyor." },
   b4: { from: "Mert", text: "Mert kuaför seçmek istiyor." },
-  b5: { from: "Zeynep", text: "Zeynep dolu saati kapatmak istiyor." },
+  b5: { from: "Zeynep", text: "Zeynep çakışma istemiyor." },
 };
 
 const FEEDBACK = {
@@ -90,9 +92,9 @@ const EXAMPLES = {
   b1more: ["Boya ve bakım ekle", "Kiremit tonuna geç"],
   b3: ["İptal ekle"],
   b3fix: ["Düğme bozuk"],
-  b4: ["Personel seçimi ekle"],
+  b4: ["Kuaför seçimi ekle"],
   b4fix: ["Saat boşalmıyor"],
-  b5: ["Saatler çakışmasın"],
+  b5: ["Dolu saatleri kapat"],
   b5fix: ["11:00 açılmıyor"],
 };
 
@@ -151,33 +153,83 @@ function isGenericSalonLabel(name) {
   return GENERIC_SALON_NAMES.test(fold(name));
 }
 
-function extractSalonName(raw) {
-  const text = String(raw || "").trim();
-  const quoted = text.match(/[“"']([^“"']{2,28})[”"']/);
-  if (quoted) return clipName(quoted[1]);
-  const salonLabel = text.match(/salonun\s+ad[ıi]\s+([A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü0-9\s]{0,24}?)(?:\s+olsun|,|$)/i);
-  if (salonLabel) return clipName(salonLabel[1]);
-  const myName = text.match(/benim\s+ad[ıi]m\s+([A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü]{0,22}?)(?:\s*,|,|$)/i);
-  if (myName) return clipName(myName[1]);
-  const named = text.match(/ad[ıi]\s+(.+?)\s+olsun/i);
-  if (named) return clipName(named[1]);
-  const foldText = fold(text);
-  const ismiFold = foldText.match(/\bismi\s+([a-zçğıöşü][a-zçğıöşü\s]{0,22}?)(?:\s+olsun|,|$|\s+ve\s+)/);
-  if (ismiFold) return clipName(titleCaseTr(ismiFold[1]));
-  const adShortFold = foldText.match(/ad[ıi]\s+([a-zçğıöşü][a-zçğıöşü0-9\s]{0,22}?)(?=\s*,|\s+olsun|\s*$|\s+ve\s+)/);
-  if (adShortFold) return clipName(titleCaseTr(adShortFold[1]));
-  const titled = text.match(/([A-Za-zÇĞİÖŞÜçğıöşü0-9][A-Za-zÇĞİÖŞÜçğıöşü0-9\s]{1,26}?)\s+(Kuaför|Kuaförü|Salon|Salonu|Stüdyo|Stüdyosu|Berber)\b/);
-  if (titled) {
-    const full = clipName(titled[1] + " " + titled[2]);
-    if (!isGenericSalonLabel(full)) return full;
+function normalizeSpaces(value) {
+  return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+function formatSalonCandidate(value) {
+  const clean = normalizeSpaces(String(value || "").replace(/["“”']/g, ""));
+  if (!clean) return "";
+  if (/[A-ZÇĞİÖŞÜ]/.test(clean)) return clean;
+  return titleCaseTr(clean);
+}
+
+function trimTrailingServiceClause(candidate) {
+  const out = normalizeSpaces(candidate);
+  if (/(kuaför|kuaförü|kuafor|kuaforu|salon|salonu|stüdyo|stüdyosu|studyo|studyosu|berber)$/i.test(out)) {
+    return out;
   }
-  const titledFold = fold(text).match(/([a-zçğıöşü0-9][a-zçğıöşü0-9\s]{1,26}?)\s+(kuaför|kuafor|salon|stüdyo|studyo|berber)\b/);
+  const parts = out.split(/\s+ve\s+/i);
+  if (parts.length > 1) {
+    const tail = parts.slice(1).join(" ve ");
+    if (knownService(tail) || extractColor(tail)) return normalizeSpaces(parts[0]);
+  }
+  return out;
+}
+
+function parseSalonName(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { name: "", error: "" };
+
+  const explicitPatterns = [
+    { re: /[“"']([^“"']*)[”"']/, quoted: true },
+    { re: /salonun\s+[Aa]d[ıiİI]\s+([^,;.!?\n]+?)(?:\s+olsun\b|,|;|\s*$)/i },
+    { re: /benim\s+[Aa]d[ıiİI]m\s+([^,;.!?\n]+?)(?:\s+olsun\b|,|;|\s*$)/i },
+    { re: /(?:^|[\s,;])[Aa]d[ıiİI]\s+([^,;.!?\n]+?)\s+olsun\b/i },
+    { re: /(?:^|[\s,;])[İIıi]smi\s+([^,;.!?\n]+?)(?:\s+olsun\b|,|;|\s*$)/i },
+    { re: /(?:^|[\s,;])[Aa]d[ıiİI]\s+([^,;.!?\n]+?)(?:\s+olsun\b|,|;|\s*$)/i },
+  ];
+
+  for (const item of explicitPatterns) {
+    const m = text.match(item.re);
+    if (!m) continue;
+    let cand = formatSalonCandidate(m[1]);
+    if (!item.quoted) cand = trimTrailingServiceClause(cand);
+    if (!cand || cand.length < 2 || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(cand) || isGenericSalonLabel(cand)) {
+      return { name: "", error: NAME_UNREADABLE };
+    }
+    if (cand.length > NAME_LIMIT) {
+      return { name: "", error: NAME_TOO_LONG };
+    }
+    return { name: cand, error: "" };
+  }
+
+  if (/(?:^|[\s,;])(?:salonun\s+[Aa]d[ıiİI]|benim\s+[Aa]d[ıiİI]m|[Aa]d[ıiİI]|[İIıi]smi)(?:\s+olsun\b|\s*[,;.]|\s*$)/i.test(text)) {
+    return { name: "", error: NAME_UNREADABLE };
+  }
+
+  const titled = text.match(/([A-Za-zÇĞİÖŞÜçğıöşü0-9][A-Za-zÇĞİÖŞÜçğıöşü0-9\s]{0,60}?)\s+(Kuaför|Kuaförü|Salon|Salonu|Stüdyo|Stüdyosu|Berber)\b/);
+  if (titled) {
+    const full = normalizeSpaces(titled[1] + " " + titled[2]);
+    if (!isGenericSalonLabel(full)) {
+      if (full.length > NAME_LIMIT) return { name: "", error: NAME_TOO_LONG };
+      return { name: full, error: "" };
+    }
+  }
+  const titledFold = fold(text).match(/([a-zçğıöşü0-9][a-zçğıöşü0-9\s]{0,60}?)\s+(kuaför|kuafor|salon|stüdyo|studyo|berber)\b/);
   if (titledFold) {
     const kind = { kuafor: "Kuaför", kuaför: "Kuaför", salon: "Salon", studyo: "Stüdyo", stüdyo: "Stüdyo", berber: "Berber" }[titledFold[2]] || titleCaseTr(titledFold[2]);
-    const full = clipName(titleCaseTr(titledFold[1]) + " " + kind);
-    if (!isGenericSalonLabel(full)) return full;
+    const full = normalizeSpaces(titleCaseTr(titledFold[1]) + " " + kind);
+    if (!isGenericSalonLabel(full)) {
+      if (full.length > NAME_LIMIT) return { name: "", error: NAME_TOO_LONG };
+      return { name: full, error: "" };
+    }
   }
-  return "";
+  return { name: "", error: "" };
+}
+
+function extractSalonName(raw) {
+  return parseSalonName(raw).name;
 }
 
 function extractColor(text) {
@@ -226,11 +278,29 @@ function stripRemovalPhrases(text) {
   return folded;
 }
 
+function isOutOfScope(text) {
+  const folded = fold(text);
+  return /(sms|whatsapp|ödeme|odeme|kapora|kapalı gün|kapali gun|pazar|cumartesi|hafta sonu|instagram|harita|konum|bildirim|çalışma saat|calisma saat|mesai|açılış|acilis|kapanış|kapanis|sabah\s*\d|akşam|aksam|\b\d{1,2}\s*[-–]\s*\d{1,2}\b|online|kredi kart|iban)/.test(folded);
+}
+
+function isOutOfScopeChunk(chunk) {
+  const folded = fold(chunk);
+  if (isOutOfScope(folded)) return true;
+  return /(kaldır|çıkar|çalışma|calisma|saatleri|mesai|açılış|acilis|kapanış|kapanis|sabah|akşam|aksam|sms|whatsapp|ödeme|odeme|kapora|bildirim|kapalı|kapali|pazar|cumartesi|harita|konum|instagram|online|kredi|iban|\b\d{1,2}\s+\d{1,2}\b)/.test(folded);
+}
+
 function extractServices(text) {
-  const folded = stripRemovalPhrases(text)
+  let cleaned = stripRemovalPhrases(text);
+  const nameParsed = parseSalonName(text);
+  if (nameParsed.name) {
+    const escaped = fold(nameParsed.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    cleaned = cleaned.replace(new RegExp("(?:salonun\\s+ad[ıi]|benim\\s+ad[ıi]m|ad[ıi]|ismi)\\s+[“\"']?" + escaped + "[”\"']?(?:\\s+olsun\\b)?", "g"), " ");
+    cleaned = cleaned.replace(new RegExp(escaped, "g"), " ");
+  }
+  const folded = cleaned
     .replace(/ad[ıi]\s+.+?\s+olsun/g, " ")
-    .replace(/salonun\s+ad[ıi]\s+[^,]+/g, " ")
-    .replace(/benim\s+ad[ıi]m\s+[^,]+/g, " ")
+    .replace(/salonun\s+ad[ıi]\s+[^,;]+/g, " ")
+    .replace(/benim\s+ad[ıi]m\s+[^,;]+/g, " ")
     .replace(/[“"'][^“"']+[”"']/g, " ")
     .replace(/\b\d+\s*(tl|lira)\b/g, " ")
     .replace(/(renk|ton|olsun|için|icin|randevu|alınsın|alinsin|görünsün|gorunsun|geç|gec)/g, " ");
@@ -254,17 +324,12 @@ function extractServices(text) {
     if (/^(adı|adi|ekle|olsun|sıcak|sicak|kiremit|yeşil|yesil|doğal|dogal|ferah|koyu|lacivert|gece|modern|mavi|mor|siyah|salon|kuaför|kuafor|mint|lila)$/.test(chunk)) continue;
     if (knownService(chunk)) continue;
     if (KNOWN_SERVICES.some(item => item.keys.some(key => chunk.indexOf(key) !== -1))) continue;
-    if (/(kaldır|çıkar|sms|ödeme|odeme|kapalı|kapali)/.test(chunk)) continue;
+    if (isOutOfScopeChunk(chunk)) continue;
     if (found.length && /(ekle|olsun)/.test(fold(text))) add(titleCaseTr(chunk), duration || 45);
     else if (!found.length && /(ekle|olsun|hizmet|işlem|islem)/.test(fold(text))) add(titleCaseTr(chunk), duration || 45);
   }
   if (duration && found.length === 1) found[0].minutes = duration;
   return found;
-}
-
-function isOutOfScope(text) {
-  const folded = fold(text);
-  return /(sms|whatsapp|ödeme|odeme|kapora|kapalı gün|kapali gun|pazar|instagram|harita|konum|bildirim|çalışma saati|calisma saati|sabah\s*\d|akşam|aksam)/.test(folded);
 }
 
 function parseSetup(text, salon) {
@@ -283,7 +348,12 @@ function parseSetup(text, salon) {
     result.message = "Salonunun adını, işlemlerini veya renk tonunu yazabilirsin.";
     return result;
   }
-  result.name = extractSalonName(raw);
+  const nameParsed = parseSalonName(raw);
+  if (nameParsed.error) {
+    result.message = nameParsed.error;
+    return result;
+  }
+  result.name = nameParsed.name;
   result.color = extractColor(raw);
   result.remove = extractRemovals(raw);
   result.add = extractServices(raw);
@@ -295,10 +365,6 @@ function parseSetup(text, salon) {
         return nameFold.indexOf(t) !== -1 || t.indexOf(nameFold) !== -1;
       });
     });
-  }
-  if (isOutOfScope(raw) && !result.name && !result.color) {
-    result.add = [];
-    result.remove = [];
   }
   const scoped = result.name || result.color || result.add.length || result.remove.length;
   if (!scoped && isOutOfScope(raw)) {
@@ -394,6 +460,7 @@ function createGame(options) {
     ghosts: [],
     progress: 0,
     confirm: "",
+    confirmError: false,
     whisper: "",
     hint: "",
     noteFolded: false,
@@ -411,7 +478,6 @@ function createGame(options) {
     cancelledOnce: false,
     firstBooking: false,
     updateFlash: false,
-    hintTimer: null,
     freePlay: false,
   };
 
@@ -432,32 +498,18 @@ function createGame(options) {
     return times().some(time => occupying(time, stylist));
   }
 
-  function scheduleHint(text) {
-    state.hint = "";
-    if (state.hintTimer) return;
-    state.hintTimer = true;
-    setTimer(() => {
-      state.hintTimer = null;
-      state.hint = text;
-      emit();
-    }, HINT_DELAY_MS);
-  }
-
   function markBroken() {
     state.brokenTaps += 1;
     state.needsFix = true;
     state.phase = "fixing";
     if (state.brokenTaps >= 2) state.whisper = WHISPER;
-    const hint = state.chapter === "b3" ? EXAMPLES.b3fix[0]
-      : state.chapter === "b4" ? EXAMPLES.b4fix[0]
-      : EXAMPLES.b5fix[0];
-    scheduleHint(hint);
   }
 
   function start() {
     if (state.chapter !== "cover") return false;
     state.chapter = "b1";
     state.phase = "setup";
+    state.confirmError = false;
     bump(20);
     emit();
     return true;
@@ -469,11 +521,13 @@ function createGame(options) {
       const parsed = parseSetup(text, state.salon);
       if (!parsed.ok) {
         state.confirm = parsed.message;
+        state.confirmError = true;
         emit();
         return false;
       }
       state.salon = applySetup(state.salon, parsed);
       state.confirm = setupMessage(parsed, state.salon);
+      state.confirmError = false;
       state.updateFlash = true;
       state.nameFresh = !!parsed.name;
       emit();
@@ -485,6 +539,15 @@ function createGame(options) {
     return false;
   }
 
+  function featureMismatchMessage() {
+    if (state.phase === "direct") {
+      if (state.chapter === "b3") return "Bu adımda iptal ekliyoruz. Aşağıdaki örneğe dokunabilir ya da yazdığını düzeltebilirsin.";
+      if (state.chapter === "b4") return "Bu adımda kuaför seçimi ekliyoruz. Aşağıdaki örneğe dokunabilir ya da yazdığını düzeltebilirsin.";
+      if (state.chapter === "b5") return "Bu adımda dolu saatleri kapatıyoruz. Aşağıdaki örneğe dokunabilir ya da yazdığını düzeltebilirsin.";
+    }
+    return "Bu adımda hatayı düzeltiyoruz. Aşağıdaki örneğe dokunabilir ya da yazdığını düzeltebilirsin.";
+  }
+
   function applyFeature(text) {
     const raw = String(text || "").trim();
     if (!raw) return false;
@@ -494,6 +557,7 @@ function createGame(options) {
         state.phase = "try";
         state.needsFix = false;
         state.confirm = COPY.b3fixed;
+        state.confirmError = false;
         state.hint = "";
         state.whisper = "";
         state.updateFlash = true;
@@ -504,8 +568,10 @@ function createGame(options) {
         state.features.cancel = true;
         state.features.cancelWorks = false;
         state.phase = "try";
+        state.salonTab = "mine";
         state.noteFolded = true;
         state.confirm = "İptal düğmesi hazır.";
+        state.confirmError = false;
         state.updateFlash = true;
         emit();
         return true;
@@ -518,6 +584,7 @@ function createGame(options) {
         state.needsFix = false;
         state.phase = "try";
         state.confirm = COPY.b4fixed;
+        state.confirmError = false;
         state.hint = "";
         state.whisper = "";
         state.updateFlash = true;
@@ -528,8 +595,10 @@ function createGame(options) {
         state.features.stylists = true;
         state.features.cancelFreesSlot = false;
         state.phase = "try";
+        state.salonTab = "book";
         state.noteFolded = true;
         state.confirm = "Kuaför seçimi hazır.";
+        state.confirmError = false;
         state.updateFlash = true;
         emit();
         return true;
@@ -541,6 +610,7 @@ function createGame(options) {
         state.needsFix = false;
         state.phase = "try";
         state.confirm = COPY.b5fixed;
+        state.confirmError = false;
         state.hint = "";
         state.whisper = "";
         state.updateFlash = true;
@@ -550,14 +620,17 @@ function createGame(options) {
       if (state.features.chair === "off" && wantsChair(raw)) {
         state.features.chair = "broken";
         state.phase = "try";
+        state.salonTab = "book";
         state.noteFolded = true;
         state.confirm = "Tek koltuk kuralı hazır.";
+        state.confirmError = false;
         state.updateFlash = true;
         emit();
         return true;
       }
     }
-    state.confirm = "Bu adımda başka bir iş üzerindeyiz. Aşağıdaki örnek cümleye dokunabilir veya aynı anlamda kendi cümleni yazabilirsin.";
+    state.confirm = featureMismatchMessage();
+    state.confirmError = true;
     emit();
     return false;
   }
@@ -568,6 +641,7 @@ function createGame(options) {
     state.phase = "play";
     state.salonTab = "book";
     state.confirm = "";
+    state.confirmError = false;
     state.pick = { service: state.salon.services[0] ? state.salon.services[0].name : "", time: "", name: "", stylist: "" };
     bump(40);
     emit();
@@ -580,6 +654,7 @@ function createGame(options) {
     state.phase = "direct";
     state.noteFolded = false;
     state.confirm = "";
+    state.confirmError = false;
     state.salonTab = "mine";
     state.lastBooked = null;
     state.pick = { service: state.salon.services[0] ? state.salon.services[0].name : "", time: "", name: "", stylist: "" };
@@ -602,12 +677,13 @@ function createGame(options) {
     if (tab !== "book" && tab !== "mine") return false;
     state.salonTab = tab;
     state.lastBooked = tab === "book" ? state.lastBooked : null;
-    if (state.chapter === "b4" && state.cancelledOnce && tab === "book") state.checkedSlot = true;
+    if (state.phase !== "direct" && state.chapter === "b4" && state.cancelledOnce && tab === "book") state.checkedSlot = true;
     emit();
     return true;
   }
 
   function pick(field, value) {
+    if (state.phase === "direct") return false;
     if (!hasOwn(state.pick, field)) return false;
     state.pick[field] = value;
     state.refuse = "";
@@ -616,6 +692,7 @@ function createGame(options) {
   }
 
   function book() {
+    if (state.phase === "direct") return false;
     const service = state.salon.services.find(item => item.name === state.pick.service) || state.salon.services[0];
     const time = state.pick.time;
     const name = clipCustomer(state.pick.name);
@@ -659,6 +736,7 @@ function createGame(options) {
   }
 
   function cancel(id) {
+    if (state.phase === "direct") return false;
     if (!state.features.cancel) return false;
     const booking = state.bookings.find(item => item.id === id);
     if (!booking) return false;
@@ -686,7 +764,7 @@ function createGame(options) {
         emit();
         return true;
       }
-      enterChapter("b4", 80);
+      enterChapter("b4", 75);
       return true;
     }
     if (state.chapter === "b4") {
@@ -696,7 +774,7 @@ function createGame(options) {
         emit();
         return true;
       }
-      enterChapter("b5", 100);
+      enterChapter("b5", 85);
       return true;
     }
     if (state.chapter === "b5") {
@@ -715,6 +793,7 @@ function createGame(options) {
       state.features.cancelFreesSlot = true;
       state.ghosts = [];
       state.confirm = "";
+      state.confirmError = false;
       bump(100);
       emit();
       return true;
@@ -728,6 +807,7 @@ function createGame(options) {
     state.noteFolded = false;
     state.feedback = null;
     state.confirm = "";
+    state.confirmError = false;
     state.hint = "";
     state.whisper = "";
     state.brokenTaps = 0;
@@ -790,6 +870,7 @@ function createGame(options) {
     state.ghosts = [];
     state.progress = 0;
     state.confirm = "";
+    state.confirmError = false;
     state.whisper = "";
     state.hint = "";
     state.feedback = null;
@@ -806,6 +887,7 @@ function createGame(options) {
   }
 
   function slotState(time, stylist) {
+    if (state.chapter === "b5" && state.features.chair === "off") return "free";
     return occupying(time, stylist || state.pick.stylist) ? "busy" : "free";
   }
 
@@ -832,8 +914,8 @@ function createGame(options) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    APP_VERSION, SETTLE_MS, HINT_DELAY_MS, COLORS, KNOWN_SERVICES, OUT_OF_SCOPE, WHISPER,
-    parseSetup, applySetup, parseDuration, extractSalonName, extractColor, extractServices,
+    APP_VERSION, SETTLE_MS, HINT_DELAY_MS, COLORS, KNOWN_SERVICES, OUT_OF_SCOPE, NAME_TOO_LONG, NAME_UNREADABLE, WHISPER,
+    parseSetup, applySetup, parseDuration, parseSalonName, extractSalonName, extractColor, extractServices,
     wantsCancel, wantsStylist, wantsChair, wantsFix, shareMessage, createGame, keepLastWords, hasOwn,
     COPY, NOTES, FEEDBACK, EXAMPLES, TIMES_DEFAULT, TIMES_B5,
   };
@@ -908,15 +990,15 @@ function mountApp(doc) {
     root.append(head);
 
     if (!s.salon.ready) {
-      root.append(el("p", "phone-empty", "Adın burada görünecek."));
+      root.append(el("p", "phone-empty", "Salon adın burada görünecek."));
       return;
     }
 
     const previewOnly = (s.chapter === "b3" || s.chapter === "b4" || s.chapter === "b5") && s.phase === "direct";
-    const showTabs = s.chapter !== "b1" && !previewOnly;
+    const showTabs = s.chapter !== "b1";
     if (showTabs) {
       const tabs = el("div", "salon-tabs");
-      [["book", "Randevu Al"], ["mine", "Randevularım"]].forEach(([id, label]) => {
+      [["book", "Randevu al"], ["mine", "Randevularım"]].forEach(([id, label]) => {
         const btn = el("button", "", label);
         btn.type = "button";
         btn.setAttribute("aria-selected", s.salonTab === id ? "true" : "false");
@@ -927,16 +1009,16 @@ function mountApp(doc) {
     }
 
     const body = el("div", "salon-body");
-    if (previewOnly || s.chapter === "b1" || s.salonTab === "book") renderBook(body, previewOnly ? Object.assign({}, s, { chapter: "b1" }) : s);
+    if (s.chapter === "b1" || s.salonTab === "book") renderBook(body, s);
     else renderMine(body, s);
     root.append(body);
 
-    if (!previewOnly && s.chapter !== "b1" && s.salonTab === "book") {
-      const confirm = el("button", "salon-go", "Onayla");
+    if (s.chapter !== "b1" && s.salonTab === "book") {
+      const confirm = el("button", "salon-go", "Randevuyu al");
       confirm.type = "button";
       confirm.dataset.action = "book";
       if ((s.chapter === "b2" && !s.firstBooking) || s.freePlay) confirm.dataset.primary = "";
-      confirm.disabled = !(s.pick.service && s.pick.time && clipCustomer(s.pick.name) && (!s.features.stylists || s.pick.stylist));
+      confirm.disabled = previewOnly || !(s.pick.service && s.pick.time && clipCustomer(s.pick.name) && (!s.features.stylists || s.pick.stylist));
       root.append(confirm);
     }
   }
@@ -951,33 +1033,45 @@ function mountApp(doc) {
       return;
     }
 
+    const b5Preview = s.chapter === "b5" && s.phase === "direct";
     if (s.refuse) body.append(el("p", "refuse", s.refuse));
 
-    if (s.features.stylists) {
-      body.append(el("p", "salon-label", "Kuaför"));
-      const grid = el("div", "stylist-grid");
-      STYLISTS.forEach(name => {
-        const btn = el("button", "stylist" + (s.pick.stylist === name ? " is-on" : ""), name);
-        btn.type = "button";
-        btn.dataset.stylist = name;
-        grid.append(btn);
-      });
-      body.append(grid);
-    }
+    if (b5Preview) {
+      const activeService = s.salon.services.find(item => item.name === s.pick.service) || s.salon.services[0];
+      const activeStylist = s.pick.stylist || STYLISTS[0];
+      const summary = el("div", "pick-summary");
+      summary.append(
+        el("span", "", activeStylist + " · " + (activeService ? activeService.name : "")),
+        el("span", "mins", activeService ? activeService.minutes + " dk" : "")
+      );
+      body.append(summary);
+    } else {
+      if (s.features.stylists) {
+        body.append(el("p", "salon-label", "Kuaför"));
+        const grid = el("div", "stylist-grid");
+        STYLISTS.forEach(name => {
+          const btn = el("button", "stylist" + (s.pick.stylist === name ? " is-on" : ""), name);
+          btn.type = "button";
+          btn.dataset.stylist = name;
+          grid.append(btn);
+        });
+        body.append(grid);
+      }
 
-    body.append(el("p", "salon-label", "İşlem"));
-    s.salon.services.forEach(service => {
-      const on = s.pick.service === service.name;
-      const btn = el("button", "svc" + (on ? " is-on" : ""));
-      btn.type = "button";
-      btn.dataset.service = service.name;
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-      const label = el("span", "svc-label");
-      if (on) label.append(checkMark());
-      label.append(el("span", "", service.name));
-      btn.append(label, el("span", "mins", service.minutes + " dk"));
-      body.append(btn);
-    });
+      body.append(el("p", "salon-label", "İşlem"));
+      s.salon.services.forEach(service => {
+        const on = s.pick.service === service.name;
+        const btn = el("button", "svc" + (on ? " is-on" : ""));
+        btn.type = "button";
+        btn.dataset.service = service.name;
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        const label = el("span", "svc-label");
+        if (on) label.append(checkMark());
+        label.append(el("span", "", service.name));
+        btn.append(label, el("span", "mins", service.minutes + " dk"));
+        body.append(btn);
+      });
+    }
 
     body.append(el("p", "salon-label", "Yarın için saat"));
     const slots = el("div", "slot-grid");
@@ -1014,10 +1108,16 @@ function mountApp(doc) {
       body.append(el("p", "salon-label", "Henüz randevu yok."));
       return;
     }
-    s.bookings.forEach(item => {
+    body.append(el("p", "salon-label", "Yarın"));
+    const sorted = s.bookings.slice().sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    sorted.forEach(item => {
       const row = el("div", "book-row");
-      row.append(el("strong", "", "Yarın · " + item.time));
-      row.append(el("span", "", item.service + " · " + item.customer + (item.stylist ? " · " + item.stylist : "")));
+      row.append(el("span", "book-time", item.time));
+      const info = el("div", "book-info");
+      info.append(el("strong", "book-customer", item.customer));
+      info.append(el("span", "book-service", item.service));
+      if (item.stylist) info.append(el("span", "book-stylist", item.stylist));
+      row.append(info);
       if (s.features.cancel) {
         const btn = el("button", "btn-cancel", "İptal et");
         btn.type = "button";
@@ -1053,14 +1153,46 @@ function mountApp(doc) {
     const card = el("div", "share-card");
     card.id = "share-card";
     const body = el("div", "share-body");
-    body.append(el("h2", "", s.salon.name));
+
+    const svcSection = el("div", "final-section");
+    svcSection.append(el("h2", "final-heading", "Hizmetler"));
     const list = el("ul", "share-services");
     s.salon.services.forEach(service => {
       const item = el("li");
-      item.append(el("span", "", service.name), el("span", "", service.minutes + " dk"));
+      item.append(el("span", "", service.name), el("span", "mins", service.minutes + " dk"));
       list.append(item);
     });
-    body.append(list);
+    svcSection.append(list);
+    body.append(svcSection);
+
+    if (s.features.stylists) {
+      const stSection = el("div", "final-section");
+      stSection.append(el("h2", "final-heading", "Kuaförler"));
+      const stylists = el("ul", "final-stylists");
+      STYLISTS.forEach(name => {
+        stylists.append(el("li", "", name));
+      });
+      stSection.append(stylists);
+      body.append(stSection);
+    }
+
+    const added = [];
+    if (s.features.cancel) added.push("Randevu iptali");
+    if (s.features.stylists) added.push("Kuaför seçimi");
+    if (s.features.chair === "fixed") added.push("Dolu saatler kapalı");
+    if (added.length) {
+      const featSection = el("div", "final-section");
+      featSection.append(el("h2", "final-heading", "Eklediklerin"));
+      const featList = el("ul", "final-features");
+      added.forEach(label => {
+        const item = el("li");
+        item.append(checkMark(), el("span", "", label));
+        featList.append(item);
+      });
+      featSection.append(featList);
+      body.append(featSection);
+    }
+
     card.append(body);
     root.append(head, card);
   }
@@ -1132,6 +1264,7 @@ function mountApp(doc) {
     const confirm = byId("confirm-line");
     confirm.hidden = !s.confirm || onLock || s.chapter === "final";
     confirm.textContent = s.confirm || "";
+    confirm.classList.toggle("is-error", !!s.confirmError);
 
     const direct = byId("direct-tools");
     const readyTools = byId("ready-tools");
@@ -1156,11 +1289,12 @@ function mountApp(doc) {
     cardBtn.hidden = true;
     setPrimary(byId("apply-btn"), false);
     setPrimary(byId("change-apply"), false);
+    setPrimary(byId("need-apply"), false);
     setPrimary(primary, false);
 
     if (onLock) {
       primary.hidden = false;
-      primary.textContent = "Dön";
+      primary.textContent = "Uygulamaya dön";
       primary.dataset.go = "resume";
       setPrimary(primary, true);
       return;
@@ -1173,7 +1307,7 @@ function mountApp(doc) {
 
     if (s.chapter === "b1" && !s.salon.ready) {
       direct.hidden = false;
-      byId("guide-input").placeholder = "Adı Defne, kesim ve fön";
+      byId("guide-input").placeholder = "Lale, bakım ve mürdüm";
       byId("apply-btn").textContent = "Kur";
       fillExamples(byId("examples"), EXAMPLES.b1start);
       setPrimary(byId("apply-btn"), true);
@@ -1181,7 +1315,7 @@ function mountApp(doc) {
       readyTools.hidden = false;
       byId("change-box").hidden = !changeOpen;
       if (changeOpen) {
-        byId("change-apply").textContent = "Kur";
+        byId("change-apply").textContent = "Güncelle";
         setPrimary(byId("change-apply"), true);
       } else {
         primary.hidden = false;
@@ -1201,10 +1335,14 @@ function mountApp(doc) {
       needTools.hidden = false;
       byId("need-box").hidden = !needOpen;
       if (needOpen) {
+        const lines = s.chapter === "b3" ? EXAMPLES.b3 : s.chapter === "b4" ? EXAMPLES.b4 : EXAMPLES.b5;
+        fillExamples(byId("need-examples"), lines);
         setPrimary(byId("need-apply"), true);
       } else {
         primary.hidden = false;
-        primary.textContent = "Ekle";
+        primary.textContent = s.chapter === "b3" ? "İptali ekle"
+          : s.chapter === "b4" ? "Kuaför seçimi ekle"
+          : "Dolu saatleri kapat";
         primary.dataset.go = "add";
         setPrimary(primary, true);
       }
@@ -1216,12 +1354,12 @@ function mountApp(doc) {
         fillExamples(byId("fix-examples"), lines);
       }
       primary.hidden = false;
-      primary.textContent = "Aç";
+      primary.textContent = "Müşterilere aç";
       primary.dataset.go = "open";
       setPrimary(primary, true);
     } else if (s.chapter === "final") {
       primary.hidden = false;
-      primary.textContent = "Kullan";
+      primary.textContent = "Uygulamayı aç";
       primary.dataset.go = "use";
       setPrimary(primary, true);
       shareBtn.hidden = false;
@@ -1289,8 +1427,17 @@ function mountApp(doc) {
 
   function featureLine(chapter) {
     if (chapter === "b3") return "İptal ekle";
-    if (chapter === "b4") return "Personel seçimi ekle";
-    return "Saatler çakışmasın";
+    if (chapter === "b4") return "Kuaför seçimi ekle";
+    return "Dolu saatleri kapat";
+  }
+
+  function clearInputs() {
+    ["guide-input", "change-input", "need-input", "fix-input"].forEach(id => {
+      const node = byId(id);
+      if (!node) return;
+      node.value = "";
+      node.removeAttribute("aria-invalid");
+    });
   }
 
   cover.querySelector("[data-intro-start]").addEventListener("click", event => {
@@ -1305,38 +1452,69 @@ function mountApp(doc) {
     const t = event.target.closest("button, [data-action]");
     if (!t) return;
     if (t.dataset.example) {
-      game.applyInstruction(t.dataset.example);
-      byId("guide-input").value = "";
-      byId("change-input").value = "";
-      byId("need-input").value = "";
-      byId("fix-input").value = "";
+      const ok = game.applyInstruction(t.dataset.example);
+      if (ok) {
+        clearInputs();
+        changeOpen = false;
+        needOpen = false;
+        draw();
+      }
       syncApply();
       return;
     }
     if (t.dataset.action === "apply") {
-      game.applyInstruction(byId("guide-input").value);
-      byId("guide-input").value = "";
+      const input = byId("guide-input");
+      const ok = game.applyInstruction(input.value);
+      if (ok) {
+        input.value = "";
+        input.removeAttribute("aria-invalid");
+      } else {
+        input.setAttribute("aria-invalid", "true");
+        input.focus({ preventScroll: true });
+      }
       syncApply();
       return;
     }
     if (t.dataset.action === "apply-change") {
-      game.applyInstruction(byId("change-input").value);
-      byId("change-input").value = "";
-      changeOpen = false;
+      const input = byId("change-input");
+      const ok = game.applyInstruction(input.value);
+      if (ok) {
+        input.value = "";
+        input.removeAttribute("aria-invalid");
+        changeOpen = false;
+        draw();
+      } else {
+        input.setAttribute("aria-invalid", "true");
+        input.focus({ preventScroll: true });
+      }
       syncApply();
-      draw();
       return;
     }
     if (t.dataset.action === "apply-need") {
-      game.applyInstruction(byId("need-input").value);
-      byId("need-input").value = "";
-      needOpen = false;
+      const input = byId("need-input");
+      const ok = game.applyInstruction(input.value);
+      if (ok) {
+        input.value = "";
+        input.removeAttribute("aria-invalid");
+        needOpen = false;
+        draw();
+      } else {
+        input.setAttribute("aria-invalid", "true");
+        input.focus({ preventScroll: true });
+      }
       syncApply();
       return;
     }
     if (t.dataset.action === "apply-fix") {
-      game.applyInstruction(byId("fix-input").value);
-      byId("fix-input").value = "";
+      const input = byId("fix-input");
+      const ok = game.applyInstruction(input.value);
+      if (ok) {
+        input.value = "";
+        input.removeAttribute("aria-invalid");
+      } else {
+        input.setAttribute("aria-invalid", "true");
+        input.focus({ preventScroll: true });
+      }
       syncApply();
       return;
     }
@@ -1344,11 +1522,11 @@ function mountApp(doc) {
     if (t.dataset.action === "open-need") { needOpen = !needOpen; draw(); return; }
     if (t.dataset.action === "resume" || t.dataset.go === "resume") { game.resume(); return; }
     if (t.dataset.action === "use-app" || t.dataset.go === "use") { game.useApp(); return; }
-    if (t.dataset.action === "restart") { changeOpen = false; needOpen = false; game.restart(); settle(); return; }
+    if (t.dataset.action === "restart") { changeOpen = false; needOpen = false; clearInputs(); game.restart(); settle(); return; }
     if (t.dataset.go === "try") { game.goTry(); settle(); byId("guide-title").focus({ preventScroll: true }); return; }
     if (t.dataset.go === "next") { game.nextFeature(); settle(); byId("guide-title").focus({ preventScroll: true }); return; }
     if (t.dataset.go === "open") { game.openToCustomers(); settle(); return; }
-    if (t.dataset.go === "add") { game.applyInstruction(featureLine(game.state.chapter)); settle(); return; }
+    if (t.dataset.go === "add") { needOpen = false; clearInputs(); game.applyInstruction(featureLine(game.state.chapter)); settle(); return; }
     if (t.dataset.go === "card") { game.state.freePlay = false; game.state.phase = "final"; draw(); return; }
     if (t.dataset.tab) { game.setTab(t.dataset.tab); return; }
     if (t.dataset.service) { game.pick("service", t.dataset.service); return; }
@@ -1361,8 +1539,23 @@ function mountApp(doc) {
   });
 
   stage.addEventListener("input", event => {
-    if (["guide-input", "change-input", "need-input", "fix-input"].indexOf(event.target.id) !== -1) syncApply();
-    if (event.target.dataset.customer && game) game.state.pick.name = clipCustomer(event.target.value);
+    if (["guide-input", "change-input", "need-input", "fix-input"].indexOf(event.target.id) !== -1) {
+      event.target.removeAttribute("aria-invalid");
+      syncApply();
+    }
+    if (event.target.dataset.customer && game) {
+      if (game.state.phase === "direct") return;
+      const value = clipCustomer(event.target.value);
+      game.state.pick.name = value;
+      stage.querySelectorAll(".name-chip.is-on").forEach(chip => {
+        chip.classList.remove("is-on");
+      });
+      const go = stage.querySelector(".salon-go");
+      if (go && game.state.phase !== "direct") {
+        const s = game.state;
+        go.disabled = !(s.pick.service && s.pick.time && value && (!s.features.stylists || s.pick.stylist));
+      }
+    }
   });
 
   stage.addEventListener("keydown", event => {
