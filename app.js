@@ -1092,15 +1092,16 @@ function mountApp(doc) {
       const isBusy = displayRule === "lock" && time === fb.time;
       const isPickedOn = isResult && displayRule === "hide" && time === pickedAlt;
       const cls = "slot"
+        + (isResult ? " is-preview-slot" : "")
         + (isBusy ? " is-busy" : "")
         + (isBusy && isResult ? " is-checked" : "")
         + (isPickedOn ? " is-on" : "");
-      const btn = el("button", cls);
-      btn.type = "button";
-      btn.dataset.verifySlot = time;
-      if (isPickedOn) btn.append(svgIcon("icon-check", 16, "choice-check"));
-      btn.append(rawEl("span", "", isBusy ? time + " Dolu" : time));
-      grid.append(btn);
+      const cell = el(isResult ? "div" : "button", cls);
+      if (!isResult) cell.type = "button";
+      cell.dataset.verifySlot = time;
+      if (isPickedOn) cell.append(svgIcon("icon-check", 16, "choice-check"));
+      cell.append(rawEl("span", "", isBusy ? time + " Dolu" : time));
+      grid.append(cell);
     });
     body.append(grid);
 
@@ -1431,7 +1432,7 @@ function mountApp(doc) {
     stage.classList.toggle("no-drawer", screen === "03a");
 
     byId("progress").setAttribute("aria-valuenow", String(prog.pct));
-    byId("progress-fill").style.width = prog.pct + "%";
+    byId("progress-fill").style.transform = "scaleX(" + (prog.pct / 100) + ")";
     byId("step-label").textContent = prog.label;
 
     const titleEl = byId("guide-title");
@@ -1633,7 +1634,7 @@ function mountApp(doc) {
       subEl.hidden = false;
       subEl.textContent = keepLastWords(
         screen === "05c1"
-          ? "Yanlış iptali önlemek için Onayla'ya bas."
+          ? "Onay adımı yanlış iptali önler; Ayşe'nin iptalini tamamlamak için Onayla'ya bas."
           : "Ayşe'nin yanındaki İptal et düğmesine dokun."
       );
       salonApp.replaceChildren();

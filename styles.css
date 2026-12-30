@@ -224,7 +224,7 @@ h1[tabindex="-1"]:focus { outline: none; }
   border-radius: 16px;
 }
 .phone[data-salon-color="adacayi"] { --salon: #1F6F54; --salon-soft: #E7F3EE; }
-.phone[data-salon-color="kiremit"] { --salon: #B84A39; --salon-soft: #F8ECEA; }
+.phone[data-salon-color="kiremit"] { --salon: #B84A39; --salon-soft: #FDF6F5; --salon-ink: #9E3B2C; }
 .phone[data-salon-color="gece"] { --salon: #1E3A5F; --salon-soft: #E8EEF5; }
 .phone[data-salon-color="murdu"] { --salon: #6B2D5C; --salon-soft: #F3E8F0; }
 .phone[data-salon-color="komur"] { --salon: #211D2A; --salon-soft: #ECEAEE; }
@@ -253,8 +253,8 @@ h1[tabindex="-1"]:focus { outline: none; }
   align-items: center;
   padding: 4px 8px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(23, 25, 31, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   font-size: 12px;
   line-height: 1.1;
   font-weight: 700;
@@ -306,9 +306,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .progress span {
   display: block;
   height: 100%;
-  width: 12%;
+  width: 100%;
   background: var(--ink);
-  transition: width 200ms ease;
+  transform-origin: left center;
+  transform: scaleX(0.12);
+  transition: transform 200ms ease-out;
 }
 .step-label {
   margin-top: 8px;
@@ -571,6 +573,10 @@ h1[tabindex="-1"]:focus { outline: none; }
   border: 1.5px dashed var(--line);
   color: var(--ink);
 }
+.slot.is-preview-slot.is-busy.is-checked {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
 .choice-check {
   display: inline-flex;
   width: 16px;
@@ -771,7 +777,7 @@ h1[tabindex="-1"]:focus { outline: none; }
   padding: 4px 8px;
   border-radius: 99px;
   background: var(--salon-soft);
-  color: var(--salon);
+  color: var(--salon-ink, var(--salon));
   font-size: 12px;
   line-height: 1.1;
   font-weight: 700;
@@ -929,7 +935,7 @@ h1[tabindex="-1"]:focus { outline: none; }
   font-size: 12px;
   line-height: 1.2;
   font-weight: 700;
-  color: var(--salon);
+  color: var(--salon-ink, var(--salon));
 }
 .takeaway-text {
   font-size: 14px;
@@ -1288,8 +1294,8 @@ h1[tabindex="-1"]:focus { outline: none; }
   .pick-summary { min-height: 32px; padding: 4px 12px; font-size: 14px; }
   .salon-label { padding: 4px 12px 0; font-size: 12px; }
   .slot-grid, .name-grid { padding: 4px 12px 4px; gap: 8px; }
-  .slot-grid.is-preview-grid,
-  .slot-grid.is-result-grid { gap: 4px; padding: 4px 12px 4px; }
+  .slot-grid.is-preview-grid { gap: 4px; padding: 4px 12px 4px; }
+  .slot-grid.is-result-grid { gap: 8px; padding: 4px 12px 4px; }
   .slot, .name-chip { min-height: 44px; }
   .phone-hint { padding: 4px 12px 0; font-size: 12px; }
   .salon-go { min-height: 44px; font-size: 15px; }
