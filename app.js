@@ -225,6 +225,34 @@ function parseSalonName(raw) {
       return { name: full, error: "" };
     }
   }
+
+  const commaMatch = text.match(/^([^,;\n]+)[,;]\s*(.+)$/);
+  if (commaMatch) {
+    const headRaw = normalizeSpaces(commaMatch[1]);
+    const tailRaw = normalizeSpaces(commaMatch[2]);
+    const headClean = normalizeSpaces(headRaw.replace(/\s+olsun$/iu, ""));
+    const headFold = fold(headClean);
+    const headIsCommand = !headClean
+      || extractRemovals(headRaw).length > 0
+      || !!knownService(headClean)
+      || /^(saç|sac)$/u.test(headFold)
+      || !!extractColor(headClean)
+      || parseDuration(headRaw) !== null
+      || isOutOfScope(headRaw)
+      || /\b(ekle|kaldır|kaldir|çıkar|cikar|sil|istemiyorum|olmasın|olmasin|yok|hariç|haric|değiştir|degistir|geç|gec|hizmet|işlem|islem|fiyat|tl|lira|randevu|renk|ton)\b/u.test(headFold);
+    const tailHasIntent = !!knownService(tailRaw)
+      || !!extractColor(tailRaw)
+      || extractRemovals(tailRaw).length > 0
+      || /\b(saç|sac|ekle|hizmet|işlem|islem)\b/u.test(fold(tailRaw));
+    if (!headIsCommand && tailHasIntent) {
+      const cand = trimTrailingServiceClause(formatSalonCandidate(headClean));
+      if (!cand || cand.length < 2 || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(cand) || isGenericSalonLabel(cand)) {
+        return { name: "", error: NAME_UNREADABLE };
+      }
+      if (cand.length > NAME_LIMIT) return { name: "", error: NAME_TOO_LONG };
+      return { name: cand, error: "" };
+    }
+  }
   return { name: "", error: "" };
 }
 
@@ -295,7 +323,7 @@ function extractServices(text) {
   if (nameParsed.name) {
     const escaped = fold(nameParsed.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     cleaned = cleaned.replace(new RegExp("(?:salonun\\s+ad[ıi]|benim\\s+ad[ıi]m|ad[ıi]|ismi)\\s+[“\"']?" + escaped + "[”\"']?(?:\\s+olsun\\b)?", "g"), " ");
-    cleaned = cleaned.replace(new RegExp(escaped, "g"), " ");
+    cleaned = cleaned.replace(new RegExp("(^|[^a-zçğıöşü0-9])" + escaped + "(?=$|[^a-zçğıöşü0-9])", "g"), "$1 ");
   }
   const folded = cleaned
     .replace(/ad[ıi]\s+.+?\s+olsun/g, " ")
@@ -322,6 +350,7 @@ function extractServices(text) {
   for (const chunk of chunks) {
     if (chunk.length < 3 || chunk.length > 28) continue;
     if (/^(adı|adi|ekle|olsun|sıcak|sicak|kiremit|yeşil|yesil|doğal|dogal|ferah|koyu|lacivert|gece|modern|mavi|mor|siyah|salon|kuaför|kuafor|mint|lila)$/.test(chunk)) continue;
+    if (extractColor(chunk)) continue;
     if (knownService(chunk)) continue;
     if (KNOWN_SERVICES.some(item => item.keys.some(key => chunk.indexOf(key) !== -1))) continue;
     if (isOutOfScopeChunk(chunk)) continue;
@@ -488,9 +517,14 @@ function createGame(options) {
     return state.chapter === "b5" || state.freePlay ? TIMES_B5 : TIMES_DEFAULT;
   }
 
-  function occupying(time, stylist) {
+  function hasGhost(time, stylist) {
     const key = slotKey(time, state.features.stylists ? stylist : "");
-    if (state.ghosts.some(item => slotKey(item.time, state.features.stylists ? item.stylist : "") === key)) return true;
+    return state.ghosts.some(item => slotKey(item.time, state.features.stylists ? item.stylist : "") === key);
+  }
+
+  function occupying(time, stylist) {
+    if (hasGhost(time, stylist)) return true;
+    const key = slotKey(time, state.features.stylists ? stylist : "");
     return state.bookings.some(item => slotKey(item.time, state.features.stylists ? item.stylist : "") === key);
   }
 
@@ -622,7 +656,7 @@ function createGame(options) {
         state.phase = "try";
         state.salonTab = "book";
         state.noteFolded = true;
-        state.confirm = "Tek koltuk kuralı hazır.";
+        state.confirm = "Dolu saatler kapalı.";
         state.confirmError = false;
         state.updateFlash = true;
         emit();
@@ -711,7 +745,7 @@ function createGame(options) {
       emit();
       return false;
     }
-    if ((state.features.chair === "fixed" || state.chapter !== "b5") && taken) {
+    if ((state.features.chair === "fixed" || state.chapter === "b2" || hasGhost(time, stylist)) && taken) {
       state.refuse = "Bu saat dolu.";
       emit();
       return false;
@@ -887,8 +921,11 @@ function createGame(options) {
   }
 
   function slotState(time, stylist) {
+    const who = stylist || state.pick.stylist;
+    if (state.chapter === "b3") return "free";
+    if (state.chapter === "b4") return hasGhost(time, who) ? "busy" : "free";
     if (state.chapter === "b5" && state.features.chair === "off") return "free";
-    return occupying(time, stylist || state.pick.stylist) ? "busy" : "free";
+    return occupying(time, who) ? "busy" : "free";
   }
 
   return {
@@ -995,6 +1032,7 @@ function mountApp(doc) {
     }
 
     const previewOnly = (s.chapter === "b3" || s.chapter === "b4" || s.chapter === "b5") && s.phase === "direct";
+    root.dataset.preview = previewOnly ? "true" : "false";
     const showTabs = s.chapter !== "b1";
     if (showTabs) {
       const tabs = el("div", "salon-tabs");
@@ -1009,8 +1047,8 @@ function mountApp(doc) {
     }
 
     const body = el("div", "salon-body");
-    if (s.chapter === "b1" || s.salonTab === "book") renderBook(body, s);
-    else renderMine(body, s);
+    if (s.chapter === "b1" || s.salonTab === "book") renderBook(body, s, previewOnly);
+    else renderMine(body, s, previewOnly);
     root.append(body);
 
     if (s.chapter !== "b1" && s.salonTab === "book") {
@@ -1023,7 +1061,7 @@ function mountApp(doc) {
     }
   }
 
-  function renderBook(body, s) {
+  function renderBook(body, s, previewOnly) {
     if (s.chapter === "b1") {
       s.salon.services.forEach(service => {
         const row = el("div", "svc");
@@ -1050,16 +1088,28 @@ function mountApp(doc) {
         body.append(el("p", "salon-label", "Kuaför"));
         const grid = el("div", "stylist-grid");
         STYLISTS.forEach(name => {
-          const btn = el("button", "stylist" + (s.pick.stylist === name ? " is-on" : ""), name);
-          btn.type = "button";
-          btn.dataset.stylist = name;
-          grid.append(btn);
+          const on = !previewOnly && s.pick.stylist === name;
+          const node = el(previewOnly ? "div" : "button", "stylist" + (on ? " is-on" : "") + (previewOnly ? " is-preview" : ""));
+          if (!previewOnly) {
+            node.type = "button";
+            node.dataset.stylist = name;
+            node.setAttribute("aria-pressed", on ? "true" : "false");
+            if (on) node.append(choiceCheck());
+          }
+          node.append(el("span", "", name));
+          grid.append(node);
         });
         body.append(grid);
       }
 
       body.append(el("p", "salon-label", "İşlem"));
       s.salon.services.forEach(service => {
+        if (previewOnly) {
+          const row = el("div", "svc is-preview");
+          row.append(el("span", "", service.name), el("span", "mins", service.minutes + " dk"));
+          body.append(row);
+          return;
+        }
         const on = s.pick.service === service.name;
         const btn = el("button", "svc" + (on ? " is-on" : ""));
         btn.type = "button";
@@ -1077,19 +1127,31 @@ function mountApp(doc) {
     const slots = el("div", "slot-grid");
     game.times().forEach(time => {
       const busy = game.slotState(time, s.pick.stylist) === "busy";
-      const btn = el("button", "slot" + (s.pick.time === time ? " is-on" : "") + (busy ? " is-busy" : ""), busy ? time + " Dolu" : time);
-      btn.type = "button";
-      btn.dataset.time = time;
-      slots.append(btn);
+      const on = !previewOnly && s.pick.time === time;
+      const node = el(previewOnly ? "div" : "button", "slot" + (on ? " is-on" : "") + (busy ? " is-busy" : "") + (previewOnly ? " is-preview" : ""));
+      node.dataset.time = time;
+      if (!previewOnly) {
+        node.type = "button";
+        node.setAttribute("aria-pressed", on ? "true" : "false");
+        if (on) node.append(choiceCheck());
+      }
+      node.append(el("span", "", busy ? time + " Dolu" : time));
+      slots.append(node);
     });
     body.append(slots);
+
+    if (previewOnly) return;
 
     body.append(el("p", "salon-label", "Adın"));
     const names = el("div", "name-grid");
     SAMPLE_NAMES.forEach(name => {
-      const btn = el("button", "name-chip" + (s.pick.name === name ? " is-on" : ""), name);
+      const on = s.pick.name === name;
+      const btn = el("button", "name-chip" + (on ? " is-on" : ""));
       btn.type = "button";
       btn.dataset.name = name;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) btn.append(choiceCheck());
+      btn.append(el("span", "", name));
       names.append(btn);
     });
     body.append(names);
@@ -1103,7 +1165,7 @@ function mountApp(doc) {
     body.append(input);
   }
 
-  function renderMine(body, s) {
+  function renderMine(body, s, previewOnly) {
     if (!s.bookings.length) {
       body.append(el("p", "salon-label", "Henüz randevu yok."));
       return;
@@ -1122,6 +1184,7 @@ function mountApp(doc) {
         const btn = el("button", "btn-cancel", "İptal et");
         btn.type = "button";
         btn.dataset.cancel = item.id;
+        if (previewOnly) btn.disabled = true;
         row.append(btn);
       }
       body.append(row);
@@ -1135,6 +1198,20 @@ function mountApp(doc) {
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("width", "24");
     svg.setAttribute("height", "24");
+    const use = doc.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#icon-check");
+    svg.append(use);
+    mark.append(svg);
+    return mark;
+  }
+
+  function choiceCheck() {
+    const mark = el("span", "choice-check");
+    mark.setAttribute("aria-hidden", "true");
+    const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
     const use = doc.createElementNS("http://www.w3.org/2000/svg", "use");
     use.setAttribute("href", "#icon-check");
     svg.append(use);
@@ -1287,9 +1364,11 @@ function mountApp(doc) {
     againBtn.hidden = true;
     restartBtn.hidden = true;
     cardBtn.hidden = true;
+    primary.className = "btn btn-action";
     setPrimary(byId("apply-btn"), false);
     setPrimary(byId("change-apply"), false);
     setPrimary(byId("need-apply"), false);
+    setPrimary(byId("fix-apply"), false);
     setPrimary(primary, false);
 
     if (onLock) {
@@ -1349,14 +1428,18 @@ function mountApp(doc) {
     } else if (s.phase === "try" || s.phase === "fixing") {
       tryTools.hidden = false;
       byId("fix-box").hidden = !s.needsFix;
-      if (s.needsFix) {
-        const lines = s.chapter === "b3" ? EXAMPLES.b3fix : s.chapter === "b4" ? EXAMPLES.b4fix : EXAMPLES.b5fix;
-        fillExamples(byId("fix-examples"), lines);
-      }
       primary.hidden = false;
       primary.textContent = "Müşterilere aç";
       primary.dataset.go = "open";
-      setPrimary(primary, true);
+      if (s.needsFix) {
+        const lines = s.chapter === "b3" ? EXAMPLES.b3fix : s.chapter === "b4" ? EXAMPLES.b4fix : EXAMPLES.b5fix;
+        fillExamples(byId("fix-examples"), lines);
+        setPrimary(byId("fix-apply"), true);
+        primary.className = "btn btn-outline";
+        setPrimary(primary, false);
+      } else {
+        setPrimary(primary, true);
+      }
     } else if (s.chapter === "final") {
       primary.hidden = false;
       primary.textContent = "Uygulamayı aç";
@@ -1549,6 +1632,9 @@ function mountApp(doc) {
       game.state.pick.name = value;
       stage.querySelectorAll(".name-chip.is-on").forEach(chip => {
         chip.classList.remove("is-on");
+        chip.setAttribute("aria-pressed", "false");
+        const mark = chip.querySelector(".choice-check");
+        if (mark) mark.remove();
       });
       const go = stage.querySelector(".salon-go");
       if (go && game.state.phase !== "direct") {

@@ -81,6 +81,7 @@ button {
 }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.stage[data-phase="feedback"] :focus-visible { outline-color: var(--brand); }
 h1[tabindex="-1"]:focus { outline: none; }
 
 .visually-hidden {
@@ -447,25 +448,41 @@ h1[tabindex="-1"]:focus { outline: none; }
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 4px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .slot.is-on, .name-chip.is-on, .stylist.is-on {
   background: var(--salon);
-  border-color: var(--salon);
+  border: 2px solid var(--salon);
   color: var(--white);
+  font-weight: 700;
 }
+.choice-check {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.choice-check svg { width: 16px; height: 16px; }
 .slot.is-busy {
   background: #E5E7EB;
   color: var(--ink);
   border-style: dashed;
+  font-weight: 700;
 }
+.slot.is-preview {
+  background: var(--paper);
+  color: var(--muted);
+  cursor: default;
+}
+.svc.is-preview { cursor: default; }
 .salon-input {
   margin: 0 16px 8px;
   width: calc(100% - 32px);
@@ -542,6 +559,11 @@ h1[tabindex="-1"]:focus { outline: none; }
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+}
+.book-row .btn-cancel:disabled {
+  background: #E5E7EB;
+  color: #4B5563;
+  border-color: var(--line);
 }
 .refuse {
   margin: 8px 16px;
