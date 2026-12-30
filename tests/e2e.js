@@ -158,6 +158,16 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
         const box = n.getBoundingClientRect();
         return box.width > 0 && box.height > 0;
       });
+      const actionBtns = [...document.querySelectorAll(".btn-action")].filter(n => {
+        if (n.closest("[hidden]")) return false;
+        const box = n.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      });
+      const yellowBtns = [...document.querySelectorAll("button")].filter(n => {
+        if (n.closest("[hidden]")) return false;
+        const box = n.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(n).backgroundColor === "rgb(255, 218, 74)";
+      });
       const title = document.querySelector("#cover:not([hidden]) #cover-title, #stage:not([hidden]) #guide-title:not([hidden])");
       const titleRatio = title ? contrast(parseColor(getComputedStyle(title).color), bgOf(title)) : 0;
       const bodyCandidates = [...document.querySelectorAll("#cover:not([hidden]) .cover-lead, #stage:not([hidden]) .need-text, #stage:not([hidden]) .feedback-text, #salon-frame:not([hidden]) .salon-name, #salon-frame:not([hidden]) .phone-empty")];
@@ -182,6 +192,8 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
         coverSlop: !!document.querySelector("#cover:not([hidden]) .vitrine") || /Defne Saç Stüdyosu/.test(visible),
         skel: !!document.querySelector(".skel"),
         primaries: primaries.length,
+        actionBtns: actionBtns.length,
+        yellowBtns: yellowBtns.length,
         habits: (document.getElementById("final-panel") && !document.getElementById("final-panel").hidden && document.getElementById("salon-frame")) ? /Önce kendi gözünle|Yeni özellikte|Kuralda kapananı|\b0[123]\b/.test(document.getElementById("salon-frame").innerText) || !!document.querySelector("#salon-frame .habits") : false,
         coverBg: getComputedStyle(document.getElementById("cover")).backgroundColor,
         paperBg: getComputedStyle(document.body).backgroundColor,
@@ -204,6 +216,8 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     if (name === "kapak" && report.coverSlop) fail(label, "kapakta vitrin veya Defne Saç Stüdyosu var");
     if (name === "b1-bos" && report.skel) fail(label, "B1 boşta iskelet var");
     if (report.primaries !== 1) fail(label, `${name}: birincil düğme sayısı ${report.primaries}`);
+    if (report.actionBtns > 1) fail(label, `${name}: aynı anda ${report.actionBtns} adet btn-action var`);
+    if (report.yellowBtns > 1) fail(label, `${name}: aynı anda ${report.yellowBtns} adet sarı düğme var`);
     if (name === "final" && report.habits) fail(label, "final telefonunda not cümlesi veya 01/02/03 var");
     if (name === "kapak" && report.coverBg !== "rgb(255, 218, 74)") fail(label, "kapak zemini sarı değil: " + report.coverBg);
     if (name !== "kapak" && report.mode !== "lock" && report.cream) fail(label, "oyun kromunda krem zemin var");
@@ -391,6 +405,23 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     fail(label, "seçili işlem satırında tik, şerit veya kalın yazı yok: " + JSON.stringify(picked));
   }
   await tap('[data-time="14:00"]');
+  // B-09: saat seçiminde aria-pressed + tik + kenarlık kalınlığı + kalın yazı
+  const b2SlotMark = await page.evaluate(() => {
+    const on = document.querySelector('.slot[data-time="14:00"]');
+    const off = document.querySelector('.slot[data-time="11:00"]');
+    return {
+      onPressed: on ? on.getAttribute("aria-pressed") : "",
+      offPressed: off ? off.getAttribute("aria-pressed") : "",
+      onCheck: !!(on && on.querySelector(".choice-check svg")),
+      onBorder: on ? parseFloat(getComputedStyle(on).borderTopWidth) : 0,
+      offBorder: off ? parseFloat(getComputedStyle(off).borderTopWidth) : 0,
+      onWeight: on ? Number(getComputedStyle(on).fontWeight) : 0,
+      offWeight: off ? Number(getComputedStyle(off).fontWeight) : 0,
+    };
+  });
+  if (b2SlotMark.onPressed !== "true" || b2SlotMark.offPressed !== "false" || !b2SlotMark.onCheck || !(b2SlotMark.onBorder > b2SlotMark.offBorder) || !(b2SlotMark.onWeight > b2SlotMark.offWeight)) {
+    fail(label, "B-09 saat seçiminde aria-pressed veya renk dışı ipucu eksik: " + JSON.stringify(b2SlotMark));
+  }
   if (pathName === "dikkatli") {
     // 1.6: özel ad yazınca Randevuyu al etkinleşir, seçili çip kalkar, odak korunur
     await page.locator(".salon-input").click();
@@ -404,15 +435,33 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
       fail(label, "1.6 özel adla Randevuyu al güncellenmedi: " + JSON.stringify(customOnly));
     }
     await tap('[data-name="Selin"]');
+    // B-09: müşteri adı çipinde aria-pressed + tik
+    const b2NameMark = await page.evaluate(() => {
+      const on = document.querySelector('.name-chip[data-name="Selin"]');
+      const off = document.querySelector('.name-chip[data-name="Kerem"]');
+      return {
+        onPressed: on ? on.getAttribute("aria-pressed") : "",
+        offPressed: off ? off.getAttribute("aria-pressed") : "",
+        onCheck: !!(on && on.querySelector(".choice-check svg")),
+      };
+    });
+    if (b2NameMark.onPressed !== "true" || b2NameMark.offPressed !== "false" || !b2NameMark.onCheck) {
+      fail(label, "B-09 ad çipinde aria-pressed veya tik eksik: " + JSON.stringify(b2NameMark));
+    }
     await page.locator(".salon-input").click();
     await page.locator(".salon-input").fill("Merve");
-    const chipCleared = await page.evaluate(() => ({
-      onChips: document.querySelectorAll(".name-chip.is-on").length,
-      disabled: document.querySelector(".salon-go").disabled,
-      focused: document.activeElement === document.querySelector(".salon-input"),
-    }));
-    if (chipCleared.onChips !== 0 || chipCleared.disabled || !chipCleared.focused) {
-      fail(label, "1.6 çip sonrası özel ad yazınca çip kalkmadı: " + JSON.stringify(chipCleared));
+    const chipCleared = await page.evaluate(() => {
+      const selin = document.querySelector('.name-chip[data-name="Selin"]');
+      return {
+        onChips: document.querySelectorAll(".name-chip.is-on").length,
+        selinPressed: selin ? selin.getAttribute("aria-pressed") : "",
+        selinCheck: !!(selin && selin.querySelector(".choice-check")),
+        disabled: document.querySelector(".salon-go").disabled,
+        focused: document.activeElement === document.querySelector(".salon-input"),
+      };
+    });
+    if (chipCleared.onChips !== 0 || chipCleared.selinPressed !== "false" || chipCleared.selinCheck || chipCleared.disabled || !chipCleared.focused) {
+      fail(label, "1.6/B-09 çip sonrası özel ad yazınca çip durumu temizlenmedi: " + JSON.stringify(chipCleared));
     }
   }
   await tap('[data-name="Selin"]');
@@ -422,14 +471,18 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
   await tap("#primary-btn");
   await check("b3", shots ? "05-b3" : null);
   const needPhone = await page.evaluate(() => {
+    const appNode = document.getElementById("salon-app");
     const phone = document.getElementById("salon-frame");
     const title = document.getElementById("guide-title").textContent;
     const nameDup = document.getElementById("need-from");
     const primary = document.getElementById("primary-btn").textContent.trim();
     const secondary = document.querySelector('[data-action="open-need"]').textContent.trim();
-    const rows = [...document.querySelectorAll("#salon-app .book-row")].map(n => n.textContent.trim());
+    const rows = [...appNode.querySelectorAll(".book-row")].map(n => n.textContent.trim());
+    const enabledNonTabs = [...appNode.querySelectorAll("button:not(:disabled), input:not(:disabled)")].filter(n => !n.closest(".salon-tabs"));
     return {
       phone: phone && !phone.hidden && phone.getBoundingClientRect().height > 120,
+      preview: appNode.dataset.preview,
+      enabledNonTabs: enabledNonTabs.length,
       title,
       dup: nameDup && !nameDup.closest("[hidden]") && nameDup.getBoundingClientRect().height > 0,
       primary,
@@ -438,6 +491,7 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     };
   });
   if (!needPhone.phone) fail(label, "B3 ihtiyaç ekranında telefon yok");
+  if (needPhone.preview !== "true" || needPhone.enabledNonTabs !== 0) fail(label, "B-03 B3 önizlemesinde etkin/tepkisiz kontrol var: " + JSON.stringify(needPhone));
   if (!/iptal/i.test(needPhone.title)) fail(label, "B3 isteği görünmüyor: " + needPhone.title);
   if (needPhone.dup) fail(label, "B3 kişi adı tekrar ediyor");
   if (needPhone.primary !== "İptali ekle") fail(label, "B3 ana düğmesi İptali ekle değil: " + needPhone.primary);
@@ -483,7 +537,33 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
       fail(label, "1.7 iptal hatası sonrası gecikmeli yeniden çizim oldu: " + JSON.stringify(noLateRedraw));
     }
     // 1.2: 4. giriş alanı (#fix-input) başarısız gönderimde metni ve aria-invalid'i korur
+    // B-07: fixing durumunda ekranda aynı anda en fazla 1 sarı birincil düğme bulunur
     await page.locator("#fix-input").fill("hava durumu olsun");
+    const fixingButtons = await page.evaluate(() => {
+      const fixApply = document.getElementById("fix-apply");
+      const primary = document.getElementById("primary-btn");
+      const yellowBtns = [...document.querySelectorAll("button")].filter(n => {
+        if (n.closest("[hidden]")) return false;
+        const box = n.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(n).backgroundColor === "rgb(255, 218, 74)";
+      });
+      const actionBtns = [...document.querySelectorAll(".btn-action")].filter(n => {
+        if (n.closest("[hidden]")) return false;
+        const box = n.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      });
+      return {
+        fixDisabled: fixApply.disabled,
+        fixPrimary: fixApply.hasAttribute("data-primary"),
+        primaryIsOutline: primary.classList.contains("btn-outline"),
+        primaryHasDataPrimary: primary.hasAttribute("data-primary"),
+        yellowCount: yellowBtns.length,
+        actionCount: actionBtns.length,
+      };
+    });
+    if (fixingButtons.fixDisabled || !fixingButtons.fixPrimary || !fixingButtons.primaryIsOutline || fixingButtons.primaryHasDataPrimary || fixingButtons.yellowCount !== 1 || fixingButtons.actionCount !== 1) {
+      fail(label, "B-07 fixing ekranında birden fazla sarı birincil düğme var: " + JSON.stringify(fixingButtons));
+    }
     await tap("#fix-apply");
     await settled();
     const badFix = await page.evaluate(() => ({
@@ -498,15 +578,77 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await tap("[data-cancel]");
     await tap("#primary-btn");
     await check("b4", shots ? "06-b4" : null);
-    const b4Preview = await page.evaluate(() => ({
-      primary: document.getElementById("primary-btn").textContent.trim(),
-      hasStylist: !!document.querySelector("#salon-app .stylist-grid"),
-      hasSlots: document.querySelectorAll("#salon-app .slot").length,
-    }));
+    const b4Preview = await page.evaluate(() => {
+      const appNode = document.getElementById("salon-app");
+      const slots = [...appNode.querySelectorAll(".slot")];
+      const go = appNode.querySelector(".salon-go");
+      const body = appNode.querySelector(".salon-body");
+      const goRect = go ? go.getBoundingClientRect() : null;
+      const bodyRect = body ? body.getBoundingClientRect() : null;
+      const lastSlot = slots[slots.length - 1];
+      const lastSlotRect = lastSlot ? lastSlot.getBoundingClientRect() : null;
+      const enabledNonTabs = [...appNode.querySelectorAll("button:not(:disabled), input:not(:disabled)")].filter(n => !n.closest(".salon-tabs"));
+      return {
+        primary: document.getElementById("primary-btn").textContent.trim(),
+        preview: appNode.dataset.preview,
+        hasStylist: !!appNode.querySelector(".stylist-grid"),
+        hasSlots: slots.length,
+        busySlots: slots.filter(n => n.classList.contains("is-busy") || /Dolu/.test(n.textContent)).length,
+        slotTags: [...new Set(slots.map(n => n.tagName))],
+        hasInput: !!appNode.querySelector(".salon-input"),
+        hasNameGrid: !!appNode.querySelector(".name-grid"),
+        enabledNonTabs: enabledNonTabs.length,
+        goDisabled: go ? go.disabled : null,
+        bodyHitsGo: !!(bodyRect && goRect && bodyRect.bottom > goRect.top + 1),
+        allSlotsAboveGo: !!(lastSlotRect && goRect && lastSlotRect.bottom <= goRect.top + 1),
+      };
+    });
     if (b4Preview.primary !== "Kuaför seçimi ekle") fail(label, "B4 ana düğmesi Kuaför seçimi ekle değil: " + b4Preview.primary);
     if (b4Preview.hasStylist || b4Preview.hasSlots < 6) fail(label, "2.1 B4 önizlemesi kuaförsüz randevu formu değil: " + JSON.stringify(b4Preview));
+    if (b4Preview.busySlots !== 0) fail(label, "B-02 B4 başlangıcında Dolu saat görünmemeli: " + JSON.stringify(b4Preview));
+    if (b4Preview.preview !== "true" || b4Preview.enabledNonTabs !== 0 || !b4Preview.goDisabled || b4Preview.slotTags.join(",") !== "DIV") {
+      fail(label, "B-03 B4 önizlemesinde etkin/tepkisiz kontrol var: " + JSON.stringify(b4Preview));
+    }
+    if (b4Preview.hasInput || b4Preview.hasNameGrid || b4Preview.bodyHitsGo || (height >= 800 && !b4Preview.allSlotsAboveGo)) {
+      fail(label, "B-05 B4 önizlemesinde kesilme/binme var: " + JSON.stringify(b4Preview));
+    }
+    // B-03: B4 önizlemesinde sekmeler çalışır ve Randevularım sekmesinde İptal et pasiftir
+    await tap('[data-tab="mine"]');
+    const b4MinePreview = await page.evaluate(() => {
+      const cancels = [...document.querySelectorAll("#salon-app .btn-cancel")];
+      return {
+        selected: document.querySelector('[data-tab="mine"]').getAttribute("aria-selected"),
+        allCancelsDisabled: cancels.every(b => b.disabled),
+        stillB4: document.getElementById("primary-btn").textContent.trim(),
+      };
+    });
+    if (b4MinePreview.selected !== "true" || !b4MinePreview.allCancelsDisabled || b4MinePreview.stillB4 !== "Kuaför seçimi ekle") {
+      fail(label, "B-03 B4 Randevularım önizlemesinde sekme veya pasif iptal bozuk: " + JSON.stringify(b4MinePreview));
+    }
+    await tap('[data-tab="book"]');
 
     await tap("#primary-btn");
+    // B-02: Kuaför seçimi eklendikten hemen sonra (iptalden önce) hâlâ Dolu saat yok
+    const b4TryInitialBusy = await page.evaluate(() =>
+      [...document.querySelectorAll("#salon-app .slot")].filter(n => n.classList.contains("is-busy") || /Dolu/.test(n.textContent)).length
+    );
+    if (b4TryInitialBusy !== 0) fail(label, "B-02 B4 deneme başlangıcında Dolu saat görünmemeli: " + b4TryInitialBusy);
+    // B-09: kuaför seçiminde aria-pressed + tik + kenarlık kalınlığı
+    await tap('[data-stylist="Murat"]');
+    const stylistMark = await page.evaluate(() => {
+      const on = document.querySelector('.stylist[data-stylist="Murat"]');
+      const off = document.querySelector('.stylist[data-stylist="Ece"]');
+      return {
+        onPressed: on ? on.getAttribute("aria-pressed") : "",
+        offPressed: off ? off.getAttribute("aria-pressed") : "",
+        onCheck: !!(on && on.querySelector(".choice-check svg")),
+        onBorder: on ? parseFloat(getComputedStyle(on).borderTopWidth) : 0,
+        offBorder: off ? parseFloat(getComputedStyle(off).borderTopWidth) : 0,
+      };
+    });
+    if (stylistMark.onPressed !== "true" || stylistMark.offPressed !== "false" || !stylistMark.onCheck || !(stylistMark.onBorder > stylistMark.offBorder)) {
+      fail(label, "B-09 kuaför seçiminde aria-pressed veya renk dışı ipucu eksik: " + JSON.stringify(stylistMark));
+    }
     await book("14:00", "Kerem", "Murat");
     await tap("[data-tab=mine]");
     // 2.3: B4 randevu listesi saat sırasında (14:00 -> 15:30), tabular-nums ve sağda İptal et
@@ -535,36 +677,51 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await tap("#primary-btn");
     await check("b5", shots ? "07-b5" : null);
     const b5Start = await page.evaluate(() => {
+      const appNode = document.getElementById("salon-app");
       const primary = document.getElementById("primary-btn").textContent.trim();
       const progress = Number(document.getElementById("progress").getAttribute("aria-valuenow"));
-      const s1030 = document.querySelector('[data-time="10:30"]');
-      const s1400 = document.querySelector('[data-time="14:00"]');
-      const grid = document.querySelector("#salon-app .slot-grid");
-      const body = document.querySelector("#salon-app .salon-body");
+      const s1030 = appNode.querySelector('[data-time="10:30"]');
+      const s1400 = appNode.querySelector('[data-time="14:00"]');
+      const grid = appNode.querySelector(".slot-grid");
+      const body = appNode.querySelector(".salon-body");
+      const go = appNode.querySelector(".salon-go");
       const gridRect = grid ? grid.getBoundingClientRect() : null;
       const bodyRect = body ? body.getBoundingClientRect() : null;
+      const goRect = go ? go.getBoundingClientRect() : null;
+      const enabledNonTabs = [...appNode.querySelectorAll("button:not(:disabled), input:not(:disabled)")].filter(n => !n.closest(".salon-tabs"));
       return {
         primary,
         progress,
+        preview: appNode.dataset.preview,
         t1030: s1030 ? s1030.textContent.trim() : "",
         busy1030: s1030 ? s1030.classList.contains("is-busy") : null,
         t1400: s1400 ? s1400.textContent.trim() : "",
         busy1400: s1400 ? s1400.classList.contains("is-busy") : null,
-        slotsVisible: !!(gridRect && bodyRect && gridRect.bottom <= bodyRect.bottom + 2 && gridRect.top >= bodyRect.top - 2),
+        slotsVisible: !!(gridRect && bodyRect && goRect && gridRect.bottom <= bodyRect.bottom + 2 && gridRect.bottom <= goRect.top + 1 && gridRect.top >= bodyRect.top - 2),
+        hasInput: !!appNode.querySelector(".salon-input"),
+        hasNameGrid: !!appNode.querySelector(".name-grid"),
+        enabledNonTabs: enabledNonTabs.length,
+        goDisabled: go ? go.disabled : null,
       };
     });
     if (b5Start.primary !== "Dolu saatleri kapat") fail(label, "B5 sarı düğmesi Dolu saatleri kapat değil: " + b5Start.primary);
     if (!(b5Start.progress < 100)) fail(label, "1.4 B5 ilerlemesi 100'den küçük olmalı: " + b5Start.progress);
     if (/Dolu/.test(b5Start.t1030) || b5Start.busy1030) fail(label, "KK(a) B5 başlangıcında 10:30 Dolu görünmemeli: " + b5Start.t1030);
     if (/Dolu/.test(b5Start.t1400) || b5Start.busy1400) fail(label, "KK(a) B5 başlangıcında 14:00 Dolu görünmemeli: " + b5Start.t1400);
-    if (!b5Start.slotsVisible) fail(label, "2.1 ek B5 saatleri ilk bakışta görünmüyor: " + JSON.stringify(b5Start));
+    if (!b5Start.slotsVisible) fail(label, "2.1 ek / B-05 B5 saatleri Randevuyu al üstünde görünmüyor: " + JSON.stringify(b5Start));
+    if (b5Start.preview !== "true" || b5Start.enabledNonTabs !== 0 || !b5Start.goDisabled) {
+      fail(label, "B-03 B5 önizlemesinde etkin/tepkisiz kontrol var: " + JSON.stringify(b5Start));
+    }
+    if (b5Start.hasInput || b5Start.hasNameGrid) {
+      fail(label, "B-05 B5 önizlemesinde ad alanı kesilme riski oluşturuyor: " + JSON.stringify(b5Start));
+    }
     // 2.1: önizlemeye dokunmak bölümü ilerletmez
     await tap('[data-time="10:30"]');
     const stillB5Direct = await page.evaluate(() => document.getElementById("primary-btn").textContent.trim());
     if (stillB5Direct !== "Dolu saatleri kapat") fail(label, "2.1 B5 önizlemeye dokunmak bölümü ilerletti");
 
     await tap("#primary-btn");
-    // KK(a) & 2.1 ek: özellik eklendikten sonra 10:30 Dolu görünür ve kuaför seçimi erişilebilir kalır
+    // KK(a), 2.1 ek & B-06: özellik eklendikten sonra 10:30 Dolu görünür, başarı mesajı hizalıdır ve kuaför seçimi erişilebilir kalır
     const b5Try = await page.evaluate(() => {
       const s1030 = document.querySelector('[data-time="10:30"]');
       const stylists = [...document.querySelectorAll("#salon-app [data-stylist]")].map(n => n.textContent.trim());
@@ -572,10 +729,12 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
         t1030: s1030 ? s1030.textContent.trim() : "",
         busy1030: s1030 ? s1030.classList.contains("is-busy") : false,
         stylists,
+        confirm: document.getElementById("confirm-line").textContent.trim(),
       };
     });
     if (!/Dolu/.test(b5Try.t1030) || !b5Try.busy1030) fail(label, "KK(a) özellik sonrası 10:30 Dolu olmalı: " + JSON.stringify(b5Try));
     if (b5Try.stylists.length < 2) fail(label, "2.1 ek B5 denemede kuaför seçimi erişilebilir değil: " + JSON.stringify(b5Try));
+    if (b5Try.confirm !== "Dolu saatler kapalı.") fail(label, "B-06 B5 başarı mesajı hizalı değil: " + b5Try.confirm);
 
     await book("10:30", "Selin", "Murat");
     await book("11:00", "Deniz", "Murat");
@@ -589,6 +748,36 @@ async function run(browser, base, [width, height], pathName, { motion = "reduce"
     await check("b3-geri", shots ? "05b-kilit" : null);
     const lockBtn = await page.locator("#primary-btn").innerText();
     if (lockBtn.trim() !== "Uygulamaya dön") fail(label, "kilit düğmesi Uygulamaya dön değil: " + lockBtn);
+    // B-08: koyu kilit ekranında odak halkası yüksek kontrastlı ve görünür (#FFDA4A)
+    await page.keyboard.press("Tab");
+    const lockFocus = await page.evaluate(() => {
+      const btn = document.getElementById("primary-btn");
+      if (document.activeElement !== btn) btn.focus();
+      const cs = getComputedStyle(btn);
+      const drawerBg = getComputedStyle(document.getElementById("drawer")).backgroundColor;
+      function parseRgb(val) {
+        const m = String(val).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+      }
+      function lum(rgb) {
+        const c = rgb.map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      const oc = parseRgb(cs.outlineColor);
+      const bg = parseRgb(drawerBg);
+      const ratio = oc && bg ? (Math.max(lum(oc), lum(bg)) + 0.05) / (Math.min(lum(oc), lum(bg)) + 0.05) : 0;
+      return {
+        focusVisible: btn.matches(":focus-visible"),
+        outlineColor: cs.outlineColor,
+        outlineWidth: parseFloat(cs.outlineWidth),
+        outlineStyle: cs.outlineStyle,
+        drawerBg,
+        ratio,
+      };
+    });
+    if (!lockFocus.focusVisible || lockFocus.outlineColor !== "rgb(255, 218, 74)" || !(lockFocus.outlineWidth >= 2) || lockFocus.ratio < 3) {
+      fail(label, "B-08 kilit ekranında odak halkası kontrastı/görünürlüğü yetersiz: " + JSON.stringify(lockFocus));
+    }
     await tap("#primary-btn");
     await tap("[data-tab=mine]");
     await tap("[data-cancel]");
