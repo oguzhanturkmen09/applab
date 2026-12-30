@@ -631,9 +631,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   flex: none;
 }
 .salon-go-preview.is-active {
-  background: var(--salon);
-  color: var(--white);
-  border-top-color: var(--salon);
+  background: transparent;
+  color: var(--salon);
+  border-top-color: var(--divider);
 }
 
 .phone-notice {

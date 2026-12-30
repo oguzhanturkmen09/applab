@@ -887,7 +887,9 @@ function mountApp(doc) {
     slotsWrap.append(grid);
     body.append(slotsWrap);
 
-    body.append(rawEl("div", "salon-go-preview" + (ready ? " is-active" : ""), "Randevuyu al"));
+    const goPreview = rawEl("div", "salon-go-preview" + (ready ? " is-active" : ""), "Randevuyu al");
+    goPreview.setAttribute("aria-hidden", "true");
+    body.append(goPreview);
     root.append(body);
   }
 
