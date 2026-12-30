@@ -1293,8 +1293,8 @@ async function runCoverContractCheck(browser, base) {
       if (!animCheck.stampText.includes("Defne") || /v\d/i.test(animCheck.stampText) || animCheck.stampText.includes("·")) {
         recordFail(label, `${sz}: damga metni kural dışı ("${animCheck.stampText}")`);
       }
-      if (animCheck.shopText !== "DEFNE") {
-        recordFail(label, `${sz}: kapak dükkan tabelası sabit DEFNE değil ("${animCheck.shopText}")`);
+      if (animCheck.shopText !== "DEFNE KUAFÖR") {
+        recordFail(label, `${sz}: kapak dükkan tabelası sabit DEFNE KUAFÖR değil ("${animCheck.shopText}")`);
       }
       if (animCheck.l2Anim !== "cover-grow-v2" || animCheck.l3Anim !== "cover-grow-v3") {
         recordFail(label, `${sz}: normal modda sakin kapak döngüsü çalışmıyor → ${animCheck.l2Anim}, ${animCheck.l3Anim}`);
