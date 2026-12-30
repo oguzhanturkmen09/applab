@@ -9,23 +9,66 @@
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
-<body>
+<body class="is-cover">
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v4.5l3 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
-  <div class="shell" id="app" data-mode="cover">
+  <div class="shell" id="app" data-mode="cover" data-screen="01">
     <section id="cover" class="cover" aria-labelledby="cover-title">
-      <p class="brand">AppLab</p>
-      <h1 id="cover-title" tabindex="-1">AppLab</h1>
-      <button type="button" class="btn btn-cover" data-intro-start data-primary>Başla</button>
+      <div class="cover-top">
+        <p class="brand">AppLab</p>
+        <span class="cover-badge">Bölüm 1 · 3 dk</span>
+      </div>
+      <div class="cover-copy">
+        <h1 id="cover-title" tabindex="-1">İlk uygulamanı kur, müşteriyle sına.</h1>
+        <p class="cover-lead">AI ile randevu uygulaması kur. Gerçek müşteri tepkilerinde eksik kuralları yakala ve tamamla.</p>
+      </div>
+
+      <div class="phone phone-hero" data-salon-color="adacayi" aria-label="Örnek randevu uygulaması önizlemesi">
+        <div class="phone-screen">
+          <div class="salon-head">
+            <span class="salon-name">Defne Kuaför</span>
+            <span class="head-tag">Örnek · v1</span>
+          </div>
+          <div class="salon-body">
+            <div class="svc is-on">
+              <span class="svc-label">
+                <span class="svc-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"/></svg></span>
+                <span>Saç Kesimi</span>
+              </span>
+              <span class="mins">45 dk</span>
+            </div>
+            <div class="cover-slots-wrap">
+              <p class="salon-label">Yarın için saat</p>
+              <div class="slot-grid">
+                <div class="slot">11:00</div>
+                <div class="slot">12:30</div>
+                <div class="slot is-on">
+                  <span class="choice-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"/></svg></span>
+                  <span>14:00</span>
+                </div>
+                <div class="slot">15:30</div>
+                <div class="slot">17:00</div>
+                <div class="slot">18:30</div>
+              </div>
+            </div>
+            <div class="cover-foot-strip">Selin · Yarın 14:00 randevusu</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-cta">
+        <button type="button" id="start-btn" class="btn btn-cover" data-action="start" data-primary>Bölüm 1'e Başla</button>
+        <p class="cover-meta">Kod yok · Yazı yazmadan · 3 dakika</p>
+      </div>
     </section>
 
     <div id="stage" class="stage" hidden>
       <header class="topbar">
-        <div id="progress" class="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progress" class="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12">
           <span id="progress-fill"></span>
         </div>
         <p id="step-label" class="step-label"></p>
@@ -34,10 +77,15 @@
       <main id="content" class="content">
         <h1 id="guide-title" class="guide-title" tabindex="-1"></h1>
         <p id="guide-sub" class="guide-sub" hidden></p>
+        <p id="ai-band" class="ai-band" aria-live="polite" hidden></p>
 
         <article id="feedback-card" class="phone-lock" hidden>
-          <div class="phone phone-lock-body" data-salon-color="adacayi">
+          <div id="lock-phone" class="phone phone-lock-body" data-salon-color="adacayi">
             <div class="phone-screen lock-screen">
+              <div class="lock-top">
+                <span id="lock-app-name" class="lock-app-name"></span>
+                <span id="lock-version" class="head-tag"></span>
+              </div>
               <p class="lock-time">08:12</p>
               <div class="notice-system">
                 <p class="feedback-from" id="feedback-from"></p>
@@ -54,7 +102,53 @@
         </div>
       </main>
 
-      <footer id="drawer" class="drawer"></footer>
+      <footer id="drawer" class="drawer">
+        <div id="setup-tools" class="setup-tools" hidden>
+          <label class="field-label" for="salon-name-input">Salon adı veya hızlı seç</label>
+          <div class="setup-row">
+            <input id="salon-name-input" class="text-input" type="text" maxlength="80" autocomplete="off" enterkeyhint="done">
+            <button type="button" class="chip setup-name-chip" data-quick-name="Defne" aria-pressed="false">Defne</button>
+            <button type="button" class="chip setup-name-chip" data-quick-name="Nehir" aria-pressed="false">Nehir</button>
+          </div>
+          <div class="setup-row">
+            <span class="setup-row-label">İşlem</span>
+            <button type="button" class="chip-sm setup-svc-boya" data-extra="boya" aria-pressed="false">+ Boya</button>
+            <button type="button" class="chip-sm setup-svc-bakim" data-extra="bakim" aria-pressed="false">+ Bakım</button>
+          </div>
+          <div class="setup-row">
+            <span class="setup-row-label">Renk</span>
+            <div class="swatch-row">
+              <button type="button" class="swatch-btn is-selected" data-color="adacayi" aria-label="Adaçayı rengi" aria-pressed="true"><span class="swatch-dot" style="background: #1F6F54"></span></button>
+              <button type="button" class="swatch-btn" data-color="kiremit" aria-label="Kiremit rengi" aria-pressed="false"><span class="swatch-dot" style="background: #B84A39"></span></button>
+              <button type="button" class="swatch-btn" data-color="gece" aria-label="Gece rengi" aria-pressed="false"><span class="swatch-dot" style="background: #1E3A5F"></span></button>
+              <button type="button" class="swatch-btn" data-color="murdu" aria-label="Mürdüm rengi" aria-pressed="false"><span class="swatch-dot" style="background: #6B2D5C"></span></button>
+              <button type="button" class="swatch-btn" data-color="komur" aria-label="Kömür rengi" aria-pressed="false"><span class="swatch-dot" style="background: #211D2A"></span></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="rule-tools" class="rule-tools" hidden>
+          <p class="field-label">AI'a kural seç:</p>
+          <div id="rule-list" class="rule-list"></div>
+        </div>
+
+        <p id="reason-line" class="reason-line" role="status" aria-live="polite" hidden></p>
+        <p id="confirm-line" class="confirm-line" role="status" aria-live="polite" hidden>
+          <span class="confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#icon-check"/></svg></span>
+          <span id="confirm-text"></span>
+        </p>
+
+        <button type="button" id="primary-btn" class="btn btn-action" data-action="primary" data-primary hidden></button>
+        <button type="button" id="compare-btn" class="text-btn" data-action="toggle-compare" aria-pressed="false" hidden></button>
+
+        <div id="final-actions" class="final-secondary-row" hidden>
+          <button type="button" id="share-btn" class="btn btn-outline" data-action="share">Sonucu paylaş</button>
+          <button type="button" id="restart-btn" class="btn btn-outline" data-action="restart">Baştan oyna</button>
+        </div>
+        <div id="share-feedback" class="share-feedback" hidden>
+          <p id="share-status" class="share-status" aria-live="polite"></p>
+        </div>
+      </footer>
     </div>
   </div>
 </body>
