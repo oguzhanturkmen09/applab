@@ -467,7 +467,7 @@ async function runFullRuleCombo(browser, base, viewport, config) {
 
     // 01 Kapak
     const r01 = await inspectScreen(label, "01-kapak", capturePrimarySet ? shot("01-kapak.png") : null);
-    if (!r01.bodyText.includes("Yapay zekâ ilk sürümü kurar")) {
+    if (!r01.bodyText.includes("Yapay zekâ kurar, sen müşteriyle tamamlarsın")) {
       recordFail(label, "01-kapak: vaat cümlesi görünmüyor");
     }
     if (/UYGULAMA KURMA OYUNU/i.test(r01.bodyText)) {
