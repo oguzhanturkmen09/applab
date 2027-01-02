@@ -54,6 +54,6 @@ Bricolage 800 yalnız kapak başlığı (40 px, 360 px’te 36 px) ve kilit saat
 
 Dışarıda AppLab rehberi kâğıt zeminde durur. İçeride kullanıcının kurduğu telefon tek kaptır: 22 px yarıçap, mürekkep bezel, 5 px salon ofseti, beyaz iç ekran. Telefonun içinde ikinci kart, not kartı veya onay kutusu yoktur.
 
-Yüz, robot, makas veya sahne illüstrasyonu yoktur. İzinli ikonlar yalnız `icon-check`, `icon-clock`, `icon-arrow` (24×24).
+Yüz, robot, makas veya sahne illüstrasyonu yoktur. İzinli ikonlar yalnız `icon-check`, `icon-clock`, `icon-arrow` (24×24). İstisna: yalnız kapak (01) ekranında satır içi SVG ile sahne illüstrasyonu kullanılabilir; oyun içinde yasak sürer.
 
 Üç imza hareket 180–240 ms, yalnız transform ve opacity: kapaktan B1’e telefon girişi, B1’de ad uygulanınca şerit metni, kilitte bildirim inişi. Azaltılmış harekette 120 ms solma.
