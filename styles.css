@@ -253,15 +253,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   overflow-wrap: break-word;
 }
 .head-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: 99px;
-  background: rgba(23, 25, 31, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  font-size: 12px;
-  line-height: 1.1;
-  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 600;
   color: var(--white);
   white-space: nowrap;
   flex: none;
@@ -305,10 +299,23 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 .step-label {
   margin-top: 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 14px;
   line-height: 1.25;
   font-weight: 700;
   color: var(--muted);
+}
+.step-num {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.step-name {
+  font-weight: 600;
+  text-align: right;
+  min-width: 0;
 }
 .stage[data-phase="feedback"] .step-label,
 .stage[data-phase="feedback"] .guide-title { color: var(--white); }
@@ -351,8 +358,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .ai-band {
   background: var(--surface);
   border: 1px solid var(--divider);
-  border-left: 4px solid var(--ink);
-  border-radius: 0 8px 8px 0;
+  border-radius: 10px;
   padding: 8px 12px;
   font-size: 14px;
   line-height: 1.35;
@@ -361,7 +367,8 @@ h1[tabindex="-1"]:focus { outline: none; }
   flex: none;
 }
 .ai-band.is-ready {
-  border-left-color: var(--salon);
+  background: var(--salon-soft);
+  font-weight: 600;
 }
 
 /* Salon app inside phone */
@@ -435,7 +442,6 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 .svc.is-on {
   background: var(--salon-soft);
-  box-shadow: inset 4px 0 0 var(--salon);
   font-weight: 700;
 }
 .svc-label {
@@ -575,7 +581,6 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 .slot.is-busy.is-checked {
   border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
 }
 .slot.is-preview-slot {
   min-height: 40px;
@@ -635,7 +640,6 @@ h1[tabindex="-1"]:focus { outline: none; }
 .salon-go:disabled {
   background: #E5E7EB;
   color: var(--muted);
-  border-top: 1px solid var(--line);
 }
 .salon-go-preview {
   margin-top: auto;
@@ -660,9 +664,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 .phone-notice {
   margin: 4px 16px 8px;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--paper);
-  border-left: 4px solid var(--ink);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -674,11 +677,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 .phone-notice.is-success {
   background: var(--salon-soft);
-  border-left-color: var(--salon);
 }
 .phone-notice.is-tradeoff {
   background: var(--tradeoff-soft);
-  border-left-color: var(--ink);
   font-weight: 600;
 }
 .phone-notice.is-quote {
@@ -694,13 +695,12 @@ h1[tabindex="-1"]:focus { outline: none; }
 .phone-notice:not(.is-success) .phone-notice-icon { color: var(--ink); }
 .phone-notice-icon svg { width: 18px; height: 18px; }
 
-/* 03b in-phone next step panel (V7-03: no empty phone interior) */
+/* 03b in-phone open times panel (V7-03: no empty phone interior) */
 .phone-next-step {
   margin: 4px 16px 12px;
   padding: 10px 12px;
   background: var(--paper);
-  border-left: 4px solid var(--ink);
-  border-radius: 0 10px 10px 0;
+  border-radius: 10px;
   display: grid;
   gap: 4px;
   flex: none;
@@ -710,12 +710,6 @@ h1[tabindex="-1"]:focus { outline: none; }
   line-height: 1.2;
   font-weight: 700;
   color: var(--muted);
-}
-.phone-next-text {
-  font-size: 14px;
-  line-height: 1.35;
-  font-weight: 600;
-  color: var(--ink);
 }
 .phone-next-times {
   font-size: 13px;
@@ -729,7 +723,6 @@ h1[tabindex="-1"]:focus { outline: none; }
   margin-top: auto;
   padding: 12px 16px;
   background: var(--warn-soft);
-  border-top: 1px solid #E8CFCB;
   font-size: 14px;
   line-height: 1.3;
   font-weight: 700;
@@ -790,18 +783,12 @@ h1[tabindex="-1"]:focus { outline: none; }
   font-weight: 500;
   color: var(--muted);
 }
-.book-saved-badge {
+.book-mins {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 99px;
-  background: var(--salon-soft);
-  color: var(--salon-ink, var(--salon));
-  font-size: 12px;
-  line-height: 1.1;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .btn-cancel {
@@ -857,6 +844,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   font-size: 13px;
   line-height: 1.2;
   font-weight: 700;
+  color: #D1D5DB;
+}
+.lock-top .head-tag {
   color: #D1D5DB;
 }
 .lock-time {
@@ -947,8 +937,7 @@ h1[tabindex="-1"]:focus { outline: none; }
   margin-top: auto;
   padding: 12px;
   background: var(--salon-soft);
-  border-left: 4px solid var(--salon);
-  border-radius: 0 12px 12px 0;
+  border-radius: 12px;
   display: grid;
   gap: 4px;
 }
@@ -1330,7 +1319,6 @@ h1[tabindex="-1"]:focus { outline: none; }
   .salon-go { min-height: 44px; font-size: 15px; }
   .phone-notice { margin: 4px 12px 4px; padding: 6px 10px; font-size: 12.5px; line-height: 1.25; }
   .phone-next-step { margin: 4px 12px 8px; padding: 8px 10px; gap: 2px; }
-  .phone-next-text { font-size: 12.5px; line-height: 1.25; }
   .phone-next-times { font-size: 12px; line-height: 1.25; }
   .phone-banner { padding: 8px 12px; font-size: 13px; }
   .book-row { padding: 8px 12px; gap: 8px; }

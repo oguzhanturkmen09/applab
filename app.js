@@ -37,32 +37,32 @@ const TIME_SUFFIXES = {
 };
 
 const PROGRESS_MAP = {
-  "01": { pct: 0, label: "", version: "Örnek · v1" },
-  "02a": { pct: 12, label: "Adım 1/5 · Salonunu tarif et", version: "v1" },
-  "02b": { pct: 20, label: "Adım 1/5 · İlk sürüm hazır", version: "v1" },
-  "03a": { pct: 32, label: "Adım 2/5 · İlk müşterin", version: "v1" },
-  "03b": { pct: 40, label: "Adım 2/5 · İlk randevu alındı", version: "v1" },
-  "04a": { pct: 48, label: "Adım 3/5 · Çifte randevu", version: "v1" },
-  "04b": { pct: 56, label: "Adım 3/5 · Kural seç", version: "v1" },
-  "04c": { pct: 62, label: "Adım 3/5 · Kuralı dene", version: "v2" },
-  "04c2": { pct: 68, label: "Adım 3/5 · Çakışma çözüldü", version: "v2" },
-  "05a": { pct: 76, label: "Adım 4/5 · İptal talebi", version: "v2" },
-  "05b": { pct: 82, label: "Adım 4/5 · İptal kuralı seç", version: "v2" },
-  "05c": { pct: 88, label: "Adım 4/5 · İptali dene", version: "v3" },
-  "05c1": { pct: 91, label: "Adım 4/5 · İptali onayla", version: "v3" },
-  "05c2": { pct: 94, label: "Adım 4/5 · Saat yeniden açıldı", version: "v3" },
-  "06": { pct: 100, label: "Adım 5/5 · Bölüm 1 tamamlandı", version: "Bölüm 1 · v3" },
-  "06-free": { pct: 100, label: "Serbest deneme · v3", version: "v3" },
+  "01": { pct: 0, step: "", title: "", label: "", version: "" },
+  "02a": { pct: 12, step: "Adım 1/5", title: "Kurulum", label: "Adım 1/5 Kurulum", version: "Sürüm 1" },
+  "02b": { pct: 20, step: "Adım 1/5", title: "Önizleme", label: "Adım 1/5 Önizleme", version: "Sürüm 1" },
+  "03a": { pct: 32, step: "Adım 2/5", title: "İlk test", label: "Adım 2/5 İlk test", version: "Sürüm 1" },
+  "03b": { pct: 40, step: "Adım 2/5", title: "Sonuç", label: "Adım 2/5 Sonuç", version: "Sürüm 1" },
+  "04a": { pct: 48, step: "Adım 3/5", title: "Çifte randevu", label: "Adım 3/5 Çifte randevu", version: "Sürüm 1" },
+  "04b": { pct: 56, step: "Adım 3/5", title: "Kural seç", label: "Adım 3/5 Kural seç", version: "Sürüm 1" },
+  "04c": { pct: 62, step: "Adım 3/5", title: "Doğrulama", label: "Adım 3/5 Doğrulama", version: "Sürüm 2" },
+  "04c2": { pct: 68, step: "Adım 3/5", title: "Çakışma çözüldü", label: "Adım 3/5 Çakışma çözüldü", version: "Sürüm 2" },
+  "05a": { pct: 76, step: "Adım 4/5", title: "İptal talebi", label: "Adım 4/5 İptal talebi", version: "Sürüm 2" },
+  "05b": { pct: 82, step: "Adım 4/5", title: "İptal kuralı", label: "Adım 4/5 İptal kuralı", version: "Sürüm 2" },
+  "05c": { pct: 88, step: "Adım 4/5", title: "Doğrulama", label: "Adım 4/5 Doğrulama", version: "Sürüm 3" },
+  "05c1": { pct: 91, step: "Adım 4/5", title: "Onay", label: "Adım 4/5 Onay", version: "Sürüm 3" },
+  "05c2": { pct: 94, step: "Adım 4/5", title: "Sonuç", label: "Adım 4/5 Sonuç", version: "Sürüm 3" },
+  "06": { pct: 100, step: "Adım 5/5", title: "Tamamlandı", label: "Adım 5/5 Tamamlandı", version: "Sürüm 3" },
+  "06-free": { pct: 100, step: "Serbest deneme", title: "", label: "Serbest deneme", version: "Sürüm 3" },
 };
 
 const CONFLICT_RULES = [
-  { id: "lock", label: 'Dolu saatleri "Dolu" diye kilitle', summary: "Çifte rezervasyon engeli · Dolu saat kilitli" },
-  { id: "hide", label: "Dolu saatleri listeden gizle", summary: "Çifte rezervasyon engeli · Dolu saat gizli" },
+  { id: "lock", label: "Dolu saatleri kilitle", summary: "Dolu saatler kilitli" },
+  { id: "hide", label: "Dolu saatleri gizle", summary: "Dolu saatler gizli" },
 ];
 
 const CANCEL_RULES = [
-  { id: "instant", label: "Tek tıkla iptal et, saati hemen aç", summary: "İptal + saat açma · Tek tık" },
-  { id: "confirm", label: "Onay sor, iptal edince saati aç", summary: "İptal + saat açma · Onaylı" },
+  { id: "instant", label: "Tek tıkla iptal et", summary: "Tek tıkla iptal, saat açılır" },
+  { id: "confirm", label: "Onay sorarak iptal et", summary: "Onaylı iptal, saat açılır" },
 ];
 
 function hasOwn(object, key) {
@@ -104,7 +104,7 @@ function validateSalonName(raw) {
       ok: false,
       name: "",
       error: "",
-      reason: "Devam etmek için bir salon adı yaz ya da Defne / Nehir seç.",
+      reason: "Salon adı yaz veya Defne, Nehir seç.",
     };
   }
   if (cleaned.length < NAME_MIN) {
@@ -112,7 +112,7 @@ function validateSalonName(raw) {
       ok: false,
       name: "",
       error: "too_short",
-      reason: "Salon adı en az 2 karakter olmalı.",
+      reason: "En az 2 karakter yaz.",
     };
   }
   if (cleaned.length > NAME_LIMIT) {
@@ -120,7 +120,7 @@ function validateSalonName(raw) {
       ok: false,
       name: "",
       error: "too_long",
-      reason: "Salon adı en fazla 28 karakter olabilir.",
+      reason: "En fazla 28 karakter yaz.",
     };
   }
   return {
@@ -150,27 +150,27 @@ function aiInstructionText(salon) {
   const summary = formatServicesSummary(salon);
   const valid = validateSalonName(salon && salon.name ? salon.name : "");
   if (!valid.ok) {
-    return "AI hazır: " + summary + " için randevu uygulaması kuracak. Önce salon adını ekle.";
+    return "AI, " + summary + " için uygulama kuracak.";
   }
   const colorId = (salon && salon.color) || "adacayi";
   if (colorId !== "adacayi" && hasOwn(COLORS, colorId)) {
-    return "Talimat: “" + valid.name + " için " + summary + " uygulamasını " + COLORS[colorId].tone + " tonunda kur.”";
+    return "“" + valid.name + " için " + summary + ", " + COLORS[colorId].tone + " tonunda kur.”";
   }
-  return "Talimat: “" + valid.name + " için " + summary + " randevu uygulaması kur.”";
+  return "“" + valid.name + " için " + summary + " uygulaması kur.”";
 }
 
 function bookingDisabledReason(pick) {
   const hasTime = !!(pick && pick.time);
   const hasCustomer = !!(pick && pick.customer);
-  if (!hasTime && !hasCustomer) return "Onaylamak için bir saat ve müşteri seç.";
-  if (!hasCustomer) return "Onaylamak için bir müşteri seç.";
-  if (!hasTime) return "Onaylamak için bir saat seç.";
+  if (!hasTime && !hasCustomer) return "Saat ve müşteri seç.";
+  if (!hasCustomer) return "Bir müşteri seç.";
+  if (!hasTime) return "Bir saat seç.";
   return "";
 }
 
 function shareMessage(salon) {
   const name = salon && salon.name ? salon.name : "salonum";
-  return "AppLab Bölüm 1'de " + name + " için örnek randevu uygulaması kurdum, çakışma ve iptal kurallarını gerçek müşteri senaryolarıyla denedim.";
+  return "AppLab'de " + name + " için örnek randevu uygulaması kurdum, çakışma ve iptal kurallarını denedim.";
 }
 
 function createInitialState() {
@@ -180,7 +180,7 @@ function createInitialState() {
       rawName: "",
       name: "",
       nameError: "",
-      nameReason: "Devam etmek için bir salon adı yaz ya da Defne / Nehir seç.",
+      nameReason: "Salon adı yaz veya Defne, Nehir seç.",
       color: "adacayi",
       extras: { boya: false, bakim: false },
     },
@@ -402,7 +402,7 @@ function createGame(options) {
     const firstTime = state.firstBooking.time;
     if (state.rules.conflict === "lock") {
       if (time !== firstTime) {
-        state.verify.helperNotice = firstTime + " Dolu kutusuna dokunup kuralın çakışmayı nasıl engellediğini gör.";
+        state.verify.helperNotice = firstTime + " Dolu kutusuna dokun.";
         emit();
         return false;
       }
@@ -483,12 +483,12 @@ function createGame(options) {
   function tapVerifyCancel(bookingId) {
     if (state.screen !== "05c" && state.screen !== "05c1" && state.screen !== "05c2") return false;
     if (state.screen === "05c2") {
-      state.verify.helperNotice = "Bu adımı tamamladın; serbest denemede tüm randevuları düzenleyebilirsin.";
+      state.verify.helperNotice = "Bu adım tamam; serbest denemede düzenleyebilirsin.";
       emit();
       return false;
     }
     if (bookingId !== "ayse") {
-      state.verify.helperNotice = "Şimdi Ayşe'nin iptal talebini deniyoruz; Ayşe satırındaki İptal et düğmesine dokun.";
+      state.verify.helperNotice = "Önce Ayşe satırını iptal et.";
       emit();
       return false;
     }
@@ -577,7 +577,7 @@ function createGame(options) {
     if (field === "time") {
       if (TIMES_DEFAULT.indexOf(value) === -1) return false;
       if (isTimeBooked(value)) {
-        state.freeNotice = value + " dolu görünüyor; başka bir saat seçebilirsin.";
+        state.freeNotice = value + " dolu, başka saat seç.";
         state.freeNoticeKind = "tradeoff";
         emit();
         return false;
@@ -604,7 +604,7 @@ function createGame(options) {
     const fp = state.freePick;
     if (!fp.service || !fp.time || !fp.customer) return false;
     if (isTimeBooked(fp.time)) {
-      state.freeNotice = fp.time + " dolu görünüyor; başka bir saat seçebilirsin.";
+      state.freeNotice = fp.time + " dolu, başka saat seç.";
       state.freeNoticeKind = "tradeoff";
       emit();
       return false;
@@ -617,7 +617,7 @@ function createGame(options) {
       service: svc.name,
       minutes: svc.minutes,
     });
-    state.freeNotice = fp.customer + " için " + fp.time + " randevusu kaydedildi.";
+    state.freeNotice = fp.customer + ", " + fp.time + " kaydedildi.";
     state.freeNoticeKind = "success";
     state.freePick.time = "";
     state.freePick.customer = "";
@@ -634,7 +634,7 @@ function createGame(options) {
     if (state.rules.cancel === "instant") {
       state.bookings = state.bookings.filter(item => item.id !== bookingId);
       state.freeCancelPendingId = "";
-      state.freeNotice = target.customer + " iptal edildi — " + target.time + " yeniden açık.";
+      state.freeNotice = target.customer + " iptal edildi, " + target.time + " açık.";
       state.freeNoticeKind = "success";
       emit();
       return true;
@@ -642,14 +642,14 @@ function createGame(options) {
     if (state.rules.cancel === "confirm") {
       if (state.freeCancelPendingId !== bookingId) {
         state.freeCancelPendingId = bookingId;
-        state.freeNotice = "Onay adımı aktif: " + target.time + " " + target.customer + " randevusu ikinci dokunuşla iptal edilir.";
+        state.freeNotice = "İptal için tekrar dokun.";
         state.freeNoticeKind = "tradeoff";
         emit();
         return true;
       }
       state.bookings = state.bookings.filter(item => item.id !== bookingId);
       state.freeCancelPendingId = "";
-      state.freeNotice = target.customer + " iptal edildi — " + target.time + " yeniden açık.";
+      state.freeNotice = target.customer + " iptal edildi, " + target.time + " açık.";
       state.freeNoticeKind = "success";
       emit();
       return true;
@@ -879,7 +879,7 @@ function mountApp(doc) {
     body.append(svcWrap);
 
     const slotsWrap = el("div", "preview-slots-wrap");
-    slotsWrap.append(rawEl("p", "salon-label", "Yarın için saat"));
+    slotsWrap.append(rawEl("p", "salon-label", "Yarın saat"));
     const grid = el("div", "slot-grid is-preview-grid");
     TIMES_DEFAULT.forEach(time => {
       grid.append(rawEl("div", "slot is-preview-slot", time));
@@ -921,7 +921,7 @@ function mountApp(doc) {
     });
     body.append(svcWrap);
 
-    body.append(rawEl("p", "salon-label", "Yarın için saat"));
+    body.append(rawEl("p", "salon-label", "Yarın saat"));
     const slotGrid = el("div", "slot-grid");
     TIMES_DEFAULT.forEach(time => {
       const on = s.firstBooking.time === time;
@@ -976,7 +976,7 @@ function mountApp(doc) {
         rawEl("span", "mins", s.firstBooking.minutes + " dk")
       );
       body.append(summary);
-      body.append(rawEl("p", "salon-label", "Yarın için saat"));
+      body.append(rawEl("p", "salon-label", "Yarın saat"));
       const slotGrid = el("div", "slot-grid is-preview-grid");
       TIMES_DEFAULT.forEach(time => {
         const picked = time === s.firstBooking.time;
@@ -986,7 +986,7 @@ function mountApp(doc) {
         slotGrid.append(cell);
       });
       body.append(slotGrid);
-      body.append(makeNotice("İlk randevu " + s.firstBooking.customer + " adına kaydedildi.", "is-success", "icon-check"));
+      body.append(makeNotice(s.firstBooking.customer + " randevusu kaydedildi.", "is-success", "icon-check"));
       root.append(body);
       return;
     }
@@ -998,21 +998,18 @@ function mountApp(doc) {
     const info = el("div", "book-info");
     info.append(
       rawEl("span", "book-customer", fb.customer),
-      rawEl("span", "book-service", fb.service + " · " + fb.minutes + " dk")
+      rawEl("span", "book-service", fb.service)
     );
-    const savedBadge = el("span", "book-saved-badge");
-    savedBadge.append(svgIcon("icon-check", 16, "choice-check"), rawEl("span", "", "Kaydedildi"));
-    row.append(info, savedBadge);
+    row.append(info, rawEl("span", "book-mins", fb.minutes + " dk"));
     body.append(row);
 
-    body.append(makeNotice("İlk randevu kaydedildi. Temel akış çalışıyor.", "is-success", "icon-check"));
+    body.append(makeNotice("İlk randevu kaydedildi.", "is-success", "icon-check"));
 
     const openTimes = TIMES_DEFAULT.filter(t => t !== fb.time);
     const nextBox = el("div", "phone-next-step");
     nextBox.append(
-      rawEl("p", "phone-next-label", "Sıradaki adım"),
-      el("p", "phone-next-text", 'Aşağıdan "Müşterilere aç"a dokununca uygulamayı gerçek müşteriler deneyecek.'),
-      rawEl("p", "phone-next-times", "Açık kalan " + openTimes.length + " saat: " + openTimes.join(" · "))
+      rawEl("p", "phone-next-label", "Açık saatler"),
+      rawEl("p", "phone-next-times", openTimes.join(", "))
     );
     body.append(nextBox);
     root.append(body);
@@ -1030,13 +1027,13 @@ function mountApp(doc) {
         rawEl("span", "mins", s.firstBooking.minutes + " dk")
       );
       body.append(summary);
-      body.append(rawEl("p", "salon-label", "Yarın için saat"));
+      body.append(rawEl("p", "salon-label", "Yarın saat"));
       const grid = el("div", "slot-grid is-preview-grid");
       TIMES_DEFAULT.forEach(time => {
         grid.append(rawEl("div", "slot is-preview-slot", time));
       });
       body.append(grid);
-      body.append(el("p", "phone-banner", s.firstBooking.time + " dolu olmasına rağmen listede açık görünüyor."));
+      body.append(el("p", "phone-banner", s.firstBooking.time + " dolu ama hâlâ açık."));
       root.append(body);
       return;
     }
@@ -1052,7 +1049,7 @@ function mountApp(doc) {
       row.append(timeWrap, info);
       body.append(row);
     });
-    body.append(el("p", "phone-banner", "Aynı saatte 2 randevu görünüyor."));
+    body.append(el("p", "phone-banner", "Çakışma: " + fb.time));
     root.append(body);
   }
 
@@ -1084,7 +1081,7 @@ function mountApp(doc) {
     summary.append(rawEl("span", "", fb.service), rawEl("span", "mins", fb.minutes + " dk"));
     body.append(summary);
 
-    body.append(rawEl("p", "salon-label", "Yarın için saat"));
+    body.append(rawEl("p", "salon-label", "Yarın saat"));
     const grid = el("div", "slot-grid" + (isResult ? " is-result-grid" : ""));
     const shownTimes = displayRule === "hide"
       ? TIMES_DEFAULT.filter(t => t !== fb.time)
@@ -1114,13 +1111,13 @@ function mountApp(doc) {
     if (isResult) {
       if (displayRule === "lock") {
         body.append(makeNotice(
-          "Zeynep: “" + fb.time + " dolu görünüyordu, ben de " + timeSuffix(pickedAlt, "accusative") + " seçtim.”",
+          "Zeynep: “" + fb.time + " dolu görünüyordu, " + timeSuffix(pickedAlt, "accusative") + " seçtim.”",
           "is-success is-quote",
           ""
         ));
       } else {
         body.append(makeNotice(
-          "Zeynep: “" + fb.time + " listede yoktu, o saatte kapalı mısınız? Şimdilik " + timeSuffix(pickedAlt, "accusative") + " seçtim.”",
+          "Zeynep: “" + fb.time + " yoktu, kapalı mısınız? " + timeSuffix(pickedAlt, "accusative") + " seçtim.”",
           "is-tradeoff",
           ""
         ));
@@ -1139,7 +1136,7 @@ function mountApp(doc) {
       const summary = el("div", "pick-summary");
       summary.append(rawEl("span", "", s.firstBooking.service), rawEl("span", "mins", s.firstBooking.minutes + " dk"));
       body.append(summary);
-      body.append(rawEl("p", "salon-label", "Yarın için saat"));
+      body.append(rawEl("p", "salon-label", "Yarın saat"));
       const grid = el("div", "slot-grid is-preview-grid");
       const list = s.rules.conflict === "hide"
         ? TIMES_DEFAULT.filter(t => !game.isTimeBooked(t))
@@ -1154,7 +1151,7 @@ function mountApp(doc) {
       });
       body.append(grid);
       if (s.screen === "05c2") {
-        body.append(makeNotice(s.cancelTime + " yeniden açık; yeni müşteri seçebilir.", "is-success", "icon-check"));
+        body.append(makeNotice(s.cancelTime + " yeni müşteriye açık.", "is-success", "icon-check"));
       }
       root.append(body);
       return;
@@ -1183,15 +1180,9 @@ function mountApp(doc) {
       body.append(row);
     });
 
-    if (s.screen === "05c1") {
+    if (s.screen === "05c2") {
       body.append(makeNotice(
-        "Onay adımı aktif: " + s.cancelTime + " Ayşe randevusu ikinci dokunuşla iptal edilir.",
-        "is-tradeoff",
-        ""
-      ));
-    } else if (s.screen === "05c2") {
-      body.append(makeNotice(
-        "Ayşe iptal edildi — " + s.cancelTime + " artık yeniden açık.",
+        "Ayşe iptal edildi.",
         "is-success",
         "icon-check"
       ));
@@ -1211,7 +1202,7 @@ function mountApp(doc) {
     const body = el("div", "share-body");
 
     const svcSection = el("div", "final-section");
-    svcSection.append(rawEl("h2", "final-heading", "Hizmetlerin"));
+    svcSection.append(rawEl("h2", "final-heading", "Hizmetler"));
     const svcList = el("ul", "share-services" + (list.length >= 3 ? " is-two-col" : ""));
     list.forEach(svc => {
       const li = el("li");
@@ -1222,7 +1213,7 @@ function mountApp(doc) {
     body.append(svcSection);
 
     const ruleSection = el("div", "final-section");
-    ruleSection.append(rawEl("h2", "final-heading", "Seçtiğin kurallar"));
+    ruleSection.append(rawEl("h2", "final-heading", "Kurallar"));
     const ruleList = el("ul", "final-rules");
     const cRule = CONFLICT_RULES.find(r => r.id === s.rules.conflict) || CONFLICT_RULES[0];
     const xRule = CANCEL_RULES.find(r => r.id === s.rules.cancel) || CANCEL_RULES[0];
@@ -1237,7 +1228,7 @@ function mountApp(doc) {
     const takeaway = el("div", "takeaway-box");
     takeaway.append(
       rawEl("p", "takeaway-label", "Aklında kalsın"),
-      el("p", "takeaway-text", "AI ilk çalışan ekranı dakikalar içinde kurar; onu gerçek bir uygulamaya dönüştüren, müşteriyle çıkan eksik kuralları adım adım tamamlamaktır.")
+      el("p", "takeaway-text", "AI ilk ekranı hızla kurar; uygulamayı müşteriyle çıkan kurallar tamamlar.")
     );
     body.append(takeaway);
     root.append(body);
@@ -1252,7 +1243,7 @@ function mountApp(doc) {
     if (s.salonTab === "mine") {
       body.append(rawEl("p", "salon-label", "Yarın"));
       if (!s.bookings.length) {
-        body.append(el("p", "phone-notice", "Henüz randevu yok. Randevu al sekmesinden yeni randevu ekleyebilirsin."));
+        body.append(el("p", "phone-notice", "Henüz randevu yok."));
       } else {
         sortedBookings(s.bookings).forEach(item => {
           const confirming = s.rules.cancel === "confirm" && s.freeCancelPendingId === item.id;
@@ -1300,10 +1291,10 @@ function mountApp(doc) {
     });
     body.append(svcWrap);
 
-    body.append(rawEl("p", "salon-label", "Yarın için saat"));
+    body.append(rawEl("p", "salon-label", "Yarın saat"));
     const visibleTimes = game.visibleTimesForFreePlay();
     if (!visibleTimes.length) {
-      body.append(makeNotice("Tüm saatler dolu. Randevular sekmesinden birini iptal ederek saat açabilirsin.", "is-tradeoff", ""));
+      body.append(makeNotice("Tüm saatler dolu. İptal edip saat açabilirsin.", "is-tradeoff", ""));
     } else {
       const slotGrid = el("div", "slot-grid");
       visibleTimes.forEach(time => {
@@ -1435,7 +1426,10 @@ function mountApp(doc) {
 
     byId("progress").setAttribute("aria-valuenow", String(prog.pct));
     byId("progress-fill").style.transform = "scaleX(" + (prog.pct / 100) + ")";
-    byId("step-label").textContent = prog.label;
+    const stepNameEl = byId("step-name");
+    byId("step-num").textContent = prog.step;
+    stepNameEl.textContent = prog.title;
+    stepNameEl.hidden = !prog.title;
 
     const titleEl = byId("guide-title");
     const subEl = byId("guide-sub");
@@ -1479,7 +1473,7 @@ function mountApp(doc) {
 
     if (screen === "02a" || screen === "02b") {
       const ready = screen === "02b";
-      titleEl.textContent = keepLastWords(ready ? "AI talimatın hazır." : "AI'a salonunu tarif et.");
+      titleEl.textContent = keepLastWords(ready ? "Sürüm 1 kurulmaya hazır." : "Salonunu tarif et.");
       aiBand.hidden = false;
       aiBand.classList.toggle("is-ready", ready);
       aiBand.textContent = aiInstructionText(s.salon);
@@ -1491,10 +1485,7 @@ function mountApp(doc) {
       setupTools.hidden = false;
       syncSetupControls(s);
 
-      if (ready) {
-        confirmEl.hidden = false;
-        confirmText.textContent = s.salon.name + " v1 kurulmaya hazır.";
-      } else {
+      if (!ready) {
         reasonEl.hidden = false;
         reasonEl.textContent = s.salon.nameReason;
         if (s.salon.nameError) reasonEl.classList.add("is-error");
@@ -1502,39 +1493,37 @@ function mountApp(doc) {
 
       primaryBtn.hidden = false;
       primaryBtn.disabled = !ready;
-      setButtonLabel(primaryBtn, "AI ile ilk sürümü kur", false);
+      setButtonLabel(primaryBtn, "Sürüm 1'i kur", false);
     } else if (screen === "03a") {
-      titleEl.textContent = keepLastWords("Müşteri gibi ilk randevunu al.");
+      titleEl.textContent = keepLastWords("İlk randevunu al.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("AI ilk sürümü kurdu. Müşterin linki açınca bunu görür; saat ve müşteri seçip dene.");
+      subEl.textContent = keepLastWords("Müşterinin gördüğü ekran bu.");
       salonApp.replaceChildren();
       renderFirstBookPhone(salonApp, s, prog.version);
     } else if (screen === "03b") {
-      titleEl.textContent = keepLastWords("İlk sürüm çalışıyor.");
+      titleEl.textContent = keepLastWords("Sürüm 1 çalışıyor.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("İlk randevu sorunsuz kaydedildi. Şimdi uygulamayı gerçek müşterilere açalım.");
+      subEl.textContent = keepLastWords("Şimdi uygulamayı gerçek müşterilere aç.");
       salonApp.replaceChildren();
       renderFirstBookedPhone(salonApp, s, prog.version);
 
-      confirmEl.hidden = false;
-      confirmText.textContent = fb.customer + " için " + fb.time + " randevusu alındı.";
       primaryBtn.hidden = false;
       setButtonLabel(primaryBtn, "Müşterilere aç", true);
     } else if (screen === "04a") {
-      titleEl.textContent = keepLastWords("İlk sürümde eksik bir kural çıktı.");
+      titleEl.textContent = keepLastWords("Eksik bir kural çıktı.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("Hata yapmadın; ilk sürüm henüz aynı saate tek kişi kuralını bilmiyor.");
+      subEl.textContent = keepLastWords("Hata yapmadın; Sürüm 1 aynı saati kapatmayı bilmiyor.");
       byId("lock-app-name").textContent = s.salon.name;
       byId("lock-version").textContent = prog.version;
-      byId("feedback-from").textContent = "Zeynep · " + s.salon.name;
-      byId("feedback-text").textContent = timeSuffix(fb.time, "dative") + " randevu aldım ama az önce " + fb.customer + " de aynı saatte olduğunu yazdı.";
+      byId("feedback-from").textContent = "Zeynep";
+      byId("feedback-text").textContent = timeSuffix(fb.time, "dative") + " randevu aldım ama " + fb.customer + " de aynı saatteymiş.";
 
       primaryBtn.hidden = false;
       setButtonLabel(primaryBtn, "Uygulamayı incele", false);
     } else if (screen === "04b") {
       titleEl.textContent = keepLastWords(timeSuffix(fb.time, "dative") + " iki kişi yazılmış.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("İlk sürüm dolu saatleri kapatmıyor. AI'a hangi yaklaşımı uygulamasını söylersin?");
+      subEl.textContent = keepLastWords("Sürüm 1 dolu saatleri kapatmıyor.");
       salonApp.replaceChildren();
       renderConflictInspectPhone(salonApp, s, prog.version);
 
@@ -1542,53 +1531,50 @@ function mountApp(doc) {
       renderRuleButtons(CONFLICT_RULES, s.rules.conflict, "ruleConflict");
       if (!s.rules.conflict) {
         reasonEl.hidden = false;
-        reasonEl.textContent = "Devam etmek için yukarıdan bir yaklaşım seç.";
-      } else {
-        confirmEl.hidden = false;
-        confirmText.textContent = "Yaklaşım seçildi. AI ile v2'ye uygulayabilirsin.";
+        reasonEl.textContent = "Bir kural seç.";
       }
       primaryBtn.hidden = false;
       primaryBtn.disabled = !s.rules.conflict;
-      setButtonLabel(primaryBtn, "AI ile uygula", false);
+      setButtonLabel(primaryBtn, "Sürüm 2'ye uygula", false);
     } else if (screen === "04c") {
-      titleEl.textContent = keepLastWords("Kural v2'ye eklendi, farkı dene.");
+      titleEl.textContent = keepLastWords("Kural Sürüm 2'ye eklendi.");
       subEl.hidden = false;
       if (s.rules.conflict === "lock") {
-        subEl.textContent = keepLastWords(fb.time + " artık kilitli. Telefonda " + timeSuffix(fb.time, "dative") + " dokunup müşterinin ne gördüğüne bak.");
-        reasonEl.textContent = "Devam etmek için " + fb.time + " Dolu kutusuna dokun.";
+        subEl.textContent = keepLastWords(fb.time + " artık kilitli.");
+        reasonEl.textContent = fb.time + " Dolu kutusuna dokun.";
       } else {
-        subEl.textContent = keepLastWords(fb.time + " listeden kaldırıldı. Telefonda boş bir saate (ör. " + altTimeFor(fb.time) + ") dokunup müşterinin tepkisini gör.");
-        reasonEl.textContent = "Devam etmek için boş bir saate dokun.";
+        subEl.textContent = keepLastWords(fb.time + " listeden gizlendi.");
+        reasonEl.textContent = "Boş bir saate dokun.";
       }
       salonApp.replaceChildren();
       renderConflictVerifyPhone(salonApp, s, prog.version);
 
-      reasonEl.hidden = false;
+      reasonEl.hidden = !!(s.salonTab === "book" && s.verify.helperNotice);
       primaryBtn.hidden = false;
       primaryBtn.disabled = true;
-      setButtonLabel(primaryBtn, "Sonraki müşteri senaryosu", false);
+      setButtonLabel(primaryBtn, "Sonraki senaryo", false);
     } else if (screen === "04c2") {
       const displayRule = game.activeConflictDisplayRule();
       if (displayRule === "lock") {
-        titleEl.textContent = keepLastWords("Çakışma kapandı, saat açıkça dolu.");
+        titleEl.textContent = keepLastWords("Saat açıkça dolu görünüyor.");
         subEl.hidden = false;
-        subEl.textContent = keepLastWords("Müşteri " + timeSuffix(fb.time, "genitive") + " dolu olduğunu tek bakışta anladı; liste biraz daha yoğun ama belirsizlik yok.");
+        subEl.textContent = keepLastWords("Liste biraz yoğun ama belirsizlik yok.");
       } else {
-        titleEl.textContent = keepLastWords("Çakışma kapandı, ama bir soru doğdu.");
+        titleEl.textContent = keepLastWords("Liste sade, ama soru doğdu.");
         subEl.hidden = false;
-        subEl.textContent = keepLastWords("Liste sadeleşti, ancak müşteri " + timeSuffix(fb.time, "genitive") + " dolu mu yoksa kapalı mı olduğunu anlayamadı.");
+        subEl.textContent = keepLastWords("Müşteri " + fb.time + " dolu mu, kapalı mı bilemedi.");
       }
       salonApp.replaceChildren();
       renderConflictVerifyPhone(salonApp, s, prog.version);
 
       drawer.classList.add("is-compact");
-      confirmEl.hidden = false;
-      confirmText.textContent = s.verify.comparePreview
-        ? "Karşılaştırma görünümü: diğer kural böyle çalışırdı. Seçimin değişmedi."
-        : "İki yaklaşım da çakışmayı önler; fark müşteri netliğindedir.";
+      if (s.verify.comparePreview) {
+        confirmEl.hidden = false;
+        confirmText.textContent = "Önizleme: seçimin değişmedi.";
+      }
 
       primaryBtn.hidden = false;
-      setButtonLabel(primaryBtn, "Sonraki müşteri senaryosu", true);
+      setButtonLabel(primaryBtn, "Sonraki senaryo", true);
 
       compareBtn.hidden = false;
       compareBtn.setAttribute("aria-pressed", s.verify.comparePreview ? "true" : "false");
@@ -1602,20 +1588,20 @@ function mountApp(doc) {
       subEl.hidden = false;
       subEl.textContent = keepLastWords(
         s.rules.conflict === "hide"
-          ? "Dolu saatleri gizledin ama iptal akışı ve saatin yeniden açılması henüz tanımlı değil."
-          : "Dolu saatleri kilitledin ama iptal akışı ve saatin yeniden açılması henüz tanımlı değil."
+          ? "Dolu saatleri gizledin, ama iptal kuralı henüz yok."
+          : "Dolu saatleri kilitledin, ama iptal kuralı henüz yok."
       );
       byId("lock-app-name").textContent = s.salon.name;
       byId("lock-version").textContent = prog.version;
-      byId("feedback-from").textContent = "Ayşe · " + s.salon.name;
-      byId("feedback-text").textContent = s.cancelTime + " randevumdan vazgeçtim. İptal edemedim, saat de başkasına açılmıyor.";
+      byId("feedback-from").textContent = "Ayşe";
+      byId("feedback-text").textContent = s.cancelTime + " randevumdan vazgeçtim. İptal edemedim, saat de açılmıyor.";
 
       primaryBtn.hidden = false;
       setButtonLabel(primaryBtn, "Uygulamayı incele", false);
     } else if (screen === "05b") {
-      titleEl.textContent = keepLastWords("İptal edilince saat yeniden açılmalı.");
+      titleEl.textContent = keepLastWords("İptal edilince saat açılsın.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("Randevu listesine iptal ekle ve boşalan saati otomatik aç. AI nasıl uygulasın?");
+      subEl.textContent = keepLastWords("Müşteri nasıl iptal etsin?");
       salonApp.replaceChildren();
       renderCancelPhone(salonApp, s, prog.version);
 
@@ -1623,64 +1609,59 @@ function mountApp(doc) {
       renderRuleButtons(CANCEL_RULES, s.rules.cancel, "ruleCancel");
       if (!s.rules.cancel) {
         reasonEl.hidden = false;
-        reasonEl.textContent = "Devam etmek için yukarıdan bir iptal kuralı seç.";
-      } else {
-        confirmEl.hidden = false;
-        confirmText.textContent = "İptal kuralı seçildi. AI ile v3'e uygulayabilirsin.";
+        reasonEl.textContent = "Bir iptal kuralı seç.";
       }
       primaryBtn.hidden = false;
       primaryBtn.disabled = !s.rules.cancel;
-      setButtonLabel(primaryBtn, "AI ile uygula", false);
+      setButtonLabel(primaryBtn, "Sürüm 3'e uygula", false);
     } else if (screen === "05c" || screen === "05c1") {
-      titleEl.textContent = keepLastWords("İptali dene, " + timeSuffix(s.cancelTime, "genitive") + " açıldığını gör.");
-      subEl.hidden = false;
-      subEl.textContent = keepLastWords(
-        screen === "05c1"
-          ? "Onay adımı yanlış iptali önler; Ayşe'nin iptalini tamamlamak için Onayla'ya bas."
-          : "Ayşe'nin yanındaki İptal et düğmesine dokun."
-      );
+      titleEl.textContent = keepLastWords(s.cancelTime + " iptalini dene.");
+      if (screen === "05c1") {
+        subEl.hidden = false;
+        subEl.textContent = keepLastWords("Onay adımı yanlış iptali önler.");
+      }
       salonApp.replaceChildren();
       renderCancelPhone(salonApp, s, prog.version);
 
-      reasonEl.hidden = false;
-      reasonEl.textContent = screen === "05c1"
-        ? "Devam etmek için Ayşe'nin yanındaki Onayla düğmesine dokun."
-        : "Devam etmek için Ayşe'nin randevusunu iptal et.";
+      if (!(s.salonTab === "mine" && s.verify.helperNotice)) {
+        reasonEl.hidden = false;
+        reasonEl.textContent = screen === "05c1"
+          ? "Ayşe için Onayla'ya dokun."
+          : "Ayşe için İptal et'e dokun.";
+      }
       primaryBtn.hidden = false;
       primaryBtn.disabled = true;
-      setButtonLabel(primaryBtn, "Bölüm 1 özetini gör", false);
+      setButtonLabel(primaryBtn, "Özeti gör", false);
     } else if (screen === "05c2") {
       titleEl.textContent = keepLastWords(s.cancelTime + " yeniden açıldı.");
       subEl.hidden = false;
       subEl.textContent = keepLastWords(
         s.rules.cancel === "confirm"
-          ? "Bir adım uzadı, ama müşterinin yanlışlıkla randevu silmesini engelledi."
-          : "Tek tık en hızlı yol; ancak dalgın bir dokunuşta yanlış iptal riski taşır."
+          ? "Bir adım uzadı, ama yanlış iptali önledi."
+          : "En hızlı yol, ama yanlış iptal riski taşır."
       );
       salonApp.replaceChildren();
       renderCancelPhone(salonApp, s, prog.version);
 
-      confirmEl.hidden = false;
-      confirmText.textContent = "İptal ve boş saat kuralı v3'te birbirine bağlandı.";
       primaryBtn.hidden = false;
-      setButtonLabel(primaryBtn, "Bölüm 1 özetini gör", true);
+      setButtonLabel(primaryBtn, "Özeti gör", true);
     } else if (screen === "06") {
-      titleEl.textContent = keepLastWords(s.salon.name + " v3 artık müşteriye hazır.");
+      titleEl.textContent = keepLastWords(s.salon.name + " Sürüm 3 hazır.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("AI ile ilk sürümü kurdun; gerçek müşteri tepkilerinde iki kural seçip tamamladın.");
+      subEl.textContent = keepLastWords("İlk ekranı AI kurdu, kuralları sen tamamladın.");
       salonApp.replaceChildren();
       renderFinalPhone(salonApp, s, prog.version);
 
       drawer.classList.add("is-final");
       primaryBtn.hidden = false;
-      setButtonLabel(primaryBtn, "Uygulamanı serbest dene", false);
+      setButtonLabel(primaryBtn, "Serbest dene", false);
       finalActions.hidden = false;
     } else if (screen === "06-free") {
-      const cLabel = s.rules.conflict === "hide" ? "Dolu saat gizli" : "Dolu saat kilitli";
-      const xLabel = s.rules.cancel === "confirm" ? "Onaylı iptal" : "Tek tık iptal";
-      titleEl.textContent = keepLastWords(s.salon.name + " · Serbest deneme");
+      const cLabel = s.rules.conflict === "hide" ? "Dolu saatler gizli" : "Dolu saatler kilitli";
+      const xLabel = s.rules.cancel === "confirm" ? "onaylı iptal" : "tek tık iptal";
+      titleEl.textContent = keepLastWords("Uygulamanı dene.");
       subEl.hidden = false;
-      subEl.textContent = keepLastWords("Aktif kurallar: " + cLabel + " · " + xLabel + ".");
+      subEl.textContent = keepLastWords(cLabel + ", " + xLabel + ".");
       salonApp.replaceChildren();
       renderFreePlayPhone(salonApp, s, prog.version);
 

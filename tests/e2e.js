@@ -267,11 +267,13 @@ async function createSession(browser, base, [width, height], opts = {}) {
         label: stepLabel ? stepLabel.textContent.trim() : "",
       };
 
-      // Metin / yasak içerik / ikon / kontrast
+      // Metin / yasak içerik / ikon / kontrast / deslop (KK 1 & KK 5)
       const bodyText = document.body.innerText || "";
       const forbiddenWords = bodyText.match(/\b(bug|QA|regresyon|deploy|veritabanı|prompt|log|vaka|API|backend|localStorage)\b/gi) || [];
       const forbiddenPlaceholders = bodyText.match(/(burada görünecek|Ücretsiz deneme|Yazma yükü yok|Yakında|Kendi cümlen|Salon adın burada)/gi) || [];
       const priceWords = bodyText.match(/(₺|\bTL\b|fiyat|ücret|satın al|abonelik)/gi) || [];
+      const separatorChars = bodyText.match(/[·|]/g) || [];
+      const techVersionLabels = bodyText.match(/\bv[123]\b/gi) || [];
 
       const yellowBtns = [...document.querySelectorAll("button")].filter(btn => {
         if (btn.closest("[hidden]")) return false;
@@ -309,6 +311,8 @@ async function createSession(browser, base, [width, height], opts = {}) {
         forbiddenWords,
         forbiddenPlaceholders,
         priceWords,
+        separatorChars,
+        techVersionLabels,
         yellowBtns,
         symbolIds,
         titleContrast,
@@ -345,6 +349,12 @@ async function createSession(browser, base, [width, height], opts = {}) {
     }
     if (rep.priceWords.length) {
       recordFail(label, `${screenTag}: fiyat/ücret ifadesi → ${rep.priceWords.join(", ")}`);
+    }
+    if (rep.separatorChars.length) {
+      recordFail(label, `${screenTag}: KK 1 ihlali — görünür metinde · veya | bulundu (${rep.separatorChars.length})`);
+    }
+    if (rep.techVersionLabels.length) {
+      recordFail(label, `${screenTag}: KK 5 ihlali — görünür metinde v1/v2/v3 bulundu (${rep.techVersionLabels.join(", ")})`);
     }
     if (rep.yellowBtns > 1) {
       recordFail(label, `${screenTag}: aynı anda ${rep.yellowBtns} sarı düğme var`);
@@ -489,8 +499,8 @@ async function runFullRuleCombo(browser, base, viewport, config) {
       reasonHidden: document.getElementById("reason-line").hidden,
       reasonText: document.getElementById("reason-line").textContent.trim(),
     }));
-    if (s02aCheck.phoneTitle !== "Randevu Uygulaması" || s02aCheck.headTag !== "v1") {
-      recordFail(label, "02a: boş telefon başlığı/rozeti hatalı → " + JSON.stringify(s02aCheck));
+    if (s02aCheck.phoneTitle !== "Randevu Uygulaması" || s02aCheck.headTag !== "Sürüm 1") {
+      recordFail(label, "02a: boş telefon başlığı/sürüm etiketi hatalı → " + JSON.stringify(s02aCheck));
     }
     if (!s02aCheck.primaryDisabled || s02aCheck.reasonHidden || !s02aCheck.reasonText) {
       recordFail(label, "02a: pasif düğme veya neden metni eksik → " + JSON.stringify(s02aCheck));
@@ -556,17 +566,25 @@ async function runFullRuleCombo(browser, base, viewport, config) {
     const r03b = await inspectScreen(label, "03b-ilk-musteri-alindi", capturePrimarySet ? shot("03b-ilk-musteri-alindi.png") : null);
     trackProgress(r03b, "03b");
 
-    // V7-03: 03b telefonun içi boş kalmamalı (randevu + başarı + sonraki adım)
+    // V7-03 + KK 3 + KK 5: 03b telefonun içi boş kalmamalı, "kaydedildi" ekranda yalnız 1 kez geçmeli, Kaydedildi rozeti olmamalı
     const s03bCheck = await page.evaluate(() => {
       const frame = document.getElementById("salon-frame");
       const hasRow = !!frame.querySelector(".book-row");
       const hasNotice = !!frame.querySelector(".phone-notice.is-success");
       const hasNext = !!frame.querySelector(".phone-next-step");
+      const hasSavedBadge = !!frame.querySelector(".book-saved-badge");
       const text = frame.innerText;
-      return { hasRow, hasNotice, hasNext, text };
+      return { hasRow, hasNotice, hasNext, hasSavedBadge, text };
     });
-    if (!s03bCheck.hasRow || !s03bCheck.hasNotice || !s03bCheck.hasNext || !s03bCheck.text.includes("Müşterilere aç")) {
-      recordFail(label, "03b: telefon içi dolu değil veya sonraki adım eksik");
+    const savedCount03b = (norm(r03b.bodyText).match(/kaydedildi/gi) || []).length;
+    if (savedCount03b !== 1) {
+      recordFail(label, `03b: KK 3 ihlali — "kaydedildi" ekranda tam 1 kez geçmeli (bulunan: ${savedCount03b})`);
+    }
+    if (s03bCheck.hasSavedBadge) {
+      recordFail(label, "03b: KK 5 ihlali — Kaydedildi rozeti kaldırılmamış");
+    }
+    if (!s03bCheck.hasRow || !s03bCheck.hasNotice || !s03bCheck.hasNext || !s03bCheck.text.includes("Açık saatler")) {
+      recordFail(label, "03b: telefon içi dolu değil veya açık saatler eksik");
     }
 
     // 03b -> 04a
@@ -613,8 +631,8 @@ async function runFullRuleCombo(browser, base, viewport, config) {
       slots: [...document.querySelectorAll("#salon-app [data-verify-slot]")].map(n => n.textContent.trim()),
       hasFirstSlot: !!document.querySelector(`#salon-app [data-verify-slot="${ft}"]`),
     }), firstTime);
-    if (s04cCheck.headTag !== "v2" || !s04cCheck.disabled || s04cCheck.reasonHidden) {
-      recordFail(label, `${tag04c}: v2 rozeti veya pasif durum hatası → ` + JSON.stringify(s04cCheck));
+    if (s04cCheck.headTag !== "Sürüm 2" || !s04cCheck.disabled || s04cCheck.reasonHidden) {
+      recordFail(label, `${tag04c}: Sürüm 2 etiketi veya pasif durum hatası → ` + JSON.stringify(s04cCheck));
     }
     if (conflictRule === "lock" && !s04cCheck.slots.some(t => t === `${firstTime} Dolu`)) {
       recordFail(label, `${tag04c}: "${firstTime} Dolu" görünmüyor`);
@@ -738,8 +756,8 @@ async function runFullRuleCombo(browser, base, viewport, config) {
       disabled: document.getElementById("primary-btn").disabled,
       reasonHidden: document.getElementById("reason-line").hidden,
     }));
-    if (s05cCheck.headTag !== "v3" || !s05cCheck.disabled || s05cCheck.reasonHidden) {
-      recordFail(label, `${tag05c}: v3 rozeti veya pasif durum hatası`);
+    if (s05cCheck.headTag !== "Sürüm 3" || !s05cCheck.disabled || s05cCheck.reasonHidden) {
+      recordFail(label, `${tag05c}: Sürüm 3 etiketi veya pasif durum hatası`);
     }
 
     // 05c -> (05c1) -> 05c2
@@ -768,15 +786,15 @@ async function runFullRuleCombo(browser, base, viewport, config) {
     const r05c2 = await inspectScreen(label, tag05c2, shot05c2);
     trackProgress(r05c2, tag05c2);
 
-    // V7-05: 05c2'de eski "İptal et düğmesine dokun" yönergesi kalmamış olmalı
+    // V7-05: 05c2'de eski iptal/onayla yönergesi kalmamış olmalı
     const norm05c2 = norm(r05c2.bodyText);
-    if (/İptal et düğmesine dokun|Onayla'ya bas/i.test(norm05c2)) {
+    if (/İptal et'e dokun|İptal et düğmesine dokun|Onayla'ya dokun|Onayla'ya bas/i.test(norm05c2)) {
       recordFail(label, `${tag05c2}: sonuç ekranında tamamlanmış adımın eski yönergesi kaldı`);
     }
     if (cancelRule === "instant" && !/yanlış iptal/i.test(norm05c2)) {
       recordFail(label, `${tag05c2}: tek tık bedel metni eksik`);
     }
-    if (cancelRule === "confirm" && !/yanlışlıkla randevu silmesini engelledi/i.test(norm05c2)) {
+    if (cancelRule === "confirm" && !/yanlış iptali önledi/i.test(norm05c2)) {
       recordFail(label, `${tag05c2}: onaylı iptal bedel metni eksik`);
     }
 
@@ -821,14 +839,14 @@ async function runFullRuleCombo(browser, base, viewport, config) {
         footerLabels: footerBtns.map(b => b.textContent.trim()),
       };
     });
-    if (s06Check.headTag !== "Bölüm 1 · v3" || s06Check.rules.length !== 2 || !s06Check.takeaway.includes("Aklında kalsın")) {
+    if (s06Check.headTag !== "Sürüm 3" || s06Check.rules.length !== 2 || !s06Check.takeaway.includes("Aklında kalsın")) {
       recordFail(label, "06-final: özet kartı eksik → " + JSON.stringify(s06Check));
     }
     if (s06Check.footerRows > 2) {
       recordFail(label, `06-final: alt çekmece 2 satırdan fazla (${s06Check.footerRows})`);
     }
-    const expectedConflictSummary = conflictRule === "lock" ? "Dolu saat kilitli" : "Dolu saat gizli";
-    const expectedCancelSummary = cancelRule === "instant" ? "Tek tık" : "Onaylı";
+    const expectedConflictSummary = conflictRule === "lock" ? "Dolu saatler kilitli" : "Dolu saatler gizli";
+    const expectedCancelSummary = cancelRule === "instant" ? "Tek tıkla iptal" : "Onaylı iptal";
     if (!norm(s06Check.rules[0]).includes(expectedConflictSummary) || !norm(s06Check.rules[1]).includes(expectedCancelSummary)) {
       recordFail(label, `06-final: seçilen kurallar özetle eşleşmiyor → ${s06Check.rules.join(" | ")}`);
     }
@@ -864,9 +882,13 @@ async function runFullRuleCombo(browser, base, viewport, config) {
     await tap("#primary-btn");
     const rFree = await inspectScreen(label, "06b-serbest-deneme", capturePrimarySet ? shot("06b-serbest-deneme.png") : null);
 
-    // 06 -> 06-free ilerleme etiketi değişimi
+    // 06 -> 06-free ilerleme etiketi değişimi + KK 3: Sürüm 3 ekranda yalnız 1 kez görünür
     if (rFree.progress.label === r06.progress.label) {
       recordFail(label, "06 -> 06-free adım etiketi değişmedi");
+    }
+    const v3CountFree = (norm(rFree.bodyText).match(/Sürüm 3/g) || []).length;
+    if (v3CountFree !== 1) {
+      recordFail(label, `06b-serbest-deneme: KK 3 ihlali — "Sürüm 3" tam 1 kez geçmeli (bulunan: ${v3CountFree})`);
     }
 
     // Serbest denemede seçilen çakışma kuralı doğrulaması
@@ -987,7 +1009,7 @@ async function runStressCases(browser, base) {
       invalid: document.getElementById("salon-name-input").getAttribute("aria-invalid"),
       reason: document.getElementById("reason-line").textContent.trim(),
     }));
-    if (oneChar.screen !== "02a" || !oneChar.disabled || oneChar.invalid !== "true" || !/en az 2/.test(oneChar.reason)) {
+    if (oneChar.screen !== "02a" || !oneChar.disabled || oneChar.invalid !== "true" || !/en az 2/i.test(oneChar.reason)) {
       recordFail(label, "1 karakter reddi hatalı: " + JSON.stringify(oneChar));
     }
 
@@ -1052,6 +1074,17 @@ async function runStressCases(browser, base) {
     await tap('[data-rule-cancel="confirm"]');
     await tap("#primary-btn");
     await settled();
+
+    // 05c yanlış satır tıklanınca telefon içi uyarı aktifken alt ipucu gizlenir (KK 4 / MINOR-5)
+    await tap('[data-verify-cancel="first"]');
+    await settled();
+    const wrongRowCheck = await page.evaluate(() => ({
+      notice: document.querySelector("#salon-app .phone-notice")?.textContent.trim() || "",
+      reasonHidden: document.getElementById("reason-line").hidden,
+    }));
+    if (!wrongRowCheck.notice.includes("Önce Ayşe satırını iptal et.") || !wrongRowCheck.reasonHidden) {
+      recordFail(label, `05c yanlış satır uyarısı çift yönerge gösteriyor → ${JSON.stringify(wrongRowCheck)}`);
+    }
 
     // Hızlı çift dokunma 3: 05c onaylı iptalde Ayşe düğmesine anında 2 kez tıklama 05c1'i ATLAMAMALI
     await page.evaluate(() => {
@@ -1376,6 +1409,13 @@ async function runCoverContractCheck(browser, base) {
     const ok = failures.length === before;
     suiteResults.push({ name, ok });
     console.log(`${ok ? "ok  " : "HATA"} ${name}`);
+  }
+
+  // KK 2 statik kontrol: styles.css'te renkli border-left vurgusu = 0
+  const cssSource = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+  const borderLeftMatches = cssSource.match(/border-left/gi) || [];
+  if (borderLeftMatches.length > 0) {
+    recordFail("styles.css", `KK 2 ihlali — styles.css içinde ${borderLeftMatches.length} adet border-left bulundu`);
   }
 
   try {
