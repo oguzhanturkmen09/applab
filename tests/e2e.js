@@ -520,8 +520,32 @@ async function runFullRuleCombo(browser, base, viewport, config) {
     }
 
     for (const ex of extras) {
+      const expectedLabel = ex === "boya" ? "Boya" : "Bakım";
+      const chipBefore = await page.evaluate(id => {
+        const b = document.querySelector(`[data-extra="${id}"]`);
+        return b ? { text: b.textContent.trim(), pressed: b.getAttribute("aria-pressed"), selected: b.classList.contains("is-selected") } : null;
+      }, ex);
+      if (!chipBefore || chipBefore.text !== `+ ${expectedLabel}` || chipBefore.pressed !== "false" || chipBefore.selected) {
+        recordFail(label, `02b: ek işlem çipi (${ex}) başlangıç metni/durumu hatalı → ${JSON.stringify(chipBefore)}`);
+      }
       await tap(`[data-extra="${ex}"]`);
       taps += 1;
+      const chipAfter = await page.evaluate(id => {
+        const b = document.querySelector(`[data-extra="${id}"]`);
+        const r = b ? b.getBoundingClientRect() : null;
+        return b ? {
+          text: b.textContent.trim(),
+          pressed: b.getAttribute("aria-pressed"),
+          selected: b.classList.contains("is-selected"),
+          hasCheck: !!b.querySelector(".choice-check"),
+          w: r ? r.width : 0,
+          h: r ? r.height : 0,
+          overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        } : null;
+      }, ex);
+      if (!chipAfter || chipAfter.text !== expectedLabel || chipAfter.text.includes("+") || chipAfter.pressed !== "true" || !chipAfter.selected || !chipAfter.hasCheck || chipAfter.w < 43.9 || chipAfter.h < 43.9 || chipAfter.overflowX > 0) {
+        recordFail(label, `02b: seçili ek işlem çipi (${ex}) hatalı → ${JSON.stringify(chipAfter)}`);
+      }
     }
     if (color !== "adacayi") {
       await tap(`[data-color="${color}"]`);
@@ -851,18 +875,64 @@ async function runFullRuleCombo(browser, base, viewport, config) {
       recordFail(label, `06-final: seçilen kurallar özetle eşleşmiyor → ${s06Check.rules.join(" | ")}`);
     }
 
-    // Paylaşım düğmesi doğrulaması
+    // Paylaşım düğmesi doğrulaması + düğme konumu sabitliği (06-final)
+    const shareRectsBefore = await page.evaluate(() => {
+      const boxOf = id => {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, left: r.left, width: r.width, height: r.height };
+      };
+      return {
+        primary: boxOf("primary-btn"),
+        share: boxOf("share-btn"),
+        restart: boxOf("restart-btn"),
+      };
+    });
     await tap("#share-btn");
     await page.waitForTimeout(150);
-    const shareCheck = await page.evaluate(() => ({
-      log: window.__shareLog || [],
-      status: document.getElementById("share-status")?.textContent.trim() || "",
-      hasTextarea: !!document.querySelector("#share-feedback textarea"),
-      textareaVal: document.querySelector("#share-feedback textarea")?.value || "",
-    }));
+    const shareCheck = await page.evaluate(() => {
+      const boxOf = id => {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, left: r.left, width: r.width, height: r.height };
+      };
+      const shareBtn = document.getElementById("share-btn");
+      return {
+        log: window.__shareLog || [],
+        status: document.getElementById("share-status")?.textContent.trim() || "",
+        shareBtnText: shareBtn ? shareBtn.textContent.trim() : "",
+        shareBtnCopied: shareBtn ? shareBtn.classList.contains("is-copied") : false,
+        hasTextarea: !!document.querySelector("#share-feedback textarea"),
+        textareaVal: document.querySelector("#share-feedback textarea")?.value || "",
+        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        overflowY: document.documentElement.scrollHeight - window.innerHeight,
+        rects: {
+          primary: boxOf("primary-btn"),
+          share: boxOf("share-btn"),
+          restart: boxOf("restart-btn"),
+        },
+      };
+    });
     const sharedText = (shareCheck.log[0] && shareCheck.log[0].text) || shareCheck.textareaVal;
     if (!sharedText || !sharedText.includes(salonName)) {
       recordFail(label, "06-final: paylaşım metni çalışmadı veya salon adını içermiyor → " + JSON.stringify(shareCheck));
+    }
+    if (!shareMode.share && shareMode.clipboard) {
+      if (shareCheck.shareBtnText !== "Kopyalandı" || !shareCheck.shareBtnCopied) {
+        recordFail(label, "06-final: Paylaş sonrası düğme içi Kopyalandı geri bildirimi görünmüyor → " + JSON.stringify(shareCheck));
+      }
+    }
+    for (const [key, sel] of [["primary", "#primary-btn"], ["share", "#share-btn"], ["restart", "#restart-btn"]]) {
+      const before = shareRectsBefore[key];
+      const after = shareCheck.rects[key];
+      if (!before || !after || Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1) {
+        recordFail(label, `06-final: Paylaş sonrası ${sel} konumu kaydı → önce=${JSON.stringify(before)}, sonra=${JSON.stringify(after)}`);
+      }
+    }
+    if (shareCheck.overflowX > 0 || shareCheck.overflowY > 0) {
+      recordFail(label, `06-final: Paylaş sonrası taşma/kaydırma oluştu (x=${shareCheck.overflowX}, y=${shareCheck.overflowY})`);
     }
 
     // İlerleme çubuğu / adım etiketi her geçişte değişti mi? (V7-08)
@@ -988,6 +1058,26 @@ async function runStressCases(browser, base) {
     const afterCoverDbl = await page.evaluate(() => document.getElementById("app").dataset.screen);
     if (afterCoverDbl !== "02a") {
       recordFail(label, `kapak çift dokunma ekranı bozdu: ${afterCoverDbl}`);
+    }
+
+    // Ek işlem çipleri seçme / kaldırma döngüsü ("+ Boya" <-> "Boya", "+ Bakım" <-> "Bakım")
+    for (const [id, name] of [["boya", "Boya"], ["bakim", "Bakım"]]) {
+      await tap(`[data-extra="${id}"]`);
+      const onState = await page.evaluate(ex => {
+        const b = document.querySelector(`[data-extra="${ex}"]`);
+        return { text: b.textContent.trim(), pressed: b.getAttribute("aria-pressed"), selected: b.classList.contains("is-selected"), hasCheck: !!b.querySelector(".choice-check") };
+      }, id);
+      if (onState.text !== name || onState.pressed !== "true" || !onState.selected || !onState.hasCheck) {
+        recordFail(label, `02a: ${id} çipi seçili duruma geçmedi → ${JSON.stringify(onState)}`);
+      }
+      await tap(`[data-extra="${id}"]`);
+      const offState = await page.evaluate(ex => {
+        const b = document.querySelector(`[data-extra="${ex}"]`);
+        return { text: b.textContent.trim(), pressed: b.getAttribute("aria-pressed"), selected: b.classList.contains("is-selected"), hasCheck: !!b.querySelector(".choice-check") };
+      }, id);
+      if (offState.text !== `+ ${name}` || offState.pressed !== "false" || offState.selected || offState.hasCheck) {
+        recordFail(label, `02a: ${id} çipi seçim kaldırılınca "+ ${name}" durumuna dönmedi → ${JSON.stringify(offState)}`);
+      }
     }
 
     // Boş ad -> pasif

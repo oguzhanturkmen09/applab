@@ -754,6 +754,7 @@ function mountApp(doc) {
   let game = null;
   let lastScreen = "01";
   let sharePending = false;
+  let shareResetTimer = null;
   let shareMode = win && win.isSecureContext && win.navigator && typeof win.navigator.share === "function" ? "share" : "copy";
 
   function settle() {
@@ -1373,9 +1374,21 @@ function mountApp(doc) {
     });
 
     stage.querySelectorAll("[data-extra]").forEach(btn => {
-      const on = !!s.salon.extras[btn.dataset.extra];
+      const id = btn.dataset.extra;
+      const svc = hasOwn(EXTRA_SERVICES, id) ? EXTRA_SERVICES[id] : null;
+      const label = svc ? svc.name : btn.textContent.replace(/^\+\s*/, "").trim();
+      const on = !!s.salon.extras[id];
+      const stateKey = on ? "1" : "0";
       btn.classList.toggle("is-selected", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
+      if (btn.dataset.extraState !== stateKey) {
+        btn.dataset.extraState = stateKey;
+        if (on) {
+          btn.replaceChildren(svgIcon("icon-check", 16, "choice-check"), rawEl("span", "", label));
+        } else {
+          btn.textContent = "+ " + label;
+        }
+      }
     });
 
     stage.querySelectorAll("[data-color]").forEach(btn => {
@@ -1385,7 +1398,23 @@ function mountApp(doc) {
     });
   }
 
+  function setShareBtnState(copied) {
+    const shareBtn = byId("share-btn");
+    if (!shareBtn) return;
+    shareBtn.classList.toggle("is-copied", !!copied);
+    if (copied) {
+      shareBtn.replaceChildren(svgIcon("icon-check", 16, "choice-check"), rawEl("span", "", "Kopyalandı"));
+    } else {
+      shareBtn.textContent = "Paylaş";
+    }
+  }
+
   function resetShareFeedback() {
+    if (shareResetTimer && win) {
+      win.clearTimeout(shareResetTimer);
+      shareResetTimer = null;
+    }
+    setShareBtnState(false);
     const box = byId("share-feedback");
     const status = byId("share-status");
     box.hidden = true;
@@ -1719,8 +1748,16 @@ function mountApp(doc) {
     sharePending = true;
     Promise.resolve(clipboard.writeText(text)).then(() => {
       if (!alive()) return;
-      box.hidden = false;
+      box.hidden = true;
       status.textContent = "Paylaşım metni kopyalandı.";
+      setShareBtnState(true);
+      if (shareResetTimer && win) win.clearTimeout(shareResetTimer);
+      if (win) {
+        shareResetTimer = win.setTimeout(() => {
+          shareResetTimer = null;
+          if (alive()) setShareBtnState(false);
+        }, 2200);
+      }
     }, () => {
       if (alive()) showManual();
     }).then(() => { sharePending = false; });
