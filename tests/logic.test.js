@@ -505,7 +505,7 @@ test("pasif düğme durumları ve görünür neden metinleri tüm kilitli ekranl
   assert.ok(game.state.salon.nameReason.length > 0);
   game.setSalonName("A");
   assert.strictEqual(game.buildFirstVersion(), false);
-  assert.ok(/en az 2/.test(game.state.salon.nameReason));
+  assert.ok(/en az 2/i.test(game.state.salon.nameReason));
   game.setSalonName("A".repeat(29));
   assert.strictEqual(game.buildFirstVersion(), false);
   assert.ok(/28/.test(game.state.salon.nameReason));
@@ -513,10 +513,10 @@ test("pasif düğme durumları ve görünür neden metinleri tüm kilitli ekranl
   // 03a saat ve müşteri eksik durumları
   game.setQuickName("Defne");
   game.buildFirstVersion();
-  assert.strictEqual(A.bookingDisabledReason(game.state.firstBooking), "Onaylamak için bir saat ve müşteri seç.");
+  assert.strictEqual(A.bookingDisabledReason(game.state.firstBooking), "Saat ve müşteri seç.");
   assert.strictEqual(game.submitFirstBooking(), false);
   game.pickFirst("time", "14:00");
-  assert.strictEqual(A.bookingDisabledReason(game.state.firstBooking), "Onaylamak için bir müşteri seç.");
+  assert.strictEqual(A.bookingDisabledReason(game.state.firstBooking), "Bir müşteri seç.");
   assert.strictEqual(game.submitFirstBooking(), false);
 
   const gCustOnly = newGame();
@@ -524,7 +524,7 @@ test("pasif düğme durumları ve görünür neden metinleri tüm kilitli ekranl
   gCustOnly.setQuickName("Defne");
   gCustOnly.buildFirstVersion();
   gCustOnly.pickFirst("customer", "Deniz");
-  assert.strictEqual(A.bookingDisabledReason(gCustOnly.state.firstBooking), "Onaylamak için bir saat seç.");
+  assert.strictEqual(A.bookingDisabledReason(gCustOnly.state.firstBooking), "Bir saat seç.");
   assert.strictEqual(gCustOnly.submitFirstBooking(), false);
 
   game.pickFirst("customer", "Selin");
@@ -560,13 +560,13 @@ test("pasif düğme durumları ve görünür neden metinleri tüm kilitli ekranl
   // app.js içinde tüm pasif ekranlar için görünür neden metinleri mevcut
   const js = fs.readFileSync(path.join(root, "app.js"), "utf8");
   for (const expectedReason of [
-    "Devam etmek için bir salon adı yaz ya da Defne / Nehir seç.",
-    "Devam etmek için yukarıdan bir yaklaşım seç.",
+    "Salon adı yaz veya Defne, Nehir seç.",
+    "Bir kural seç.",
     "Dolu kutusuna dokun.",
-    "Devam etmek için boş bir saate dokun.",
-    "Devam etmek için yukarıdan bir iptal kuralı seç.",
-    "Devam etmek için Ayşe'nin randevusunu iptal et.",
-    "Devam etmek için Ayşe'nin yanındaki Onayla düğmesine dokun.",
+    "Boş bir saate dokun.",
+    "Bir iptal kuralı seç.",
+    "Ayşe için İptal et'e dokun.",
+    "Ayşe için Onayla'ya dokun.",
   ]) {
     assert.ok(js.includes(expectedReason), "pasif neden metni eksik: " + expectedReason);
   }
@@ -779,6 +779,32 @@ test("statik kontroller: Object.hasOwn yok, :has() yok, dış URL/CDN/analitik/l
   assert.ok(/font-family:\s*"Jakarta"/.test(css) && /font-family:\s*"Bricolage"/.test(css));
   assert.ok(/@keyframes\s+fade-in\b/.test(css), "@keyframes fade-in tanımlı olmalı");
   assert.ok(/prefers-reduced-motion:\s*reduce[\s\S]*fade-in\s+120ms/.test(css), "reduced-motion 120ms fade-in olmalı");
+});
+
+test("v7-deslop otomatik kapılar (KK 1, KK 2, KK 5): ·/| yok, border-left yok, tek terim (Sürüm 1/2/3)", () => {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+  const js = fs.readFileSync(path.join(root, "app.js"), "utf8");
+
+  // KK 1: oyun metinlerinde · ve | ayırıcı sayısı = 0
+  assert.strictEqual((html.match(/·/g) || []).length, 0, "index.html içinde · bulunmamalı");
+  assert.strictEqual((js.match(/·/g) || []).length, 0, "app.js içinde · bulunmamalı");
+  for (const [k, v] of Object.entries(A.PROGRESS_MAP)) {
+    assert.ok(!/[·|]/.test(v.label) && !/[·|]/.test(v.version), `PROGRESS_MAP[${k}] · veya | içermemeli`);
+  }
+  for (const rule of [...A.CONFLICT_RULES, ...A.CANCEL_RULES]) {
+    assert.ok(!/[·|]/.test(rule.label) && !/[·|]/.test(rule.summary), `kural metni · veya | içermemeli: ${rule.summary}`);
+  }
+
+  // KK 2: styles.css'te renkli border-left vurgusu = 0
+  assert.strictEqual((css.match(/border-left/gi) || []).length, 0, "styles.css içinde border-left bulunmamalı");
+
+  // KK 5: v1/v2/v3 ve Örnek/Kaydedildi rozeti yok; Sürüm 1/2/3 tutarlı
+  for (const [k, v] of Object.entries(A.PROGRESS_MAP)) {
+    assert.ok(!/\bv[123]\b|Örnek/i.test(v.label + " " + v.version), `PROGRESS_MAP[${k}] teknik sürüm/Örnek içermemeli`);
+  }
+  assert.strictEqual(A.PROGRESS_MAP["06-free"].title, "", "06-free üst bar sağında tekrar eden Sürüm 3 etiketi olmamalı");
+  assert.ok(!/book-saved-badge/.test(js + css), "Kaydedildi rozeti (book-saved-badge) tamamen kaldırılmış olmalı");
 });
 
 // ---------------------------------------------------------------------------

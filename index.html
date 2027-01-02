@@ -185,7 +185,7 @@
         <div id="progress" class="progress" role="progressbar" aria-label="İlerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12">
           <span id="progress-fill"></span>
         </div>
-        <p id="step-label" class="step-label"></p>
+        <p id="step-label" class="step-label"><span id="step-num" class="step-num"></span> <span id="step-name" class="step-name"></span></p>
       </header>
 
       <main id="content" class="content">
@@ -218,7 +218,7 @@
 
       <footer id="drawer" class="drawer">
         <div id="setup-tools" class="setup-tools" hidden>
-          <label class="field-label" for="salon-name-input">Salon adı veya hızlı seç</label>
+          <label class="field-label" for="salon-name-input">Salon adı</label>
           <div class="setup-row">
             <input id="salon-name-input" class="text-input" type="text" maxlength="80" autocomplete="off" enterkeyhint="done">
             <button type="button" class="chip setup-name-chip" data-quick-name="Defne" aria-pressed="false">Defne</button>
@@ -242,7 +242,7 @@
         </div>
 
         <div id="rule-tools" class="rule-tools" hidden>
-          <p class="field-label">AI'a kural seç:</p>
+          <p class="field-label">Kural</p>
           <div id="rule-list" class="rule-list"></div>
         </div>
 
@@ -256,7 +256,7 @@
         <button type="button" id="compare-btn" class="text-btn" data-action="toggle-compare" aria-pressed="false" hidden></button>
 
         <div id="final-actions" class="final-secondary-row" hidden>
-          <button type="button" id="share-btn" class="btn btn-outline" data-action="share">Sonucu paylaş</button>
+          <button type="button" id="share-btn" class="btn btn-outline" data-action="share">Paylaş</button>
           <button type="button" id="restart-btn" class="btn btn-outline" data-action="restart">Baştan oyna</button>
         </div>
         <div id="share-feedback" class="share-feedback" hidden>
